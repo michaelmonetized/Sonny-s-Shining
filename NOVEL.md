@@ -164,7 +164,7 @@ Somewhere in the city, fireworks exploded. Champagne corks popped. Lovers kissed
 
 In Bertie's Bustling Bubbles, a glass bottle shattered against the spot where Sonny's head had been half a second before.
 
-"Happy New Year," Bertie laughed, reaching for another. "Now let's see how good your reflexes really are."
+"Happy New Year." Bertie laughed, reaching for another. "Now let's see how good your reflexes really are."
 
 ---
 
@@ -188,7 +188,7 @@ The bottle caught him square in the forehead, exploding in a shower of glass and
 
 The waitstaff descended.
 
-They came at him with brooms and serving trays, with chair legs and cocktail shakers. Sonny ducked the first swing, sidestepped the second, caught a flying ashtray with his towel and whipped it into the kneecap of the bruiser coming up on his left.
+They came at him with brooms and serving trays, with chair legs and cocktail shakers. Sonny ducked the first swing, sidestepped the second, caught a flying ashtray with his towel, and whipped it into the kneecap of the bruiser coming up on his left.
 
 The bar had become a war zone. Tables flipped. Glasses shattered. The remaining patrons scrambled for the exits, screaming, while the New Year's Eve party transformed into something far more primal.
 
@@ -230,7 +230,7 @@ Bertie spat out a tooth. "You think... you can stop him? Kewpie owns this city. 
 
 "I didn't ask what he owns. I asked where he's going."
 
-"To hell," Bertie laughed. "And he's taking your girl with him."
+"To hell." Bertie laughed. "And he's taking your girl with him."
 
 Sonny looked around. The bar was destroyed. Bodies lay groaning among the wreckage. Through the broken windows, he could see the flashing lights of police cars, still blocks away but getting closer.
 
@@ -320,7 +320,7 @@ The crab began to advance, legs moving in perfect synchronization.
 
 Sonny dove sideways as a claw scythed through the space where he'd been standing. It struck a dumpster and went through the steel like paper, spraying garbage across the alley.
 
-He came up running, vault over a pile of broken pallets, looking for anything he could use. His towel was still tucked in his belt, but somehow he doubted it would do much against armored chitin.
+He came up running, vaulting over a pile of broken pallets, looking for anything he could use. His towel was still tucked in his belt, but somehow he doubted it would do much against armored chitin.
 
 "Run, run, run!" Charlie's laughter echoed off the walls. "The exercise will tenderize the meat!"
 
@@ -416,7 +416,7 @@ An idea began to form.
 
 "Their taxonomy, obviously. Crabs are Brachyura, lobsters are—"
 
-"Wrong!" Sonny reached the stockpot and grabbed the lid. "The difference is, lobsters get cooked _head first_!"
+"Wrong!" Sonny reached the stockpot and grabbed the lid. "The difference is, lobsters get cooked _headfirst_!"
 
 He swung the lid like a discus, not at Claude, but at the burner controls.
 
@@ -506,7 +506,7 @@ Through chattering teeth and tear-streaked whiskers, he told Sonny everything: K
 
 Sonny remembered that night. The way the crowd had chanted his name. The way Kewpie's face had twisted with rage as the final pin fell.
 
-"This isn't about Lucy," he realized. "This is about revenge."
+"This isn't about Lucy," he said. "This is about revenge."
 
 "It's about both." Charlie's voice was barely audible now. "He wants to break you. Take everything you love. And make you watch while he does it."
 
@@ -856,7 +856,7 @@ The elevator dropped.
 
 The descent was faster than expected.
 
-The elevator plummeted, not gradually but in a barely-controlled freefall, the crank spinning uselessly in Sonny's hands. He braced himself against the cage walls as the floors blurred past—fourth, third, second, first, and then _beyond_, into some basement level that shouldn't have existed.
+The elevator plummeted, not gradually but in a barely controlled freefall, the crank spinning uselessly in Sonny's hands. He braced himself against the cage walls as the floors blurred past—fourth, third, second, first, and then _beyond_, into some basement level that shouldn't have existed.
 
 The cage hit bottom with a boom that rattled his bones.
 
@@ -942,7 +942,7 @@ Bessie stood at the edge of her platform, looking down at the carnage on her dan
 
 "I'm full of surprises."
 
-"Clearly." She picked up a record—a 12-inch vinyl, old and scratched—and examined it idly. "But you're still not leaving through that door. The key's in my stomach, and I don't plan on coughing it up."
+"Clearly." She picked up a record—a twelve-inch vinyl, old and scratched—and examined it idly. "But you're still not leaving through that door. The key's in my stomach, and I don't plan on coughing it up."
 
 Sonny looked at the remaining bouncers. They looked at him. Nobody moved.
 
@@ -1260,7 +1260,7 @@ Sonny grabbed a mooring rope and swung.
 
 He hit the deck rolling.
 
-The yacht was massive—a floating palace of mahogany and brass, all art deco lines and ostentatious wealth. The deck was set up like a bowling alley, with actual lanes running the length of the ship, polished wood gleaming under strings of fairy lights.
+The yacht was massive—a floating palace of mahogany and brass, all Art Deco lines and ostentatious wealth. The deck was set up like a bowling alley, with actual lanes running the length of the ship, polished wood gleaming under strings of fairy lights.
 
 This was Kewpie's secret. His edge. He practiced out here, on the rolling waves, developing a balance and precision that no land-bound bowler could match.
 
@@ -1270,7 +1270,7 @@ Sonny was almost impressed.
 
 The crew descended.
 
-They came in waves—deck hands and security, waiters and musicians, all of them armed with pins and shoes and balls and anything else that could be weaponized. They fought with the desperation of men whose boss did not tolerate failure.
+They came in waves—deckhands and security, waiters and musicians, all of them armed with pins and shoes and balls and anything else that could be weaponized. They fought with the desperation of men whose boss did not tolerate failure.
 
 Sonny fought with the desperation of a man who had nothing left to lose.
 
@@ -1516,7 +1516,7 @@ The city didn't mourn.
 
 Kewpie had owned too many people, pulled too many strings, left too many bodies in his wake. His death—whatever form it had taken—was greeted with quiet relief by those who'd lived under his shadow.
 
-The yacht was impounded. The empire was dismantled. The bowling pin limo disappeared into police evidence, never to be seen again.
+The yacht was impounded. The empire was dismantled. The bowling-pin limo disappeared into police evidence, never to be seen again.
 
 And Sonny?
 

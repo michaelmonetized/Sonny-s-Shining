@@ -1,0 +1,29 @@
+# OS & editor junk
+.DS_Store
+Thumbs.db
+*~
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Secrets & environment files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+
+# Python & build artifacts
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.tmp
+*.log
+
+# Temporary publishing scratch (never commit intermediate build scratch)
+publish/_work/
+publish/_tmp/
+publish/*.typ
