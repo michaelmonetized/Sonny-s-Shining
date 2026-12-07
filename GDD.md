@@ -362,7 +362,7 @@ Penguins in sailor suits. Surprisingly vicious. Armed with bowling equipment.
 
 # PART TWO: LEVEL LOCATIONS
 
-> **Camera Note for Animators:** Main gameplay uses a **Diner Dash isometric angle**—3/4 top-down view allowing players to see maze layouts, enemy patterns, and projectile trajectories. Boss fights transition to **Street Fighter/Mortal Kombat side-view** for one-on-one combat. The bonus chase level uses **true overhead/top-down** like classic racing games. Interstitial cuts begin **first-person** then **zoom out** to establish new location.
+> **Camera Note for Animators:** Main gameplay uses a **straight-on, front-facing isometric view**—not a 3/4 turn of the room or of the characters. The far wall of each space faces the camera (parallel to the picture plane); the floor is orthographic/isometric so players can see maze layouts, enemy patterns, and projectile trajectories. Characters face the camera when standing or moving toward the player, and face away when moving toward the back wall. Boss fights transition to **Street Fighter/Mortal Kombat side-view** for one-on-one combat. The bonus chase level uses **true overhead/top-down** like classic racing games. Interstitial cuts begin **first-person** then **zoom out** to establish new location.
 
 ---
 
@@ -828,9 +828,9 @@ When boss health reaches zero, "FINISH HIM" prompt appears. Player executes butt
 
 ## 4.4 CAMERA SYSTEMS
 
-### Isometric Main View (Diner Dash Style)
+### Isometric Main View (Straight-On, Front-Facing)
 
-**ANGLE:** 45-degree top-down, 30-degree tilt
+**ANGLE:** Straight-on, front-facing isometric. The far wall is parallel to the picture plane — do not rotate the set into a 3/4 "corner" view. Slight elevation so the floor reads as an isometric playfield. Characters face the camera as the default gameplay pose (back-facing when moving toward the far wall; side views only for lateral movement).
 **PERSPECTIVE:** Orthographic (no perspective distortion)
 **ZOOM LEVEL:** Fixed; shows ~20% of level at a time
 **SCROLL:** Camera leads player slightly in movement direction
