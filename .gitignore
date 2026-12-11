@@ -33,3 +33,8 @@ publish/*.typ
 
 # Dependencies (game and site)
 node_modules/
+
+# Vercel / Next build output (web/)
+.vercel/
+.next/
+*.tsbuildinfo

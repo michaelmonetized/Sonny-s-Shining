@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 import Stripe from 'stripe';
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
-
 export async function POST(req: Request) {
   try {
+    // Constructed per request so builds without STRIPE_SECRET_KEY (e.g. local CI) don't throw.
+    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY ?? '');
     const { email } = await req.json();
 
     // Create or find customer

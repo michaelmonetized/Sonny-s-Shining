@@ -1,22 +1,14 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 
-export default function SuccessPage() {
+function SuccessContent() {
   const searchParams = useSearchParams();
   const sessionId = searchParams.get('session_id');
-  const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
-
-  useEffect(() => {
-    if (sessionId) {
-      // In production, verify the session with Stripe
-      setStatus('success');
-    } else {
-      setStatus('error');
-    }
-  }, [sessionId]);
+  // In production, verify the session with Stripe; derived during render (no effect needed).
+  const status = (sessionId ? 'success' : 'error') as 'loading' | 'success' | 'error';
 
   if (status === 'loading') {
     return (
@@ -92,5 +84,14 @@ export default function SuccessPage() {
         </p>
       </div>
     </div>
+  );
+}
+
+
+export default function SuccessPage() {
+  return (
+    <Suspense fallback={null}>
+      <SuccessContent />
+    </Suspense>
   );
 }

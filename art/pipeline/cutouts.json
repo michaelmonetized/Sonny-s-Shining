@@ -1,0 +1,493 @@
+{
+  "_doc": "Crop manifest for web/scripts/cut-plates.ts. Boxes are [x0,y0,x1,y1] in 1100px-wide preview coordinates of the 2752x1536 plates in art/reference/ (multiplied by boxScale). Source of truth is art/reference/; regenerate with `bun run art:cut` from web/.",
+  "boxScale": 2.501818,
+  "outDir": "web/public/game/canon",
+  "cutouts": [
+    {
+      "id": "bertie-juggle",
+      "plate": "bertie-turnaround.jpeg",
+      "box": [
+        172,
+        38,
+        562,
+        598
+      ],
+      "height": 520,
+      "erase": [
+        [
+          [
+            170,
+            320
+          ],
+          [
+            204,
+            320
+          ],
+          [
+            204,
+            445
+          ],
+          [
+            170,
+            445
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "bertie-crossed",
+      "plate": "bertie-turnaround.jpeg",
+      "box": [
+        688,
+        38,
+        1012,
+        598
+      ],
+      "height": 520
+    },
+    {
+      "id": "prop-bottle",
+      "plate": "bertie-turnaround.jpeg",
+      "box": [
+        306,
+        34,
+        420,
+        104
+      ],
+      "height": 46
+    },
+    {
+      "id": "prop-bottle2",
+      "plate": "bertie-turnaround.jpeg",
+      "box": [
+        150,
+        116,
+        218,
+        210
+      ],
+      "height": 60
+    },
+    {
+      "id": "prop-shaker",
+      "plate": "bertie-turnaround.jpeg",
+      "box": [
+        104,
+        210,
+        176,
+        302
+      ],
+      "height": 56
+    },
+    {
+      "id": "prop-shaker2",
+      "plate": "bertie-turnaround.jpeg",
+      "box": [
+        544,
+        188,
+        616,
+        280
+      ],
+      "height": 56
+    },
+    {
+      "id": "prop-martini",
+      "plate": "bertie-turnaround.jpeg",
+      "box": [
+        554,
+        330,
+        616,
+        398
+      ],
+      "height": 44
+    },
+    {
+      "id": "sonny-bowl",
+      "plate": "sonny-color-turnaround.jpeg",
+      "box": [
+        58,
+        52,
+        712,
+        594
+      ],
+      "height": 470,
+      "holes": [
+        [
+          547,
+          262
+        ]
+      ]
+    },
+    {
+      "id": "sonny-rear",
+      "plate": "sonny-color-turnaround.jpeg",
+      "box": [
+        712,
+        30,
+        1004,
+        594
+      ],
+      "height": 470,
+      "holes": [
+        [
+          775,
+          262
+        ],
+        [
+          950,
+          258
+        ]
+      ]
+    },
+    {
+      "id": "lucy-front",
+      "plate": "lucy-turnaround.jpeg",
+      "box": [
+        134,
+        36,
+        592,
+        598
+      ],
+      "height": 470
+    },
+    {
+      "id": "lucy-rear",
+      "plate": "lucy-turnaround.jpeg",
+      "box": [
+        748,
+        26,
+        1052,
+        594
+      ],
+      "height": 470
+    },
+    {
+      "id": "ens-waitresses",
+      "plate": "ensemble-characters.jpeg",
+      "box": [
+        22,
+        70,
+        378,
+        290
+      ],
+      "height": 300,
+      "minFrac": 0.25
+    },
+    {
+      "id": "ens-kitchen",
+      "plate": "ensemble-characters.jpeg",
+      "box": [
+        362,
+        80,
+        672,
+        282
+      ],
+      "height": 300,
+      "minFrac": 0.08
+    },
+    {
+      "id": "ens-tenants",
+      "plate": "ensemble-characters.jpeg",
+      "box": [
+        682,
+        40,
+        882,
+        288
+      ],
+      "height": 300,
+      "minFrac": 0.08
+    },
+    {
+      "id": "ens-patrons",
+      "plate": "ensemble-characters.jpeg",
+      "box": [
+        888,
+        50,
+        1084,
+        288
+      ],
+      "height": 300,
+      "minFrac": 0.08
+    },
+    {
+      "id": "ens-bouncer",
+      "plate": "ensemble-characters.jpeg",
+      "box": [
+        18,
+        318,
+        292,
+        584
+      ],
+      "height": 300
+    },
+    {
+      "id": "ens-mechanics",
+      "plate": "ensemble-characters.jpeg",
+      "box": [
+        298,
+        356,
+        548,
+        592
+      ],
+      "height": 300,
+      "minFrac": 0.08
+    },
+    {
+      "id": "ens-dockers",
+      "plate": "ensemble-characters.jpeg",
+      "box": [
+        552,
+        342,
+        834,
+        592
+      ],
+      "height": 300,
+      "minFrac": 0.08
+    },
+    {
+      "id": "ens-sailors",
+      "plate": "ensemble-characters.jpeg",
+      "box": [
+        836,
+        330,
+        1084,
+        592
+      ],
+      "height": 300,
+      "minFrac": 0.08
+    },
+    {
+      "id": "charlie-a",
+      "plate": "charlie-turnaround.jpeg",
+      "box": [
+        66,
+        80,
+        604,
+        562
+      ],
+      "height": 480,
+      "minFrac": 0.05
+    },
+    {
+      "id": "charlie-b",
+      "plate": "charlie-turnaround.jpeg",
+      "box": [
+        622,
+        26,
+        1064,
+        594
+      ],
+      "height": 480,
+      "minFrac": 0.05
+    },
+    {
+      "id": "desi-a",
+      "plate": "desi-turnaround.jpeg",
+      "box": [
+        72,
+        56,
+        634,
+        562
+      ],
+      "height": 480
+    },
+    {
+      "id": "desi-b",
+      "plate": "desi-turnaround.jpeg",
+      "box": [
+        686,
+        36,
+        1068,
+        594
+      ],
+      "height": 480
+    },
+    {
+      "id": "tippi-a",
+      "plate": "tippi-turnaround.jpeg",
+      "box": [
+        76,
+        66,
+        764,
+        562
+      ],
+      "height": 480
+    },
+    {
+      "id": "tippi-b",
+      "plate": "tippi-turnaround.jpeg",
+      "box": [
+        732,
+        26,
+        1008,
+        594
+      ],
+      "height": 480
+    },
+    {
+      "id": "bessie-a",
+      "plate": "bessie-turnaround.jpeg",
+      "box": [
+        82,
+        50,
+        674,
+        562
+      ],
+      "height": 480,
+      "minFrac": 0.05
+    },
+    {
+      "id": "bessie-b",
+      "plate": "bessie-turnaround.jpeg",
+      "box": [
+        702,
+        26,
+        1044,
+        594
+      ],
+      "height": 480
+    },
+    {
+      "id": "harry-a",
+      "plate": "harry-turnaround.jpeg",
+      "box": [
+        56,
+        50,
+        624,
+        562
+      ],
+      "height": 480,
+      "minFrac": 0.08
+    },
+    {
+      "id": "harry-b",
+      "plate": "harry-turnaround.jpeg",
+      "box": [
+        666,
+        46,
+        1074,
+        594
+      ],
+      "height": 480
+    },
+    {
+      "id": "ivy-a",
+      "plate": "ivy-turnaround.jpeg",
+      "box": [
+        96,
+        46,
+        694,
+        562
+      ],
+      "height": 480,
+      "minFrac": 0.05
+    },
+    {
+      "id": "ivy-b",
+      "plate": "ivy-turnaround.jpeg",
+      "box": [
+        766,
+        30,
+        1014,
+        594
+      ],
+      "height": 480
+    },
+    {
+      "id": "kewpie-a",
+      "plate": "kewpie-turnaround.jpeg",
+      "box": [
+        52,
+        50,
+        604,
+        582
+      ],
+      "height": 480
+    },
+    {
+      "id": "kewpie-b",
+      "plate": "kewpie-turnaround.jpeg",
+      "box": [
+        626,
+        30,
+        1054,
+        594
+      ],
+      "height": 480
+    },
+    {
+      "id": "bertie-ears",
+      "plate": "bertie-turnaround.jpeg",
+      "box": [
+        778,
+        36,
+        928,
+        104
+      ],
+      "height": 120,
+      "openEdges": [
+        "top",
+        "left",
+        "right"
+      ]
+    }
+  ],
+  "plates": [
+    {
+      "id": "keyart-full",
+      "plate": "berties-bustling-bubbles-keyart.jpeg",
+      "box": [
+        0,
+        0,
+        1100,
+        614
+      ],
+      "width": 1920
+    },
+    {
+      "id": "keyart-wallsrc",
+      "plate": "berties-bustling-bubbles-keyart.jpeg",
+      "box": [
+        196,
+        0,
+        918,
+        302
+      ],
+      "width": 1920
+    }
+  ],
+  "letters": [
+    {
+      "id": "letter-berties",
+      "plate": "berties-bustling-bubbles-keyart.jpeg",
+      "box": [
+        852,
+        486,
+        1092,
+        604
+      ],
+      "height": 200
+    },
+    {
+      "id": "letter-bertie",
+      "plate": "bertie-turnaround.jpeg",
+      "box": [
+        38,
+        22,
+        238,
+        108
+      ],
+      "height": 110
+    },
+    {
+      "id": "letter-sonny",
+      "plate": "sonny-color-turnaround.jpeg",
+      "box": [
+        34,
+        22,
+        228,
+        104
+      ],
+      "height": 110
+    }
+  ]
+}

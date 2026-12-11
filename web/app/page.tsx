@@ -43,6 +43,14 @@ export default function Home() {
             <p className="headline-secondary">
               She Keeps Running. You Keep Following.
             </p>
+            <p className="mt-6">
+              <Link
+                href="/play"
+                className="inline-block border-4 border-ink-black bg-accent-red px-8 py-3 text-2xl font-bold uppercase tracking-wider text-paper-cream hover:bg-accent-red-dark"
+              >
+                ▶ Play Level 1 Now — Free in Your Browser
+              </Link>
+            </p>
           </div>
 
           <div className="newspaper-rule-ornate" />
