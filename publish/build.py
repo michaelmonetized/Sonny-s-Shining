@@ -6,6 +6,9 @@ Usage:
     uv run --with typst --with pypdf python3 publish/build.py
     uv run --with typst --with pypdf python3 publish/build.py --author "Michael Hurley"
     uv run --with typst --with pypdf python3 publish/build.py --isbn "979-8-XXXXXXXXX-X"
+    uv run --with typst --with pypdf python3 publish/build.py --epub-only --cover publish/sonnys-shining-ebook-cover.jpg
+
+The Kindle cover is embedded only when --cover is given (publish/build_covers.py does this automatically).
 """
 
 from __future__ import annotations
@@ -644,7 +647,9 @@ def xhtml_doc(title: str, body_html: str, body_epub_type: str | None = None) -> 
     )
 
 
-def build_epub(sections: List[Section], author: str, isbn: str | None, out_path: Path) -> None:
+def build_epub(
+    sections: List[Section], author: str, isbn: str | None, out_path: Path, cover_jpg: Path | None = None
+) -> None:
     del isbn  # Paperback ISBN is never injected into the digital EPUB edition
     book_uuid = str(uuid.uuid5(BOOK_NAMESPACE, f"{BOOK_TITLE}|{author}|epub3"))
     title_smart = smart_typography(BOOK_TITLE)
@@ -866,6 +871,21 @@ def build_epub(sections: List[Section], author: str, isbn: str | None, out_path:
         '    <item id="copyright" href="copyright.xhtml" media-type="application/xhtml+xml"/>',
         '    <item id="toc" href="toc.xhtml" media-type="application/xhtml+xml"/>',
     ]
+    # Optional Kindle cover: manifest-only cover-image (no HTML cover page, per Amazon KPG, so it never shows twice)
+    cover_meta = ""
+    access_extra = ""
+    access_summary = "Reflowable text-only EPUB 3 edition with full structural navigation, DPUB-ARIA landmarks, and dark-mode safe styling."
+    if cover_jpg is not None:
+        files["OEBPS/images/cover.jpg"] = Path(cover_jpg).read_bytes()
+        manifest_items.append(
+            '    <item id="cover-image" href="images/cover.jpg" media-type="image/jpeg" properties="cover-image"/>'
+        )
+        cover_meta = '    <meta name="cover" content="cover-image"/>\n'
+        access_extra = '    <meta property="schema:accessMode">visual</meta>\n'
+        access_summary = (
+            "Reflowable EPUB 3 edition; all content is text, with full structural navigation, DPUB-ARIA landmarks, "
+            "and dark-mode safe styling. The only image is the cover, identified in package metadata."
+        )
     spine_items = [
         '    <itemref idref="titlepage"/>',
         '    <itemref idref="copyright"/>',
@@ -901,14 +921,17 @@ def build_epub(sections: List[Section], author: str, isbn: str | None, out_path:
         "    <dc:subject>Pulp Crime Fiction</dc:subject>\n"
         f'    <meta property="dcterms:modified">{modified_ts}</meta>\n'
         '    <meta property="schema:accessMode">textual</meta>\n'
+        + access_extra
+        + 
         '    <meta property="schema:accessModeSufficient">textual</meta>\n'
         '    <meta property="schema:accessibilityFeature">displayTransformability</meta>\n'
         '    <meta property="schema:accessibilityFeature">readingOrder</meta>\n'
         '    <meta property="schema:accessibilityFeature">structuralNavigation</meta>\n'
         '    <meta property="schema:accessibilityFeature">tableOfContents</meta>\n'
         '    <meta property="schema:accessibilityHazard">none</meta>\n'
-        '    <meta property="schema:accessibilitySummary">Reflowable text-only EPUB 3 edition with full structural navigation, DPUB-ARIA landmarks, and dark-mode safe styling.</meta>\n'
-        "  </metadata>\n"
+        f'    <meta property="schema:accessibilitySummary">{access_summary}</meta>\n'
+        + cover_meta
+        + "  </metadata>\n"
         "  <manifest>\n"
         + "\n".join(manifest_items)
         + "\n  </manifest>\n"
@@ -940,7 +963,7 @@ def build_epub(sections: List[Section], author: str, isbn: str | None, out_path:
 
         for rel_path in sorted(files.keys()):
             zi = zipfile.ZipInfo(rel_path, date_time=fixed_dt)
-            zi.compress_type = zipfile.ZIP_DEFLATED
+            zi.compress_type = zipfile.ZIP_STORED if rel_path.endswith(".jpg") else zipfile.ZIP_DEFLATED
             zf.writestr(zi, files[rel_path])
 
 
@@ -1330,6 +1353,8 @@ def main() -> None:
     parser.add_argument("--out-dir", type=Path, default=PUBLISH_DIR, help="Output directory")
     parser.add_argument("--author", type=str, default=DEFAULT_AUTHOR, help="Author display name")
     parser.add_argument("--isbn", type=str, default=None, help="Optional KDP-assigned 13-digit paperback ISBN (PDF only)")
+    parser.add_argument("--cover", type=Path, default=None, help="Embed this 1600x2560 JPEG as the EPUB cover-image")
+    parser.add_argument("--epub-only", action="store_true", help="Build only the EPUB (leave the interior PDF untouched)")
     args = parser.parse_args()
 
     sections = parse_novel(args.novel)
@@ -1337,8 +1362,10 @@ def main() -> None:
     print(f"Parsed {len(sections)} sections ({total_blocks} content blocks) from {args.novel}")
 
     epub_path = args.out_dir / "sonnys-shining.epub"
-    build_epub(sections, args.author, args.isbn, epub_path)
+    build_epub(sections, args.author, args.isbn, epub_path, cover_jpg=args.cover)
     print(f"Built EPUB: {epub_path} ({epub_path.stat().st_size:,} bytes)")
+    if args.epub_only:
+        return
 
     pdf_path = args.out_dir / "sonnys-shining-6x9-interior.pdf"
     build_pdf(sections, args.author, args.isbn, pdf_path)

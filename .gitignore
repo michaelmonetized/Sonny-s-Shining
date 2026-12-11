@@ -26,6 +26,7 @@ __pycache__/
 # Temporary publishing scratch (never commit intermediate build scratch)
 publish/_work/
 publish/_tmp/
+publish/_proof/
 publish/*.typ
 
 # Canonical art-direction plates in art/reference/ ARE tracked.

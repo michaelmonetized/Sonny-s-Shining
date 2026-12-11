@@ -100,7 +100,7 @@ Amazon KDP uses its storefront category picker (configured separately for Kindle
 - **Validation:** Verified with W3C EPUBCheck 5.4.0 (0 fatals, 0 errors, 0 warnings)
 - **ISBN:** Not required for Kindle eBooks (Amazon assigns a free ASIN upon publication; never enter a paperback ISBN on the eBook)
 - **DRM:** Optional (Author choice; $0 either way)
-- **eBook Cover:** Upload your front cover image directly in KDP Step 2 (`1600 × 2560 px`, RGB JPEG/TIFF at 300 DPI, or build one free inside KDP Cover Creator using built-in templates or your own JPG/PNG/TIFF art)
+- **eBook Cover:** Upload `publish/sonnys-shining-ebook-cover.jpg` in KDP Step 2 (`1600 × 2560 px`, RGB JPEG with sRGB ICC, 300 DPI). The same image is embedded in the EPUB as its `cover-image`, with no separate HTML cover page per Amazon KPG. It's rebuilt by `publish/build_covers.py` from the canonical `art/reference/` plates.
 
 ### Paperback Interior (`publish/sonnys-shining-6x9-interior.pdf`)
 
@@ -120,15 +120,20 @@ Amazon KDP uses its storefront category picker (configured separately for Kindle
 - **Paperback Wraparound Cover Dimensions (82 pages, 6"×9" + 0.125" bleed):**
   - *Cream paper* (`0.0025"`/page): spine width = `0.205"` → full wraparound PDF = **`12.455" × 9.250"`**
   - *White paper* (`0.002252"`/page): spine width = `0.185"` → full wraparound PDF = **`12.435" × 9.250"`**
-  - *Narrow-spine warning (82 pages):* Although 82 pages clears KDP's 79-page spine-text minimum (80 pages in Cover Creator), KDP's mandatory `0.0625"` clearance on each side of the spine (`0.125"` total) leaves only **`0.080"` (~5.7 pt) on cream** or **`0.060"` (~4.3 pt) on white** for spine text. To avoid Print Previewer rejections before Christmas, either use free **KDP Cover Creator** (which sizes spine text and places the barcode automatically) or omit spine text on a custom cover PDF.
-  - *Official template & barcode safe zone:* Download the exact 82-page template free at `https://kdp.amazon.com/en_US/cover-calculator`. Leave the lower-right back cover barcode box (`2.0" × 1.2"`, inset `0.25"` from the bottom trim edge and spine) clear so KDP can stamp the ISBN barcode automatically.
+  - *Narrow-spine decision (82 pages):* KDP requires `0.0625"` clearance on each side of the spine, which leaves only about `0.080"` (cream) or `0.060"` (white) for spine text. So the custom cover PDFs **omit spine text**, and the parchment ground runs continuously across the fold.
+  - *Ready-made cover PDFs (built and verified):* `publish/sonnys-shining-paperback-cover-cream.pdf` (12.455" × 9.250") and `publish/sonnys-shining-paperback-cover-white.pdf` (12.435" × 9.250").
+    - Single page, MediaBox plus a 0.125" TrimBox.
+    - One flattened 300 ppi RGB art layer with live text in embedded OFL fonts (Londrina Solid, Old Standard TT).
+    - The lower-right back-cover barcode box (`2.0" × 1.2"`, inset `0.25"` from the spine fold and bottom trim) is left blank so KDP can stamp the ISBN barcode.
+    - Upload the PDF that matches the paper you choose.
+    - Full click path: `publish/KDP-UPLOAD-CHECKLIST.md`.
 
 ---
 
 ## 6. Pre-Christmas 2026 Zero-Cost Launch Checklist
 
 1. **Cost:** $0 upfront (KDP account, tax interview, KDP ISBN, KDP Print Previewer, and KDP Cover Creator are all free).
-2. **Covers still needed:** Prepare a front eBook cover (`1600 × 2560 px`, RGB) and a paperback cover (`12.455" × 9.250"` for 82-page cream paper) — either via free **KDP Cover Creator** or your own artwork.
+2. **Covers (done):** `publish/sonnys-shining-ebook-cover.jpg` (eBook) and `publish/sonnys-shining-paperback-cover-cream.pdf` / `-white.pdf` (paperback). They're built from `art/reference/` by `publish/build_covers.py` and verified by `publish/check_covers.py`.
 3. **Upload immediately (target Dec 7–10, 2026):** Complete KDP's free tax and bank setup first, then upload `publish/sonnys-shining.epub` and `publish/sonnys-shining-6x9-interior.pdf` and approve both in KDP's online Previewer. Do **not** wait until mid-December:
    - *Review queue:* Standard review is 24–72 hours, but first-time KDP accounts and December Q4 queues can take **up to 5–6+ business days** (plus another 72 hours if any cover fix is needed).
    - *Kindle eBook:* Available for instant digital gifting the moment it goes live.
