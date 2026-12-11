@@ -254,7 +254,7 @@ export function stepGame(g: GameState, input: InputFrame) {
     case "title": {
       const items = titleItems(g);
       menuNav(g, input, items.length);
-      if (confirm(input) || (has(input.pressed, BTN.PAUSE) && g.sf > 10)) {
+      if (g.sf > 10 && (confirm(input) || has(input.pressed, BTN.PAUSE))) {
         const it = items[g.menu];
         emit(g, { t: "menu", kind: "select" });
         if (it === "PLAY") {
@@ -312,7 +312,7 @@ export function stepGame(g: GameState, input: InputFrame) {
     }
     case "finisher": {
       const len = g.result === "fatal" ? FATAL_FRAMES : LESSER_FRAMES;
-      if (g.sf >= len || (g.sf > 90 && confirm(input))) go(g, "results");
+      if (g.sf >= len || (g.sf > 90 && has(input.pressed, BTN.CONFIRM))) go(g, "results");
       break;
     }
     case "results":

@@ -67,6 +67,8 @@ export interface Enemy {
   lastY: number;
   walkT: number;
   hitFlash: number;
+  /** frames spent far from the player (soft-lock guard) */
+  far?: number;
 }
 
 export type ProjKind = "tray" | "bottle" | "shaker" | "glass" | "gold";
@@ -88,6 +90,8 @@ export interface Projectile {
   life: number;
   spin: number;
   tutorial: boolean;
+  /** frames spent inside the catch radius before the towel opened (late-press detection) */
+  inside?: number;
 }
 
 export interface Hazard {
@@ -597,6 +601,25 @@ function stepEnemy(ctx: RoomCtx, room: RoomState, e: Enemy) {
   }
   e.lastX = e.x;
   e.lastY = e.y;
+  // soft-lock guard: an enemy wedged far away for ~10 s re-enters near the player
+  if (e.state !== "ko") {
+    e.far = d > 420 ? (e.far ?? 0) + 1 : 0;
+    if ((e.far ?? 0) > 600) {
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        const probe = { x: clamp(p.x + Math.cos(a) * 320, 40, ctx.level.width - 40), y: clamp(p.y + Math.sin(a) * 320, 140, ctx.level.depth - 40) };
+        const before = { ...probe };
+        pushOut(ctx.level, room, probe, def.radius);
+        if (Math.abs(probe.x - before.x) < 1 && Math.abs(probe.y - before.y) < 1) {
+          e.x = probe.x;
+          e.y = probe.y;
+          e.far = 0;
+          e.state = "approach";
+          break;
+        }
+      }
+    }
+  }
 }
 
 function stepLobber(ctx: RoomCtx, room: RoomState) {
@@ -658,7 +681,7 @@ function stepProjectiles(ctx: RoomCtx, room: RoomState) {
       if (pr.grace >= 0) {
         // frozen at contact during the early-press grace
         if (room.towel.phase === "open") {
-          const q = tryCatch(room.towel, pr.kind, pr.dmg);
+          const q = tryCatch(room.towel, pr.kind, pr.dmg, true);
           if (q) {
             catchProjectile(ctx, room, pr, q);
             continue;
@@ -673,12 +696,14 @@ function stepProjectiles(ctx: RoomCtx, room: RoomState) {
         pr.grace--;
         continue;
       }
-      if (pr.catchable && low && d < TOWEL.radius && room.towel.phase === "open") {
-        const q = tryCatch(room.towel, pr.kind, pr.dmg);
-        if (q) {
-          catchProjectile(ctx, room, pr, q);
-          continue;
-        }
+      if (pr.catchable && low && d < TOWEL.radius) {
+        if (room.towel.phase === "open") {
+          const q = tryCatch(room.towel, pr.kind, pr.dmg, (pr.inside ?? 0) > room.towel.frames);
+          if (q) {
+            catchProjectile(ctx, room, pr, q);
+            continue;
+          }
+        } else pr.inside = (pr.inside ?? 0) + 1;
       }
       if (low && d < P.radius + 22) {
         const iframe = p.invuln > 0 || (p.state === "dodge" && p.sf >= P.dodgeIframes[0] && p.sf <= P.dodgeIframes[1]);

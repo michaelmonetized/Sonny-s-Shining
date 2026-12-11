@@ -54,32 +54,33 @@ function wainscot(x0: number, x1: number, top: number) {
 
 const svg = `<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">
   <!-- flat cornice replaces the perspective tin ceiling (clock left intact) -->
-  <rect x="0" y="${TOP}" width="848" height="50" fill="#3a2216"/>
-  <rect x="1036" y="${TOP}" width="${W - 1036}" height="50" fill="#3a2216"/>
-  <line x1="0" y1="${TOP + 48}" x2="848" y2="${TOP + 48}" stroke="${INK}" stroke-width="4"/>
-  <line x1="1036" y1="${TOP + 48}" x2="${W}" y2="${TOP + 48}" stroke="${INK}" stroke-width="4"/>
-  <line x1="0" y1="${TOP + 14}" x2="848" y2="${TOP + 14}" stroke="#5a3523" stroke-width="3"/>
-  <line x1="1036" y1="${TOP + 14}" x2="${W}" y2="${TOP + 14}" stroke="#5a3523" stroke-width="3"/>
+  <rect x="0" y="${TOP}" width="${W}" height="50" fill="#3a2216"/>
+  <line x1="0" y1="${TOP + 48}" x2="${W}" y2="${TOP + 48}" stroke="${INK}" stroke-width="4"/>
+  <line x1="0" y1="${TOP + 14}" x2="${W}" y2="${TOP + 14}" stroke="#5a3523" stroke-width="3"/>
   <!-- mirror repainted flat (removes Bertie's head and the frozen bottles) -->
-  <rect x="672" y="338" width="542" height="210" fill="${mirror}"/>
+  <rect x="672" y="338" width="542" height="202" fill="${mirror}"/>
   <polygon points="720,520 800,345 850,345 770,520" fill="#ffffff" opacity="0.28"/>
   <polygon points="1080,520 1150,345 1172,345 1102,520" fill="#ffffff" opacity="0.22"/>
   <!-- clock hands painted out -->
   <circle cx="942" cy="198" r="37" fill="${face}"/>
   <!-- right-edge patron removed: dark wood pilaster over the side-wall junction -->
-  <rect x="1782" y="${TOP + 48}" width="${W - 1782}" height="${FLOOR - TOP - 48}" fill="#4f2918" stroke="${INK}" stroke-width="4"/>
-  <rect x="1800" y="${TOP + 70}" width="${W - 1818}" height="${FLOOR - TOP - 100}" rx="6" fill="#5b301d" stroke="${INK}" stroke-width="2.5"/>
-  <line x1="1812" y1="${TOP + 80}" x2="1812" y2="${FLOOR - 40}" stroke="#7a4429" stroke-width="4"/>
+  <rect x="1870" y="${TOP + 48}" width="${W - 1870}" height="${FLOOR - TOP - 48}" fill="#4f2918" stroke="${INK}" stroke-width="4"/>
+  <line x1="1886" y1="${TOP + 70}" x2="1886" y2="${FLOOR - 40}" stroke="#7a4429" stroke-width="4"/>
   ${wainscot(0, 472, 594)}
   ${wainscot(1408, W, 598)}
 </svg>`;
 
 const composites = [
   { input: Buffer.from(svg), left: 0, top: 0 },
-  // bottle row refilled from the plate's own shelves (behind where Bertie stood); after the
-  // mirror paint so bottle necks are not cut flat
-  await copy(470, 540, 290, 115, 760, 540),
-  await copy(1150, 540, 100, 115, 1050, 540),
+  // bottle row + back counter refilled with one continuous strip tiled from the plate's own
+  // left run (behind where Bertie stood); after the mirror paint so bottle necks stay whole
+  await copy(490, 540, 270, 160, 672, 540),
+  await copy(490, 540, 272, 160, 942, 540),
+  // clock cap restored over the flat cornice
+  await copy(902, 108, 76, 22, 902, 108),
+  await copy(872, 128, 136, 24, 872, 128),
+  // right-edge patron removed: window bottom rebuilt from the same window's left run
+  await copy(1540, 540, 82, 58, 1786, 540),
 ];
 const painted = await sharp(SRC).composite(composites).png().toBuffer();
 await sharp(painted)

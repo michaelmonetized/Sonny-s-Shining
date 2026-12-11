@@ -67,6 +67,7 @@ export interface BossProj {
   grace: number;
   life: number;
   spin: number;
+  inside?: number;
 }
 
 export interface BossState {
@@ -300,7 +301,7 @@ function stepBossActor(ctx: BossCtx, s: BossState) {
     }
     case "fan": {
       b.pose = "lean";
-      const gap = Math.round(beat * 0.6);
+      const gap = def.fanGap;
       if (b.spawned < def.fan.length && b.pf % gap === 1) {
         const f = def.fan[b.spawned];
         spawn(s, {
@@ -458,7 +459,7 @@ function stepProjectiles(ctx: BossCtx, s: BossState) {
       const near = Math.hypot(pr.x - cx, pr.y - cy) < TOWEL.radius + 30;
       if (pr.grace >= 0) {
         if (s.towel.phase === "open") {
-          const q = tryCatch(s.towel, pr.kind, pr.dmg);
+          const q = tryCatch(s.towel, pr.kind, pr.dmg, true);
           if (q) {
             onCatch(ctx, s, pr, q);
             continue;
@@ -473,12 +474,14 @@ function stepProjectiles(ctx: BossCtx, s: BossState) {
         pr.grace--;
         continue;
       }
-      if (pr.catchable && near && s.towel.phase === "open") {
-        const q = tryCatch(s.towel, pr.kind, pr.dmg);
-        if (q) {
-          onCatch(ctx, s, pr, q);
-          continue;
-        }
+      if (pr.catchable && near) {
+        if (s.towel.phase === "open") {
+          const q = tryCatch(s.towel, pr.kind, pr.dmg, (pr.inside ?? 0) > s.towel.frames);
+          if (q) {
+            onCatch(ctx, s, pr, q);
+            continue;
+          }
+        } else pr.inside = (pr.inside ?? 0) + 1;
       }
       const overlap =
         pr.x + pr.r > box.x0 && pr.x - pr.r < box.x1 && pr.y + pr.r > box.y0 && pr.y - pr.r < box.y1;

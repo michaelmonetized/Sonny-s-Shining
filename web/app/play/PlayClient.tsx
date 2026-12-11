@@ -3,12 +3,21 @@
 import { useEffect, useRef, useState } from "react";
 import type { HostHandle } from "@/game/engine/host";
 
-const BTN = { LIGHT: 1, HEAVY: 2, TOWEL: 4, DODGE: 8, PAUSE: 32, CONFIRM: 64, UP: 256 } as const;
+const BTN = { LIGHT: 1, HEAVY: 2, TOWEL: 4, DODGE: 8, PAUSE: 32, CONFIRM: 64, UP: 256, DOWN: 512, LEFT: 1024, RIGHT: 2048 } as const;
+
+/** stick -> direction buttons with hysteresis (menus, boss jump/crouch, finisher → →) */
+const DIRS = [
+  { b: BTN.UP, on: (x: number, y: number) => y < -0.6, off: (x: number, y: number) => y > -0.45 },
+  { b: BTN.DOWN, on: (x: number, y: number) => y > 0.6, off: (x: number, y: number) => y < 0.45 },
+  { b: BTN.LEFT, on: (x: number) => x < -0.6, off: (x: number) => x > -0.45 },
+  { b: BTN.RIGHT, on: (x: number) => x > 0.6, off: (x: number) => x < 0.45 },
+];
 
 export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: string; fontHand: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const hostRef = useRef<HostHandle | null>(null);
   const stickRef = useRef<{ id: number; x: number; y: number } | null>(null);
+  const dirsRef = useRef(0);
   const [touch, setTouch] = useState(false);
   const [knob, setKnob] = useState({ x: 0, y: 0 });
 
@@ -63,15 +72,26 @@ export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: str
     const nx = (dx / m) * r;
     const ny = (dy / m) * r;
     setKnob({ x: nx, y: ny });
-    hostRef.current?.setAxis(nx / 60, ny / 60);
-    if (ny / 60 < -0.6) hostRef.current?.press(BTN.UP);
-    else hostRef.current?.release(BTN.UP);
+    const ax = nx / 60;
+    const ay = ny / 60;
+    hostRef.current?.setAxis(ax, ay);
+    for (const d of DIRS) {
+      const held = (dirsRef.current & d.b) !== 0;
+      if (!held && d.on(ax, ay)) {
+        dirsRef.current |= d.b;
+        hostRef.current?.press(d.b);
+      } else if (held && d.off(ax, ay)) {
+        dirsRef.current &= ~d.b;
+        hostRef.current?.release(d.b);
+      }
+    }
   };
   const stickEnd = () => {
     stickRef.current = null;
     setKnob({ x: 0, y: 0 });
     hostRef.current?.setAxis(0, 0);
-    hostRef.current?.release(BTN.UP);
+    for (const d of DIRS) hostRef.current?.release(d.b);
+    dirsRef.current = 0;
   };
 
   return (

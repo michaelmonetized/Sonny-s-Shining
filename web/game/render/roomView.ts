@@ -7,7 +7,7 @@ import { dancerPositions, enemiesLeft, type RoomState } from "../logic/room";
 import { TOWEL } from "../data/difficulty";
 import { drawCouple, drawMusician, drawPatronBust } from "./crowd";
 import { drawFx, type Fx } from "./fx";
-import { panel, playerHud, text, type Fonts } from "./hud";
+import { label, panel, playerHud, text, type Fonts } from "./hud";
 import { contactShadow, type Ctx } from "./ink";
 import { ROOM } from "./palette";
 import {
@@ -206,7 +206,13 @@ export function drawRoom(ctx: Ctx, g: GameState, room: RoomState, A: Assets, fx:
           const lob = L.lobber!;
           const juggling = room.lobWind > 0;
           const bob = Math.sin(time * 0.07) * 3;
+          // clipped at the counter so his feet never show under the bar base
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(0, 0, 1920, Math.max(0, L.wallBase - 40 - camY));
+          ctx.clip();
           drawBertieCutout(ctx, A, juggling ? "juggle" : "crossed", lob.x, L.wallBase - 305 + BERTIE_H - camY + bob, BERTIE_H, p.x < lob.x, juggling ? Math.sin(room.lobWind * 0.4) * 0.03 : 0);
+          ctx.restore();
           const bar = A["wall-barfront.png"];
           if (bar) ctx.drawImage(bar, 390, L.wallBase - 95 - camY);
         },
@@ -322,7 +328,7 @@ export function drawRoom(ctx: Ctx, g: GameState, room: RoomState, A: Assets, fx:
   playerHud(ctx, A, F, p.hp, g.lives, g.score, `WAITRESSES LEFT: ${enemiesLeft(L, room)}`);
   if (room.tutorial === "active") {
     panel(ctx, 560, 930, 800, 110);
-    text(ctx, "HOLD  L  or  Q  TO CATCH THE TRAY!", 960, 985, 46, F.hand, { align: "center" });
+    text(ctx, `HOLD  ${label("towel")}  TO CATCH THE TRAY!`, 960, 985, 46, F.hand, { align: "center" });
     text(ctx, "time it as it reaches you: PERFECT = slow-mo + triple damage", 960, 1024, 26, F.hand, { align: "center", color: "#6e2430" });
   } else if (room.towel.phase === "holding" && room.catches <= 2) {
     panel(ctx, 610, 950, 700, 80);

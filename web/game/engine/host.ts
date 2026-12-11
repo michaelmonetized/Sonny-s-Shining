@@ -9,7 +9,7 @@ import { createGame, stepGame, type GameState } from "../logic/game";
 import { loadSave, writeSave } from "../logic/save";
 import { drawGame } from "../render/draw";
 import { clearFx, createFx, fxEvent, stepFx, type FxSpace } from "../render/fx";
-import type { Fonts } from "../render/hud";
+import { inputHint, type Fonts } from "../render/hud";
 import { drawGate } from "../render/screens";
 import { ASSET_IDS, loadAssets, type Assets } from "./assets";
 import { Audio } from "./audio";
@@ -82,6 +82,8 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
   const start = () => {
     if (!gate || loaded < ASSET_IDS.length) return;
     gate = false;
+    // the click/key that dismissed the gate must not also confirm the title menu
+    devices.latch.consume();
     audio.resume();
     audio.volume = g.save.settings.volume;
     audio.muted = g.save.settings.muted;
@@ -91,6 +93,31 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
   const onGate = () => start();
   canvas.addEventListener("pointerdown", onGate);
   window.addEventListener("keydown", onGate);
+  // iOS/WebKit only unlocks audio on touchend/click; resume is idempotent
+  const unlock = () => {
+    if (!gate) audio.resume();
+  };
+  const onKeyHint = () => (inputHint.kind = "keys");
+  const onTouchHint = (e: PointerEvent) => {
+    if (e.pointerType === "touch") inputHint.kind = "touch";
+  };
+  const pauseIfPlaying = () => {
+    if ((g.scene === "room" || g.scene === "boss") && !g.paused) {
+      g.paused = true;
+      g.menu = 0;
+    }
+  };
+  const onVisibility = () => {
+    if (document.hidden) pauseIfPlaying();
+    else unlock();
+  };
+  window.addEventListener("pointerup", unlock);
+  window.addEventListener("touchend", unlock);
+  window.addEventListener("click", unlock);
+  window.addEventListener("keydown", onKeyHint);
+  window.addEventListener("pointerdown", onTouchHint);
+  window.addEventListener("blur", pauseIfPlaying);
+  document.addEventListener("visibilitychange", onVisibility);
 
   const frame = (now: number) => {
     if (disposed) return;
@@ -106,7 +133,7 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
       loop.reset();
       return;
     }
-    devices.pollGamepads();
+    if (devices.pollGamepads()) inputHint.kind = "pad";
     const steps = loop.tick(now);
     for (let i = 0; i < steps; i++) {
       const input = bot ? botInput(bot, g) : devices.latch.consume();
@@ -155,6 +182,13 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
       devices.dispose();
       canvas.removeEventListener("pointerdown", onGate);
       window.removeEventListener("keydown", onGate);
+      window.removeEventListener("pointerup", unlock);
+      window.removeEventListener("touchend", unlock);
+      window.removeEventListener("click", unlock);
+      window.removeEventListener("keydown", onKeyHint);
+      window.removeEventListener("pointerdown", onTouchHint);
+      window.removeEventListener("blur", pauseIfPlaying);
+      document.removeEventListener("visibilitychange", onVisibility);
       void audio.ctx?.close();
     },
   };

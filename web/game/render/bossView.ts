@@ -5,7 +5,7 @@ import type { GameState } from "../logic/game";
 import type { BossState } from "../logic/boss";
 import { stepLabel } from "../logic/fatality";
 import { drawFx, type Fx } from "./fx";
-import { healthBar, lettering, panel, playerHud, text, type Fonts } from "./hud";
+import { healthBar, label, lettering, panel, playerHud, text, type Fonts } from "./hud";
 import { contactShadow, type Ctx } from "./ink";
 import { ROOM } from "./palette";
 import { drawBertieCutout, drawClockHands } from "./roomView";
@@ -183,7 +183,8 @@ export function drawBoss(ctx: Ctx, g: GameState, s: BossState, A: Assets, fx: Fx
       ctx.roundRect(x - 40, 224, 80, 56, 10);
       ctx.fill();
       ctx.stroke();
-      text(ctx, stepLabel(st, true), x, 266, 44, F.hand, { align: "center" });
+      const lb = stepLabel(st, true);
+      text(ctx, lb === "J" ? label("light") : lb, x, 266, lb === "J" && label("light").length > 2 ? 26 : 44, F.hand, { align: "center" });
     });
     const left = 1 - m.frames / m.window;
     ctx.fillStyle = "#b8323a";

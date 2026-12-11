@@ -171,9 +171,10 @@ export function drawBossCard(ctx: Ctx, g: GameState, A: Assets, F: Fonts, time: 
   lettering(ctx, A, "letter-bertie", 1000, 260, 200);
   text(ctx, "Level 1 boss · the bartender", 1010, 520, 46, F.hand, {});
   text(ctx, "\"Last call, pal. You're cut off.\"", 1010, 600, 52, F.hand, { color: "#6e2430" });
-  text(ctx, "Catch his bottles with the towel and send 'em back.", 1010, 700, 36, F.hand, {});
-  text(ctx, "Jump the shaker · duck the high glass · hit him when he crosses his arms.", 1010, 750, 30, F.hand, {});
-  if (g.sf > 45) text(ctx, "PRESS ENTER", 1010, 860, 40, F.hand, { color: "#6e2430" });
+  text(ctx, "Catch his bottles with the towel and send 'em back.", 1010, 700, 34, F.hand, {});
+  text(ctx, "Jump the low glass and the sliding shaker.", 1010, 748, 32, F.hand, {});
+  text(ctx, "Hit him hard when he crosses his arms.", 1010, 792, 32, F.hand, {});
+  if (g.sf > 45) text(ctx, "PRESS ENTER", 1010, 880, 40, F.hand, { color: "#6e2430" });
 }
 
 function trashCan(ctx: Ctx, x: number, y: number, s: number, lidOpen: number) {

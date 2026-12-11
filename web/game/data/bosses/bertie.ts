@@ -20,6 +20,8 @@ export interface BossDef {
   bottleFlight: number;
   slideSpeed: number;
   glassSpeed: number;
+  /** frames between fan shots: >= jump airtime so a jumped low shot is never followed by a hit */
+  fanGap: number;
   /** fan heights in world px above the floor, with the catchable gold one flagged */
   fan: { y: number; gold: boolean }[];
   returnBase: Record<string, number>;
@@ -42,7 +44,7 @@ export interface BossDef {
 export const BERTIE_BOSS: BossDef = {
   id: "bertie",
   name: "BERTIE",
-  hp: 140,
+  hp: 240,
   sequence: ["juggle", "slide", "fan", "taunt", "juggle", "fan", "slide", "taunt"],
   enrageAt: 0.5,
   beat: 26,
@@ -55,10 +57,11 @@ export const BERTIE_BOSS: BossDef = {
   bottleFlight: 58,
   slideSpeed: 12,
   glassSpeed: 11,
+  fanGap: 42,
   fan: [
     { y: 46, gold: false },
-    { y: 215, gold: false },
     { y: 130, gold: true },
+    { y: 236, gold: false },
   ],
   returnBase: { bottle: 4, gold: 6, glass: 3, shaker: 5 },
   meleeTaunt: { light: 3, heavy: 7 },

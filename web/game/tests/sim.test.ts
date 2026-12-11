@@ -125,7 +125,53 @@ describe("room sim", () => {
   });
 });
 
+describe("towel timing honesty", () => {
+  test("pressing after a projectile is already in the catch radius is only GOOD", () => {
+    const ctx = roomCtx();
+    const room = createRoom(BERTIE_LEVEL);
+    room.wavesSpawned = room.wavesSpawned.map(() => true);
+    room.player.x = 960;
+    room.player.y = 1300;
+    room.player.invuln = 0;
+    room.projectiles.push({
+      id: 51, kind: "tray", owner: "enemy", x: 960, y: 1300 + TOWEL.radius - 2, z: 80, vx: 0, vy: -1, vz: 0,
+      gravity: 0, dmg: 2, catchable: true, grace: -1, life: 100, spin: 0, tutorial: false,
+    });
+    stepRoom(ctx, room, EMPTY_INPUT); // tray is inside the radius, towel idle
+    stepRoom(ctx, room, input({ held: BTN.TOWEL, pressed: BTN.TOWEL }));
+    for (let i = 0; i < 4 && room.towel.phase !== "holding"; i++) stepRoom(ctx, room, input({ held: BTN.TOWEL }));
+    expect(room.towel.phase).toBe("holding");
+    expect(room.towel.heldQuality).toBe("good");
+  });
+});
+
 describe("Bertie fairness", () => {
+  test("fan sequence: jump the low glass, then just stand -> no damage", () => {
+    const c: BossCtx = { def: BERTIE_BOSS, rng: { rng: 9 }, score: createScore(), events: [] };
+    const s = createBoss(BERTIE_BOSS);
+    s.phase = "fight";
+    s.boss.pattern = "fan";
+    s.boss.phase = "active";
+    s.boss.pf = 0;
+    const hp0 = s.player.hp.hp;
+    let jumped = false;
+    for (let i = 0; i < 260; i++) {
+      const low = s.projectiles.find((p) => p.kind === "glass" && p.y < 80 && p.x - s.player.x < 170 && p.x > s.player.x);
+      const press = low && !jumped && s.player.onGround ? BTN.UP : 0;
+      if (press) jumped = true;
+      stepBoss(c, s, input({ pressed: press, held: press }));
+      if (s.boss.pattern !== "fan") break;
+    }
+    // the gold glass is catchable: ignoring it costs at most one minor hit
+    expect(hp0 - s.player.hp.hp).toBeLessThanOrEqual(BERTIE_BOSS.glassDmg);
+  });
+
+  test("the high glass clears a standing Sonny", () => {
+    const high = BERTIE_BOSS.fan.find((f) => !f.gold && f.y > 150)!;
+    expect(high.y - 18).toBeGreaterThan(PLAYER_BOSS.height);
+    expect(BERTIE_BOSS.fanGap).toBeGreaterThanOrEqual(Math.ceil((2 * PLAYER_BOSS.jumpV) / PLAYER_BOSS.gravity) * 1.0 - 0);
+  });
+
   const ctx = (): BossCtx => ({ def: BERTIE_BOSS, rng: { rng: 3 }, score: createScore(), events: [] });
 
   test("shaker slide is jumpable; fan glasses are avoidable by jump or crouch or catch", () => {
@@ -198,6 +244,13 @@ describe("end-to-end", () => {
     expect(g.result).toBe("fatal");
   });
 
+  test("no stuck states across 20 seeds", () => {
+    for (let seed = 100; seed < 120; seed++) {
+      const { g } = runBot(seed, 60 * 60 * 10);
+      expect({ seed, cleared: g.save.clearedBertie }).toEqual({ seed, cleared: true });
+    }
+  });
+
   test("replay: same seed + same inputs => identical state hash", () => {
     const { g, inputs } = runBot(77, 60 * 40);
     const g2: GameState = createGame(77);
@@ -210,6 +263,10 @@ describe("end-to-end", () => {
 
   test("pause, game over and continue transitions", () => {
     const g = createGame(5);
+    // the click that dismissed the start gate must not confirm the title on its first frame
+    stepGame(g, input({ pressed: BTN.CONFIRM }));
+    expect(g.scene).toBe("title");
+    for (let i = 0; i < 12; i++) stepGame(g, EMPTY_INPUT);
     stepGame(g, input({ pressed: BTN.CONFIRM }));
     expect(g.scene).toBe("intro");
     for (let i = 0; i < 30; i++) stepGame(g, EMPTY_INPUT);

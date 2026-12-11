@@ -6,6 +6,21 @@ import type { Assets } from "../engine/assets";
 import { blobPath, inked, type Ctx } from "./ink";
 import { INK, PARCHMENT } from "./palette";
 
+/** Last-used input device, set by the host; drives on-screen button labels. */
+export const inputHint: { kind: "keys" | "pad" | "touch" } = { kind: "keys" };
+
+export function label(action: "light" | "heavy" | "towel" | "dodge" | "confirm"): string {
+  const k = inputHint.kind;
+  const t = {
+    light: { keys: "J", pad: "X", touch: "PUNCH" },
+    heavy: { keys: "K", pad: "Y", touch: "SWING" },
+    towel: { keys: "L / Q", pad: "LB", touch: "TOWEL" },
+    dodge: { keys: "SPACE", pad: "A", touch: "DODGE" },
+    confirm: { keys: "ENTER", pad: "A", touch: "PUNCH" },
+  } as const;
+  return t[action][k];
+}
+
 export interface Fonts {
   display: string;
   hand: string;
@@ -37,7 +52,7 @@ export function text(ctx: Ctx, s: string, x: number, y: number, size: number, fo
   ctx.restore();
 }
 
-export function healthBar(ctx: Ctx, h: Health, x: number, y: number, segW = 74, segH = 26, color = "#5fa04e") {
+export function healthBar(ctx: Ctx, h: Health, x: number, y: number, segW = 74, segH = 26, color = "#e0a83a") {
   const segs = Math.round(h.max / 6);
   for (let i = 0; i < segs; i++) {
     const sx = x + i * (segW + 8);

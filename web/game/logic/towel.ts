@@ -67,10 +67,14 @@ export function stepTowel(t: TowelState, held: boolean, pressed: boolean): "thro
 /** Is the towel currently able to catch? */
 export const canCatch = (t: TowelState) => t.phase === "open";
 
-/** Try to catch a projectile that just reached the catch radius. */
-export function tryCatch(t: TowelState, kind: string, dmg: number): CatchQuality | null {
+/**
+ * Try to catch a projectile that is inside the catch radius. `late` = the towel opened only
+ * after the projectile arrived (reaction after contact): capped at "good", never "perfect".
+ */
+export function tryCatch(t: TowelState, kind: string, dmg: number, late = false): CatchQuality | null {
   if (t.phase !== "open") return null;
-  const q = qualityFor(t.frames);
+  let q = qualityFor(t.frames);
+  if (q && late) q = "good";
   if (!q) return null;
   t.phase = "holding";
   t.heldKind = kind;

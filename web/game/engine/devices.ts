@@ -27,7 +27,8 @@ const PREVENT = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Spa
 
 export interface Devices {
   latch: InputLatch;
-  pollGamepads(): void;
+  /** returns true when a gamepad produced input this frame */
+  pollGamepads(): boolean;
   dispose(): void;
 }
 
@@ -101,6 +102,7 @@ export function attachDevices(target: HTMLElement): Devices {
         latch.axisX = ax;
         latch.axisY = ay;
       }
+      return mask !== 0 || ax !== 0 || ay !== 0;
     },
     dispose() {
       window.removeEventListener("keydown", onKeyDown);

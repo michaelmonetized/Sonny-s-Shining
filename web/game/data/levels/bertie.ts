@@ -88,9 +88,13 @@ const tables: Obstacle[] = [];
 rows.forEach(([y, xs], ri) =>
   xs.forEach((x, i) => {
     const k = ri * 7 + i;
-    // >= 60% of tables seated (art review #8); variant ids 0..3
+    // break the grid: deterministic +-24px jitter so rows read as a packed maze, not a spreadsheet
+    const jx = ((k * 37) % 49) - 24;
+    const jy = ((k * 53) % 41) - 20;
+    // >= 60% of tables seated (art review #8); rotate variants so neighbours differ
     const seated = k % 5 !== 3;
-    tables.push(table(x, y, seated ? (k % 3 === 0 ? [k % 4, (k + 1) % 4] : [k % 4]) : []));
+    const v = (k * 3 + ri) % 4;
+    tables.push(table(x + jx, y + jy, seated ? (k % 3 === 0 ? [v, (v + 1 + (ri % 3)) % 4] : [v]) : []));
   }),
 );
 
