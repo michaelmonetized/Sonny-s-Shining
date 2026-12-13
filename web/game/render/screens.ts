@@ -269,23 +269,112 @@ export function drawIntro(ctx: Ctx, g: GameState, A: Assets, F: Fonts, drawRoomA
   text(ctx, `[${label("confirm")}] START`, 960, 912, 36, F.hand, { align: "center", color: "#6e2430" });
 }
 
+/** Elastic easeOutBack clamped to at most ~24 px overshoot so wide bosses never crowd x=920 text. */
+function easeOutBackCapped(t: number): number {
+  const u = Math.max(0, Math.min(1, t));
+  const inv = u - 1;
+  // c1 = 0.85 yields ~5.5% overshoot (<= 23 px over a 420 px slide)
+  const c1 = 0.85;
+  return 1 + (c1 + 1) * inv * inv * inv + c1 * inv * inv;
+}
+
 export function drawBossCard(ctx: Ctx, g: GameState, A: Assets, F: Fonts, time: number) {
   const bossId = g.stageId as BossId;
   const def = getBoss(bossId);
+  const st = getStage(g.stageIndex);
+  const reduced = g.save.settings.reducedFlashing;
   parchmentBg(ctx);
-  const slide = Math.min(1, g.sf / 30);
-  const x = 520 + (1 - slide) * -420;
+
+  // 1930s boxing-poster diagonal speed-stripes sweeping behind portrait (static & low-contrast when reducedFlashing ON)
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, 860, 1080);
+  ctx.clip();
+  const stripeShift = reduced ? 0 : (g.sf * 3) % 160;
+  ctx.fillStyle = reduced ? "rgba(110,36,48,0.06)" : "rgba(110,36,48,0.10)";
+  for (let sx = -320 + stripeShift; sx < 1040; sx += 160) {
+    ctx.beginPath();
+    ctx.moveTo(sx, 1080);
+    ctx.lineTo(sx + 66, 1080);
+    ctx.lineTo(sx + 346, 0);
+    ctx.lineTo(sx + 280, 0);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Vintage boxing-bill corner badge (matches drawIntro stage numbering)
+  panel(ctx, 44, 38, 430, 74);
+  text(ctx, `STAGE ${st.index + 1} · MAIN EVENT`, 259, 86, 30, F.hand, {
+    align: "center",
+    color: "#6e2430",
+    maxWidth: 400,
+  });
+
+  // Boss entrance slide (elastic easeOutBack capped <=24 px overshoot; instant/linear when reducedFlashing ON)
+  const tSlide = Math.min(1, g.sf / 28);
+  const slide = reduced ? tSlide : easeOutBackCapped(tSlide);
+  const x = Math.min(544, 520 + (1 - slide) * -420);
   contactShadow(ctx, x, 990, 150, 20);
   // Display resting pose B on card (never mirrored if text-bearing!)
-  drawBossCutout(ctx, A, bossId, "b", x, 990, Math.min(500, def.heightB), Math.sin(time * 0.06) * 0.01);
+  drawBossCutout(ctx, A, bossId, "b", x, 990, Math.min(500, def.heightB), 0, Math.sin(time * 0.06) * 0.01);
 
-  const letterId = `letter-${bossId}` as LetterId;
-  lettering(ctx, A, letterId, 920, 210, 170, undefined, 820, F.display);
-  text(ctx, def.titleRole, 930, 440, 44, F.hand, { maxWidth: 920 });
-  text(ctx, def.cardQuote, 930, 520, 36, F.hand, { color: "#6e2430", maxWidth: 920 });
-  def.cardTips.forEach((tip, i) => {
-    text(ctx, `• ${tip}`, 930, 620 + i * 58, 32, F.hand, { maxWidth: 920 });
-  });
+  // Comic ink starburst stamp behind the boss hand-lettered name (frames 12..28)
+  const nameT = Math.max(0, Math.min(1, (g.sf - 10) / 16));
+  const stampScale = reduced ? 1 : nameT < 1 ? 1.28 - nameT * 0.28 : 1;
+  if (nameT > 0) {
+    ctx.save();
+    ctx.globalAlpha = nameT;
+    if (!reduced) {
+      ctx.save();
+      ctx.translate(1280, 292);
+      ctx.scale(0.85 + nameT * 0.15, 0.85 + nameT * 0.15);
+      ctx.beginPath();
+      for (let k = 0; k < 20; k++) {
+        const rr = k % 2 === 0 ? 118 : 74;
+        const a = (k * Math.PI) / 10;
+        const px = Math.cos(a) * rr * 2.5;
+        const py = Math.sin(a) * rr * 0.85;
+        if (k === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = "rgba(214,161,63,0.22)";
+      ctx.fill();
+      ctx.restore();
+    }
+    const letterId = `letter-${bossId}` as LetterId;
+    ctx.translate(920, 295);
+    ctx.scale(stampScale, stampScale);
+    lettering(ctx, A, letterId, 0, -85, 170, undefined, 820, F.display);
+    ctx.restore();
+  }
+
+  // Staggered editorial copy reveals (fully settled by frame 45)
+  const roleAlpha = Math.max(0, Math.min(1, (g.sf - 18) / 12));
+  const quoteAlpha = Math.max(0, Math.min(1, (g.sf - 26) / 12));
+  const tipsAlpha = Math.max(0, Math.min(1, (g.sf - 32) / 13));
+
+  if (roleAlpha > 0) {
+    ctx.save();
+    ctx.globalAlpha = roleAlpha;
+    text(ctx, def.titleRole, 930, 440, 44, F.hand, { maxWidth: 920 });
+    ctx.restore();
+  }
+  if (quoteAlpha > 0) {
+    ctx.save();
+    ctx.globalAlpha = quoteAlpha;
+    text(ctx, def.cardQuote, 930, 520, 36, F.hand, { color: "#6e2430", maxWidth: 920 });
+    ctx.restore();
+  }
+  if (tipsAlpha > 0) {
+    ctx.save();
+    ctx.globalAlpha = tipsAlpha;
+    def.cardTips.forEach((tip, i) => {
+      text(ctx, `• ${tip}`, 930, 620 + i * 58, 32, F.hand, { maxWidth: 920 });
+    });
+    ctx.restore();
+  }
   if (g.sf > 45) text(ctx, `PRESS ${label("confirm")}`, 930, 860, 40, F.hand, { color: "#6e2430" });
 }
 

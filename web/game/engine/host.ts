@@ -184,6 +184,7 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
     loadingStageId = stageId;
     stageDone = 0;
     stageTotal = STAGE_ASSETS[stageId].length;
+    audio.prefetchStage(stageId);
     void Promise.all([
       loader.ensureShared(),
       loader.ensureStage(stageId, (d, t) => {
@@ -204,12 +205,21 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
     if (g.scene === "title") {
       const target = CAMPAIGN[g.save.currentStage]?.id ?? "bertie";
       loader.prefetchStage(target);
+      audio.prefetchStage(target);
     } else if (g.scene === "map") {
       loader.prefetchStage(g.stageId);
+      audio.prefetchStage(g.stageId);
     } else if (g.scene === "results") {
       const next = CAMPAIGN[g.stageIndex + 1];
-      if (next) loader.prefetchStage(next.id);
+      if (next) {
+        loader.prefetchStage(next.id);
+        audio.prefetchStage(next.id);
+      }
     }
+  };
+
+  const syncAudioScene = (hidden = document.hidden) => {
+    audio.setScene(g.scene, g.stageId, { paused: g.paused, loading: stageLoading, hidden });
   };
 
   const start = () => {
@@ -220,7 +230,7 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
     swallowFrames = 1;
     loop.reset();
     audio.resume();
-    audio.setStage(g.stageId);
+    audio.ensureCoreSfx();
     audio.volume = g.save.settings.volume;
     audio.muted = g.save.settings.muted;
     audio.apply();
@@ -231,6 +241,7 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
     } else {
       maybePrefetch();
     }
+    syncAudioScene();
   };
 
   const onGate = () => start();
@@ -253,13 +264,22 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
       g.paused = true;
       g.menu = 0;
       g.panel = null;
-      audio.setMusic(false);
       emitUi();
     }
+    syncAudioScene();
   };
   const onVisibility = () => {
-    if (document.hidden) pauseIfPlaying();
-    else unlock();
+    if (document.hidden) {
+      pauseIfPlaying();
+      syncAudioScene(true);
+    } else {
+      unlock();
+      if (!gate) syncAudioScene(false);
+    }
+  };
+  const onPageHide = () => {
+    pauseIfPlaying();
+    syncAudioScene(true);
   };
 
   window.addEventListener("pointerup", unlock);
@@ -268,6 +288,7 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
   window.addEventListener("keydown", onKeyHint);
   window.addEventListener("pointerdown", onTouchHint);
   window.addEventListener("blur", pauseIfPlaying);
+  window.addEventListener("pagehide", onPageHide);
   document.addEventListener("visibilitychange", onVisibility);
 
   const frame = (now: number) => {
@@ -306,7 +327,7 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
       // Discard any inputs pressed while loading so nothing fires on resume
       devices.latch.consume();
       loop.reset();
-      audio.setMusic(false);
+      syncAudioScene();
       drawStageLoading(ctx, opts.fonts, getStage(g.stageId).title, stageDone, stageTotal);
       return;
     }
@@ -325,8 +346,16 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
         input = devices.latch.consume();
       }
 
+      const prevSf = g.sf;
       stepGame(g, input);
       time++;
+
+      // Edge-triggered fatality comic-panel audio accents inside the fixed-step loop (never in rAF!)
+      if (!g.paused && g.scene === "finisher" && g.result === "fatal" && g.sf !== prevSf) {
+        if (g.sf === 120) audio.cueFinisherPanel(1);
+        else if (g.sf === 250) audio.cueFinisherPanel(2);
+        else if (g.sf === 330) audio.cueFinisherPanel(3);
+      }
 
       const space: FxSpace =
         g.scene === "boss" ? "boss" : g.scene === "room" ? "room" : g.scene === "chase" ? "chase" : "screen";
@@ -339,15 +368,14 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
 
       if (g.stageId !== lastStageId) {
         lastStageId = g.stageId;
-        audio.setStage(g.stageId);
       }
       if (g.paused !== lastPaused) {
         lastPaused = g.paused;
-        devices.latch.releaseAll();
+        devices.releaseAll();
       }
       if (g.scene !== lastScene) {
         clearFx(fx);
-        devices.latch.releaseAll();
+        devices.releaseAll();
         lastScene = g.scene;
         maybePrefetch();
         if (needsStageAssets(g.scene) && !loader.isStageSettled(g.stageId)) {
@@ -366,7 +394,7 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
     }
 
     emitUi();
-    audio.setMusic(!g.paused && !stageLoading && g.scene !== "finisher" && g.scene !== "gameover");
+    syncAudioScene();
     audio.tickMusic();
 
     if (stageLoading) {
@@ -408,6 +436,7 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
       window.removeEventListener("keydown", onKeyHint);
       window.removeEventListener("pointerdown", onTouchHint);
       window.removeEventListener("blur", pauseIfPlaying);
+      window.removeEventListener("pagehide", onPageHide);
       document.removeEventListener("visibilitychange", onVisibility);
       audio.close();
     },

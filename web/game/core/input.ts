@@ -66,8 +66,10 @@ export class InputLatch {
   }
 
   releaseAll() {
-    this.releasedLatch |= this.down;
     this.down = 0;
+    this.pressedLatch = 0;
+    this.releasedLatch = 0;
+    this.tapped = 0;
     this.axisX = 0;
     this.axisY = 0;
   }

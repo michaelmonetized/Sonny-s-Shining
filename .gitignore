@@ -39,3 +39,7 @@ node_modules/
 .vercel/
 .next/
 *.tsbuildinfo
+
+# Audio & frame verification scratch (MP3s in web/public/game/audio/ ARE tracked)
+web/public/game/audio/*.wav
+_frames/

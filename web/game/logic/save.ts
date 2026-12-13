@@ -1,5 +1,5 @@
 import { CAMPAIGN, getStage, isValidStageId } from "../data/campaign";
-import type { StageId } from "../data/types";
+import type { StageId, StageKind } from "../data/types";
 
 export const SAVE_KEY = "sonnys-shining/save/v1";
 
@@ -10,6 +10,8 @@ export interface Settings {
   muted: boolean;
   shake: number; // 0..1
   reducedFlashing: boolean;
+  /** Forward-compatibility bag preserving any unknown nested settings keys from newer builds */
+  extra?: Record<string, unknown>;
 }
 
 export interface SaveData {
@@ -36,7 +38,7 @@ export interface SaveData {
   /** Phase 2: best score per stage ID */
   stageBest: Partial<Record<StageId, number>>;
   settings: Settings;
-  /** Forward-compatibility bag preserving any unknown keys from newer builds */
+  /** Forward-compatibility bag preserving any unknown top-level keys from newer builds */
   extra?: Record<string, unknown>;
 }
 
@@ -59,6 +61,15 @@ const KNOWN_KEYS = new Set([
   "stageBest",
   "settings",
 ]);
+
+const KNOWN_SETTINGS_KEYS = new Set(["volume", "muted", "shake", "reducedFlashing"]);
+
+/** Default starting checkpoint kind for a campaign stage kind. */
+export function checkpointForKind(kind: StageKind): CheckpointKind {
+  if (kind === "chase") return "chase";
+  if (kind === "labyrinth") return "labyrinth";
+  return "room";
+}
 
 export function defaultSave(opts: SaveDefaultsOpts = {}): SaveData {
   const reduced = opts.prefersReducedMotion === true;
@@ -88,7 +99,7 @@ function validCheckpoint(v: unknown, fallback: CheckpointKind): CheckpointKind {
   return v === "room" || v === "boss" || v === "chase" || v === "labyrinth" ? v : fallback;
 }
 
-/** Parse saved JSON defensively; migrates Phase 1 saves cleanly and preserves unknown keys. */
+/** Parse saved JSON defensively; migrates Phase 1 saves cleanly and preserves unknown keys (top-level & nested settings). */
 export function parseSave(raw: string | null | undefined, opts: SaveDefaultsOpts = {}): SaveData {
   const d = defaultSave(opts);
   if (!raw) return d;
@@ -134,10 +145,12 @@ export function parseSave(raw: string | null | undefined, opts: SaveDefaultsOpts
   const defaultCp: CheckpointKind = reachedBoss && !clearedBertie ? "boss" : "room";
   const stageKind = getStage(currentStage).kind;
   let checkpoint = validCheckpoint(r.checkpoint, defaultCp);
-  // Normalize corrupt save pairing an incompatible checkpoint kind with currentStage
-  if (stageKind === "level" && checkpoint !== "room" && checkpoint !== "boss") checkpoint = "room";
-  else if (stageKind === "chase") checkpoint = "chase";
-  else if (stageKind === "labyrinth") checkpoint = "labyrinth";
+  // Normalize corrupt save pairing an incompatible checkpoint kind with currentStage (while allowing "boss" on "level"!)
+  if (stageKind === "level") {
+    if (checkpoint !== "room" && checkpoint !== "boss") checkpoint = "room";
+  } else {
+    checkpoint = checkpointForKind(stageKind);
+  }
 
   const rawReached = Math.floor(num(r.levelReached, 0, 0, MAX_STAGE_IDX));
   const levelReached = Math.min(MAX_STAGE_IDX, Math.max(rawReached, currentStage, clearedBertie ? 1 : 0));
@@ -160,6 +173,23 @@ export function parseSave(raw: string | null | undefined, opts: SaveDefaultsOpts
     }
   }
 
+  // Preserve unknown nested settings keys for forward compatibility
+  let settingsExtra: Record<string, unknown> | undefined;
+  for (const [k, v] of Object.entries(s)) {
+    if (!KNOWN_SETTINGS_KEYS.has(k)) {
+      if (!settingsExtra) settingsExtra = {};
+      settingsExtra[k] = v;
+    }
+  }
+
+  const settings: Settings = {
+    volume: num(s.volume, d.settings.volume, 0, 1),
+    muted: s.muted === true,
+    shake: num(s.shake, d.settings.shake, 0, 1),
+    reducedFlashing: typeof s.reducedFlashing === "boolean" ? s.reducedFlashing : d.settings.reducedFlashing,
+  };
+  if (settingsExtra) settings.extra = settingsExtra;
+
   const out: SaveData = {
     version: 1,
     bestScore: Math.floor(num(r.bestScore, 0, 0, 1e9)),
@@ -173,20 +203,18 @@ export function parseSave(raw: string | null | undefined, opts: SaveDefaultsOpts
     unlockedLauncher,
     completedCampaign,
     stageBest,
-    settings: {
-      volume: num(s.volume, d.settings.volume, 0, 1),
-      muted: s.muted === true,
-      shake: num(s.shake, d.settings.shake, 0, 1),
-      reducedFlashing: typeof s.reducedFlashing === "boolean" ? s.reducedFlashing : d.settings.reducedFlashing,
-    },
+    settings,
   };
   if (extra) out.extra = extra;
   return out;
 }
 
 export function serializeSave(s: SaveData): string {
-  const { extra, ...known } = s;
-  return JSON.stringify(extra ? { ...extra, ...known } : known);
+  const { extra, settings, ...known } = s;
+  const { extra: settingsExtra, ...knownSettings } = settings;
+  const mergedSettings = settingsExtra ? { ...settingsExtra, ...knownSettings } : knownSettings;
+  const payload = { ...known, settings: mergedSettings };
+  return JSON.stringify(extra ? { ...extra, ...payload } : payload);
 }
 
 /** Minimal storage interface so tests can pass a fake. */

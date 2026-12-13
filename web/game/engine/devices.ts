@@ -1,4 +1,4 @@
-/** Keyboard, mouse, gamepad and touch -> InputLatch. Browser-only (called from the host). */
+/** Keyboard, mouse, gamepad -> InputLatch with unified multi-source alias tracking. */
 import { BTN, InputLatch } from "../core/input";
 
 const KEYS: Record<string, number> = {
@@ -27,38 +27,94 @@ const KEYS: Record<string, number> = {
 };
 const PREVENT = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "Backspace"]);
 
+/**
+ * DOM-free unified source tracker combining keyboard aliases, mouse buttons, and polled gamepad
+ * into a single held bitmask. Releasing one alias (e.g. ArrowUp while KeyW is held, or releasing
+ * a gamepad button while its keyboard alias is held) never drops the shared logical button.
+ * On releaseAll(), physically held gamepad bits are suppressed until physically released so
+ * pausing/scene transitions never emit phantom press edges on the next poll.
+ */
+export class DeviceSourceTracker {
+  private sources = new Map<string, number>();
+  private padMask = 0;
+  private padSuppressed = 0;
+  private combined = 0;
+
+  constructor(readonly latch: InputLatch) {}
+
+  private sync() {
+    let next = this.padMask & ~this.padSuppressed;
+    for (const bits of this.sources.values()) next |= bits;
+    const added = next & ~this.combined;
+    const removed = this.combined & ~next;
+    this.combined = next;
+    if (added) this.latch.press(added);
+    if (removed) this.latch.release(removed);
+  }
+
+  sourceDown(sourceId: string, bits: number) {
+    if (bits === 0) return;
+    if (this.sources.get(sourceId) === bits) return;
+    this.sources.set(sourceId, bits);
+    this.sync();
+  }
+
+  sourceUp(sourceId: string) {
+    if (!this.sources.delete(sourceId)) return;
+    this.sync();
+  }
+
+  setGamepadMask(mask: number) {
+    // Once a suppressed gamepad button is physically released, clear its suppression bit
+    this.padSuppressed &= mask;
+    this.padMask = mask;
+    this.sync();
+  }
+
+  releaseAll() {
+    this.sources.clear();
+    // Suppress currently-held gamepad bits until physically released
+    this.padSuppressed |= this.padMask;
+    this.combined = 0;
+    this.latch.releaseAll();
+  }
+}
+
 export interface Devices {
   latch: InputLatch;
   /** returns true when a gamepad produced deliberate input this frame (above drift threshold) */
   pollGamepads(): boolean;
+  /** clear all keyboard/mouse active sources, suppress held gamepad bits, and flush the latch */
+  releaseAll(): void;
   dispose(): void;
 }
 
 export function attachDevices(target: HTMLElement): Devices {
   const latch = new InputLatch();
-  const pad = { prev: 0 };
+  const tracker = new DeviceSourceTracker(latch);
+
   const onKeyDown = (e: KeyboardEvent) => {
     const b = KEYS[e.code];
     if (b === undefined) return;
     if (PREVENT.has(e.code)) e.preventDefault();
-    if (!e.repeat) latch.press(b);
+    if (!e.repeat) tracker.sourceDown(`key:${e.code}`, b);
   };
   const onKeyUp = (e: KeyboardEvent) => {
     const b = KEYS[e.code];
-    if (b !== undefined) latch.release(b);
+    if (b !== undefined) tracker.sourceUp(`key:${e.code}`);
   };
   const onMouseDown = (e: MouseEvent) => {
-    if (e.button === 0) latch.press(BTN.LIGHT);
-    if (e.button === 2) latch.press(BTN.HEAVY);
+    if (e.button === 0) tracker.sourceDown("mouse:0", BTN.LIGHT);
+    if (e.button === 2) tracker.sourceDown("mouse:2", BTN.HEAVY);
   };
   const onMouseUp = (e: MouseEvent) => {
-    if (e.button === 0) latch.release(BTN.LIGHT);
-    if (e.button === 2) latch.release(BTN.HEAVY);
+    if (e.button === 0) tracker.sourceUp("mouse:0");
+    if (e.button === 2) tracker.sourceUp("mouse:2");
   };
   const onContext = (e: Event) => e.preventDefault();
-  const onBlur = () => latch.releaseAll();
+  const onBlur = () => tracker.releaseAll();
   const onVis = () => {
-    if (document.hidden) latch.releaseAll();
+    if (document.hidden) tracker.releaseAll();
   };
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("keyup", onKeyUp);
@@ -70,13 +126,18 @@ export function attachDevices(target: HTMLElement): Devices {
 
   return {
     latch,
+    releaseAll() {
+      tracker.releaseAll();
+    },
     pollGamepads() {
       const pads = navigator.getGamepads?.() ?? [];
       let mask = 0;
       let ax = 0;
       let ay = 0;
+      let hasPad = false;
       for (const gp of pads) {
         if (!gp) continue;
+        hasPad = true;
         const b = (i: number) => gp.buttons[i]?.pressed ?? false;
         if (b(0)) mask |= BTN.DODGE | BTN.CONFIRM;
         if (b(1)) mask |= BTN.BACK | BTN.JUMP;
@@ -101,8 +162,8 @@ export function attachDevices(target: HTMLElement): Devices {
         if (x < -0.6 && Math.abs(x) > 1.3 * Math.abs(y)) mask |= BTN.LEFT;
         if (x > 0.6 && Math.abs(x) > 1.3 * Math.abs(y)) mask |= BTN.RIGHT;
       }
-      latch.setPolled(mask, pad);
-      if (Array.from(pads).some(Boolean)) {
+      tracker.setGamepadMask(mask);
+      if (hasPad) {
         latch.axisX = ax;
         latch.axisY = ay;
       }

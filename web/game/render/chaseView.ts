@@ -188,7 +188,7 @@ export function drawChase(ctx: Ctx, g: GameState, s: ChaseState, A: Assets, fx: 
   ctx.save();
   if (s.invuln > 0 && s.phase === "drive") {
     if (g.save.settings.reducedFlashing) ctx.globalAlpha = 0.65;
-    else if (Math.floor(time / 4) % 2 === 0) ctx.globalAlpha = 0.5;
+    else if (Math.floor(time / 12) % 2 === 0) ctx.globalAlpha = 0.5;
   }
   drawTaxi(ctx, s.playerX, s.playerY, s.ramFrames > 0, s.shield, time);
   ctx.restore();

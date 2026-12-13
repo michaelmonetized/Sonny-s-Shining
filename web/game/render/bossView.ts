@@ -68,7 +68,8 @@ export function drawBoss(ctx: Ctx, g: GameState, s: BossState, A: Assets, fx: Fx
   const beat = activeBeat(def, b.form, b.enraged);
   const bob = Math.sin((s.frame / beat) * Math.PI) * 6;
   const tele = b.phase === "telegraph";
-  const lean =
+  const flashFrac = Math.max(0, Math.min(1, b.flash / 8));
+  const baseLean =
     b.phase === "transform"
       ? Math.sin(b.pf * 0.7) * 0.1
       : tele
@@ -78,7 +79,10 @@ export function drawBoss(ctx: Ctx, g: GameState, s: BossState, A: Assets, fx: Fx
           : b.pose === "dazed"
             ? Math.sin(time * 0.08) * 0.08
             : 0;
-  const squash = b.phase === "active" && b.pf % beat < 6 && b.pose === "juggle" ? 0.04 : 0;
+  // Additive recoil lean & rubber-hose hit squash (preserves telegraph/dazed leans!)
+  const lean = baseLean + flashFrac * 0.06;
+  const baseSquash = b.phase === "active" && b.pf % beat < 6 && b.pose === "juggle" ? 0.04 : 0;
+  const squash = baseSquash + flashFrac * 0.08;
   const shake = b.shake > 0 ? Math.sin(b.shake * 3) * b.shake : 0;
   const bossH = poseKey === "a" ? fDef.heightA : fDef.heightB;
   const bossFeetY = FLOOR_Y - b.yOffset + bob * 0.3;
@@ -143,7 +147,7 @@ export function drawBoss(ctx: Ctx, g: GameState, s: BossState, A: Assets, fx: Fx
   ctx.save();
   if (p.invuln > 0 && p.state !== "hurt") {
     if (g.save.settings.reducedFlashing) ctx.globalAlpha = 0.65;
-    else if (Math.floor(time / 4) % 2 === 0) ctx.globalAlpha = 0.45;
+    else if (Math.floor(time / 12) % 2 === 0) ctx.globalAlpha = 0.45;
   }
   const crouch = p.crouching ? 0.62 : 1;
   ctx.translate(p.x, FLOOR_Y - p.y);

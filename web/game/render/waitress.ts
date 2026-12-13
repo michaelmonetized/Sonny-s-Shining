@@ -16,6 +16,8 @@ export interface WaitressDraw {
   t: number;
   time: number;
   height: number;
+  hitFlash?: number;
+  recoilDir?: 1 | -1;
 }
 
 const H = 400;
@@ -60,13 +62,23 @@ export function drawWaitress(ctx: Ctx, x: number, y: number, d: WaitressDraw) {
   const s = d.height / H;
   const lw = 3.4 / s;
   const iw = 1.8 / s;
+  const hf = Math.max(0, Math.min(1, (d.hitFlash ?? 0) / 6));
+  const jitter = hf > 0 ? Math.sin((d.hitFlash ?? 0) * 2.7) * hf * 7 : 0;
+  const sx = 1 + hf * 0.16;
+  const sy = 1 - hf * 0.14;
   ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(s * (d.view === "side" ? d.dir : 1), -s);
+  ctx.translate(x + jitter, y);
+  ctx.scale(s * (d.view === "side" ? d.dir : 1) * sx, -s * sy);
   if (d.pose === "ko") {
     ctx.translate(0, 40);
     ctx.rotate(-1.2 * Math.min(1, d.t * 2));
     ctx.translate(0, -40);
+  } else if (hf > 0 || d.pose === "hurt") {
+    const leanDir = d.recoilDir ?? 1;
+    const tilt = hf * 0.18 * leanDir + (d.pose === "hurt" ? 0.08 * leanDir : 0);
+    ctx.translate(0, 120);
+    ctx.rotate(tilt);
+    ctx.translate(0, -120);
   }
   const walking = d.pose === "walk";
   const ph = d.phase;
@@ -210,6 +222,16 @@ export function drawWaitress(ctx: Ctx, x: number, y: number, d: WaitressDraw) {
     }
     c.quadraticCurveTo(0, 360, -34, 368);
   }, W.apron, iw);
+  if (d.pose === "hurt") {
+    const starY = 438;
+    for (let k = 0; k < 2; k++) {
+      const ang = d.time * 0.25 + k * Math.PI;
+      const sx2 = Math.cos(ang) * 44;
+      const sy2 = starY + Math.sin(ang) * 10;
+      inked(ctx, (c) => blobPath(c, [[sx2 - 10, sy2], [sx2, sy2 + 10], [sx2 + 10, sy2], [sx2, sy2 - 10]], 0.1), "#f2c14e", iw * 1.1);
+    }
+    inked(ctx, (c) => blobPath(c, [[52, 366], [64, 384], [60, 356]], 0.35), "#86e4e0", iw);
+  }
   ctx.restore();
   ctx.restore();
   ctx.restore();

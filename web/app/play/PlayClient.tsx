@@ -1,33 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { BTN } from "@/game/core/input";
 import { findStageByQuery } from "@/game/data/campaign";
 import type { HostHandle, TouchUiState } from "@/game/engine/host";
-
-/** Stick -> directional buttons with 1.3x angular sectors and 0.60/0.45 hysteresis. */
-const DIRS = [
-  {
-    b: BTN.UP,
-    on: (x: number, y: number) => y < -0.6 && Math.abs(y) > 1.3 * Math.abs(x),
-    off: (x: number, y: number) => y > -0.45 || Math.abs(y) < Math.abs(x),
-  },
-  {
-    b: BTN.DOWN,
-    on: (x: number, y: number) => y > 0.6 && Math.abs(y) > 1.3 * Math.abs(x),
-    off: (x: number, y: number) => y < 0.45 || Math.abs(y) < Math.abs(x),
-  },
-  {
-    b: BTN.LEFT,
-    on: (x: number, y: number) => x < -0.6 && Math.abs(x) > 1.3 * Math.abs(y),
-    off: (x: number, y: number) => x > -0.45 || Math.abs(x) < Math.abs(y),
-  },
-  {
-    b: BTN.RIGHT,
-    on: (x: number, y: number) => x > 0.6 && Math.abs(x) > 1.3 * Math.abs(y),
-    off: (x: number, y: number) => x < 0.45 || Math.abs(x) < Math.abs(y),
-  },
-];
+import { TouchController } from "@/game/engine/touchController";
 
 const INITIAL_UI: TouchUiState = {
   scene: "title",
@@ -37,32 +14,79 @@ const INITIAL_UI: TouchUiState = {
   launcherReady: false,
 };
 
+type PadPreset = "std" | "compact" | "highvis";
+const PAD_PRESETS: readonly PadPreset[] = ["std", "compact", "highvis"];
+const PAD_PRESET_LABELS: Record<PadPreset, string> = {
+  std: "PAD",
+  compact: "PAD S",
+  highvis: "PAD+",
+};
+const PAD_STORAGE_KEY = "sonnys-shining/touch-preset";
+
+function safeSetCapture(el: Element, pointerId: number) {
+  try {
+    el.setPointerCapture(pointerId);
+  } catch {
+    /* ignore synthetic / restricted pointer capture failures */
+  }
+}
+
 export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: string; fontHand: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const hostRef = useRef<HostHandle | null>(null);
-  const stickRef = useRef<{ id: number; x: number; y: number } | null>(null);
   const knobRef = useRef<HTMLDivElement>(null);
-  const dirsRef = useRef(0);
-  const heldBtnsRef = useRef(0);
+  const touchCtrlRef = useRef<TouchController | null>(null);
+  if (!touchCtrlRef.current) {
+    touchCtrlRef.current = new TouchController(() => hostRef.current);
+  }
+
   const [touch, setTouch] = useState(false);
   const [ui, setUi] = useState<TouchUiState>(INITIAL_UI);
+  const [pressedIds, setPressedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [padPreset, setPadPreset] = useState<PadPreset>("std");
+  const [canFullscreen, setCanFullscreen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
-  const releaseAllTouch = () => {
-    stickRef.current = null;
+  const syncPressed = useCallback(() => {
+    const ctrl = touchCtrlRef.current;
+    if (!ctrl) return;
+    setPressedIds(new Set(ctrl.getPressedIds()));
+  }, []);
+
+  const resetKnob = useCallback(() => {
     if (knobRef.current) knobRef.current.style.transform = "translate(0px, 0px)";
-    hostRef.current?.setAxis(0, 0);
-    for (const d of DIRS) hostRef.current?.release(d.b);
-    dirsRef.current = 0;
-    if (heldBtnsRef.current !== 0) {
-      hostRef.current?.release(heldBtnsRef.current);
-      heldBtnsRef.current = 0;
-    }
-  };
+  }, []);
+
+  const releaseAllTouch = useCallback(() => {
+    touchCtrlRef.current?.releaseAll();
+    resetKnob();
+    setPressedIds((prev) => (prev.size === 0 ? prev : new Set()));
+  }, [resetKnob]);
 
   // Release any held touch inputs whenever dynamic button layouts swap (prevents stuck buttons on unmount)
   useEffect(() => {
     releaseAllTouch();
-  }, [ui.scene, ui.paused, ui.panel]);
+  }, [ui.scene, ui.paused, ui.panel, releaseAllTouch]);
+
+  useEffect(() => {
+    // Hydrate touch preset & fullscreen capability strictly inside useEffect (zero SSR mismatch)
+    try {
+      const saved = window.sessionStorage.getItem(PAD_STORAGE_KEY);
+      if (saved === "std" || saved === "compact" || saved === "highvis") {
+        setPadPreset(saved);
+      }
+    } catch {
+      /* ignore Safari Private Mode / restricted WebViews */
+    }
+    const fsSupported =
+      typeof document !== "undefined" &&
+      Boolean(document.fullscreenEnabled) &&
+      typeof document.documentElement?.requestFullscreen === "function";
+    setCanFullscreen(fsSupported);
+    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onFsChange);
+    return () => document.removeEventListener("fullscreenchange", onFsChange);
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -124,57 +148,81 @@ export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: str
       window.removeEventListener("pointerdown", onFirstTouch);
       window.removeEventListener("blur", onBlur);
       document.removeEventListener("visibilitychange", onVis);
+      releaseAllTouch();
       hostRef.current?.dispose();
       hostRef.current = null;
     };
-  }, [fontDisplay, fontHand]);
+  }, [fontDisplay, fontHand, releaseAllTouch]);
+
+  const cyclePreset = () => {
+    const idx = PAD_PRESETS.indexOf(padPreset);
+    const next = PAD_PRESETS[(idx + 1) % PAD_PRESETS.length];
+    setPadPreset(next);
+    try {
+      window.sessionStorage.setItem(PAD_STORAGE_KEY, next);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const toggleFullscreen = () => {
+    if (!canFullscreen) return;
+    if (document.fullscreenElement) {
+      void document.exitFullscreen?.().catch(() => undefined);
+    } else {
+      void document.documentElement.requestFullscreen?.().catch(() => undefined);
+    }
+  };
+
+  const onButtonRelease = (pointerId: number) => {
+    if (touchCtrlRef.current?.buttonUp(pointerId)) syncPressed();
+  };
 
   const btn = (id: string, b: number, label: string, cls: string, aria: string) => (
     <button
       key={id}
       type="button"
-      className={`pad-btn ${cls}`}
+      className={`pad-btn ${cls}${pressedIds.has(id) ? " pressed" : ""}`}
       aria-label={aria}
       onPointerDown={(e) => {
-        e.currentTarget.setPointerCapture(e.pointerId);
-        heldBtnsRef.current |= b;
-        hostRef.current?.press(b);
+        e.preventDefault();
+        safeSetCapture(e.currentTarget, e.pointerId);
+        if (touchCtrlRef.current?.buttonDown(e.pointerId, id, b)) syncPressed();
       }}
-      onPointerUp={() => {
-        heldBtnsRef.current &= ~b;
-        hostRef.current?.release(b);
-      }}
-      onPointerCancel={() => {
-        heldBtnsRef.current &= ~b;
-        hostRef.current?.release(b);
-      }}
+      onPointerUp={(e) => onButtonRelease(e.pointerId)}
+      onPointerCancel={(e) => onButtonRelease(e.pointerId)}
+      onLostPointerCapture={(e) => onButtonRelease(e.pointerId)}
     >
       {label}
     </button>
   );
 
+  const stickDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const ctrl = touchCtrlRef.current;
+    if (!ctrl || ctrl.isStickActive()) return;
+    safeSetCapture(e.currentTarget, e.pointerId);
+    const rect = e.currentTarget.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const radius = Math.max(32, rect.width * 0.4);
+    const off = ctrl.stickDown(e.pointerId, e.clientX, e.clientY, cx, cy, radius);
+    if (off && knobRef.current) {
+      knobRef.current.style.transform = `translate(${off.nx}px, ${off.ny}px)`;
+    }
+  };
+
   const stickMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const s = stickRef.current;
-    if (!s || s.id !== e.pointerId) return;
-    const dx = e.clientX - s.x;
-    const dy = e.clientY - s.y;
-    const m = Math.max(1, Math.hypot(dx, dy));
-    const r = Math.min(m, 60);
-    const nx = (dx / m) * r;
-    const ny = (dy / m) * r;
-    if (knobRef.current) knobRef.current.style.transform = `translate(${nx}px, ${ny}px)`;
-    const ax = nx / 60;
-    const ay = ny / 60;
-    hostRef.current?.setAxis(ax, ay);
-    for (const d of DIRS) {
-      const held = (dirsRef.current & d.b) !== 0;
-      if (!held && d.on(ax, ay)) {
-        dirsRef.current |= d.b;
-        hostRef.current?.press(d.b);
-      } else if (held && d.off(ax, ay)) {
-        dirsRef.current &= ~d.b;
-        hostRef.current?.release(d.b);
-      }
+    const off = touchCtrlRef.current?.stickMove(e.pointerId, e.clientX, e.clientY);
+    if (off && knobRef.current) {
+      knobRef.current.style.transform = `translate(${off.nx}px, ${off.ny}px)`;
+    }
+  };
+
+  const stickRelease = (e: React.PointerEvent<HTMLDivElement>) => {
+    // Release ONLY the stick — NEVER cancels held action buttons like TOWEL or BRAKE!
+    if (touchCtrlRef.current?.stickUp(e.pointerId)) {
+      resetKnob();
     }
   };
 
@@ -235,46 +283,62 @@ export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: str
     <main className="play-root">
       <canvas ref={canvasRef} className="play-canvas" tabIndex={0} aria-label="Sonny's Shining game" />
       {touch && (
-        <div className="pad">
+        <div
+          className={`pad pad-preset-${padPreset}`}
+          onContextMenu={(e) => e.preventDefault()}
+        >
           <div
             className="pad-stick"
             role="group"
             aria-label="Movement stick"
-            onPointerDown={(e) => {
-              e.currentTarget.setPointerCapture(e.pointerId);
-              stickRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
-              hostRef.current?.press(0);
-            }}
+            onPointerDown={stickDown}
             onPointerMove={stickMove}
-            onPointerUp={releaseAllTouch}
-            onPointerCancel={releaseAllTouch}
+            onPointerUp={stickRelease}
+            onPointerCancel={stickRelease}
+            onLostPointerCapture={stickRelease}
           >
+            <span className="stick-dir stick-up" aria-hidden="true">▲</span>
+            <span className="stick-dir stick-down" aria-hidden="true">▼</span>
+            <span className="stick-dir stick-left" aria-hidden="true">◄</span>
+            <span className="stick-dir stick-right" aria-hidden="true">►</span>
             <div ref={knobRef} className="pad-knob" />
           </div>
           {renderButtons()}
-          <button
-            type="button"
-            className="pad-pause"
-            aria-label="Pause"
-            onPointerDown={(e) => {
-              e.currentTarget.setPointerCapture(e.pointerId);
-              hostRef.current?.press(BTN.PAUSE);
-            }}
-            onPointerUp={() => hostRef.current?.release(BTN.PAUSE)}
-            onPointerCancel={() => hostRef.current?.release(BTN.PAUSE)}
-          >
-            ❚❚
-          </button>
-          <button
-            type="button"
-            className="pad-full"
-            aria-label="Fullscreen"
-            onClick={() => {
-              void document.documentElement.requestFullscreen?.().catch(() => undefined);
-            }}
-          >
-            ⛶
-          </button>
+          <div className="pad-utils">
+            <button
+              type="button"
+              className={`pad-util${pressedIds.has("pause") ? " pressed" : ""}`}
+              aria-label="Pause"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                safeSetCapture(e.currentTarget, e.pointerId);
+                if (touchCtrlRef.current?.buttonDown(e.pointerId, "pause", BTN.PAUSE)) syncPressed();
+              }}
+              onPointerUp={(e) => onButtonRelease(e.pointerId)}
+              onPointerCancel={(e) => onButtonRelease(e.pointerId)}
+              onLostPointerCapture={(e) => onButtonRelease(e.pointerId)}
+            >
+              ❚❚
+            </button>
+            <button
+              type="button"
+              className="pad-util pad-preset-btn"
+              aria-label={`Touch pad size preset: ${padPreset}`}
+              onClick={cyclePreset}
+            >
+              {PAD_PRESET_LABELS[padPreset]}
+            </button>
+            {canFullscreen && (
+              <button
+                type="button"
+                className="pad-util"
+                aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+                onClick={toggleFullscreen}
+              >
+                {isFullscreen ? "✕" : "⛶"}
+              </button>
+            )}
+          </div>
         </div>
       )}
       <div className="rotate-hint">Turn your phone sideways to play</div>

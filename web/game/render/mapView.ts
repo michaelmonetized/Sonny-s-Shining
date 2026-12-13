@@ -18,8 +18,8 @@ export function drawMap(ctx: Ctx, g: GameState, A: Assets, F: Fonts, time: numbe
   ctx.fillRect(0, 0, 1920, 1080);
   flat(ctx, (c) => c.rect(1460, 0, 460, 1080), "#17263c");
 
-  // Full moon
-  inked(ctx, (c) => ellipsePath(c, 1680, 130, 64, 64), PARCHMENT.light, 3.5);
+  // Full moon placed cleanly in the night sky (clear of x=1460 harbor seam and late-stage nodes)
+  inked(ctx, (c) => ellipsePath(c, 1340, 126, 62, 62), PARCHMENT.light, 3.5);
 
   // Flat-cel skyline silhouettes across the city blocks
   const buildings: [number, number, number, number][] = [
@@ -86,14 +86,17 @@ export function drawMap(ctx: Ctx, g: GameState, A: Assets, F: Fonts, time: numbe
   }
 
   // Lucy's canonical cutout taunting beside the active destination with floating music notes
+  // Flips to the left of eastern nodes so she never covers LABYRINTH, node labels, moon, or bottom banner
   const lucy = A["lucy-rear.png"] ?? A["lucy-front.png"];
   if (lucy) {
-    const lx = Math.min(1760, cur.mapX + 54);
-    const ly = Math.max(240, cur.mapY - 40);
-    const h = 190;
+    const flipLeft = cur.mapX > 1520;
+    const lx = Math.max(120, Math.min(1800, cur.mapX + (flipLeft ? -86 : 86)));
+    const ly = Math.max(240, Math.min(845, cur.mapY - 12));
+    const h = 186;
     const w = (lucy.width / lucy.height) * h;
     ctx.drawImage(lucy, lx - w / 2, ly - h + Math.sin(time * 0.12) * 5, w, h);
-    text(ctx, "♪", lx + 36, ly - h + 26 + Math.sin(time * 0.16) * 8, 38, F.display, { color: "#f2c14e", outline: 5 });
+    const noteX = flipLeft ? lx - 56 : lx + 48;
+    text(ctx, "♪", noteX, ly - h + 26 + Math.sin(time * 0.16) * 8, 38, F.display, { color: "#f2c14e", outline: 5 });
   }
 
   // Header & Bottom Destination Banner

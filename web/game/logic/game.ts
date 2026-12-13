@@ -13,8 +13,9 @@ import type { BossId, StageId } from "../data/types";
 import { createBoss, stepBoss, type BossState } from "./boss";
 import { createChase, stepChase, type ChaseState } from "./chase";
 import { createLabyrinth, stepLabyrinth, type LabyrinthState } from "./labyrinth";
-import { createRoom, stepRoom, type LauncherState, type RoomState } from "./room";
-import { defaultSave, type CheckpointKind, type SaveData } from "./save";
+import { createLauncher, type LauncherState } from "./launcher";
+import { createRoom, stepRoom, type RoomState } from "./room";
+import { checkpointForKind, defaultSave, type CheckpointKind, type SaveData } from "./save";
 import { createScore, tickScore, type ScoreState } from "./score";
 
 export type Scene =
@@ -116,7 +117,7 @@ export function createGame(seed: number, save: SaveData = defaultSave(), opts: G
     chaseCheckpoint: 0,
     checkpointScore: 0,
     checkpointLauncher: { charge: 0, shots: 0 },
-    launcher: { unlocked: save.unlockedLauncher, charge: 0, shots: 0, cooldown: 0 },
+    launcher: createLauncher(save.unlockedLauncher),
     play: null,
     result: null,
     lastBossId: null,
@@ -272,7 +273,7 @@ function newRun(g: GameState, startIdx = 0) {
   g.score.best = g.save.bestScore;
   g.lives = START_LIVES;
   g.stats = { kills: 0, catches: 0, perfects: 0, frames: 0 };
-  g.launcher = { unlocked: g.save.unlockedLauncher || startIdx >= 4, charge: 0, shots: 0, cooldown: 0 };
+  g.launcher = createLauncher(g.save.unlockedLauncher || startIdx >= 4);
   g.checkpointLauncher = { charge: 0, shots: 0 };
   g.chaseCheckpoint = 0;
   setStage(g, startIdx);
@@ -352,7 +353,7 @@ function markStageCleared(g: GameState) {
     const nextIdx = Math.min(CAMPAIGN.length - 1, g.stageIndex + 1);
     g.save.levelReached = Math.min(CAMPAIGN.length - 1, Math.max(g.save.levelReached, nextIdx));
     g.save.currentStage = nextIdx;
-    g.save.checkpoint = getStage(nextIdx).kind === "chase" ? "chase" : getStage(nextIdx).kind === "labyrinth" ? "labyrinth" : "room";
+    g.save.checkpoint = checkpointForKind(getStage(nextIdx).kind);
     g.save.chaseCheckpoint = 0;
     g.saveDirty = true;
   }

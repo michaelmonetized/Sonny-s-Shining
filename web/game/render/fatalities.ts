@@ -50,6 +50,21 @@ function drawSonnyCutout(ctx: Ctx, A: Assets, x: number, y: number, scale = 0.82
   if (img) ctx.drawImage(img, x, y, img.width * scale, img.height * scale);
 }
 
+function drawRadialActionLines(ctx: Ctx, cx: number, cy: number, color: string, alpha: number) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.globalAlpha = alpha;
+  ctx.lineWidth = 4;
+  for (let k = 0; k < 16; k++) {
+    const a = (k * Math.PI) / 8 + 0.08;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * 185, cy + Math.sin(a) * 210);
+    ctx.lineTo(cx + Math.cos(a) * 440, cy + Math.sin(a) * 470);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 export function drawFinisher(ctx: Ctx, g: GameState, A: Assets, F: Fonts, time: number) {
   const bossId: BossId = g.lastBossId ?? (g.stageId as BossId);
   const def = getBoss(bossId);
@@ -85,9 +100,24 @@ export function drawFinisher(ctx: Ctx, g: GameState, A: Assets, F: Fonts, time: 
     { x: 1290, start: 250 },
   ];
 
+  const reduced = g.save.settings.reducedFlashing;
+
   panels.forEach((pn, i) => {
     if (f < pn.start) return;
     const lf = f - pn.start;
+    // Elastic cut-in stamp transform applied cleanly to BOTH panel clip AND outer ink border!
+    const revealT = Math.min(1, lf / 14);
+    const inv = 1 - revealT;
+    const panelScale = reduced ? 1 : 1 + inv * inv * 0.14;
+    const panelSlideY = reduced ? 0 : inv * inv * (i % 2 === 0 ? -42 : 42);
+    const panelCx = pn.x + 300;
+    const panelCy = 510;
+
+    ctx.save();
+    ctx.translate(panelCx, panelCy + panelSlideY);
+    ctx.scale(panelScale, panelScale);
+    ctx.translate(-panelCx, -panelCy);
+
     ctx.save();
     ctx.beginPath();
     ctx.rect(pn.x, 120, 600, 780);
@@ -305,13 +335,32 @@ export function drawFinisher(ctx: Ctx, g: GameState, A: Assets, F: Fonts, time: 
       }
     }
 
+    // Static flat-cel radial comic action lines on peak-impact panels (Panels 2 & 3)
+    if (i >= 1) {
+      drawRadialActionLines(ctx, pn.x + 300, 520, i === 1 ? "#f2c14e" : PARCHMENT.light, reduced ? 0.12 : 0.22);
+    }
+
     ctx.restore();
     ctx.strokeStyle = PARCHMENT.light;
     ctx.lineWidth = 8;
     ctx.strokeRect(pn.x, 120, 600, 780);
+    ctx.restore();
   });
 
   if (f > 330) {
-    text(ctx, `FATALITY · ${def.finisherName}`, 960, 1012, 92, F.display, { align: "center", color: "#b8323a", outline: 14 });
+    const bt = Math.min(1, (f - 330) / 16);
+    const bScale = reduced ? 1 : 1.24 - bt * 0.24;
+    ctx.save();
+    ctx.translate(960, 984);
+    ctx.scale(bScale, bScale);
+    // Vintage theatrical ribbon banner behind the finale title
+    inked(ctx, (c) => c.roundRect(-860, -48, 1720, 96, 12), PARCHMENT.light, 5);
+    text(ctx, `FATALITY · ${def.finisherName}`, 0, 28, 86, F.display, {
+      align: "center",
+      color: "#b8323a",
+      outline: 12,
+      maxWidth: 1660,
+    });
+    ctx.restore();
   }
 }

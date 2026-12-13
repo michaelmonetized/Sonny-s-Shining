@@ -25,6 +25,8 @@ const eslintConfig = defineConfig([
         "requestAnimationFrame",
         "fetch",
         "Image",
+        "AudioContext",
+        "webkitAudioContext",
         "globalThis",
       ],
       "no-restricted-properties": ["error", { object: "Math", property: "random", message: "Use core/rng (seeded)." }],

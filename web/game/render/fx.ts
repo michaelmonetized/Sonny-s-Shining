@@ -28,7 +28,7 @@ export function strobeAlpha(frame: number, reducedFlashing: boolean): number {
 }
 
 interface Particle {
-  kind: "star" | "shard" | "word" | "spark" | "confetti";
+  kind: "star" | "shard" | "word" | "spark" | "confetti" | "ring";
   space: FxSpace;
   x: number;
   y: number;
@@ -89,6 +89,23 @@ function burst(fx: Fx, space: FxSpace, x: number, y: number, n: number, kind: Pa
   }
 }
 
+function ring(fx: Fx, space: FxSpace, x: number, y: number, color: string, size = 26) {
+  pushPart(fx, {
+    kind: "ring",
+    space,
+    x,
+    y,
+    vx: 0,
+    vy: 0,
+    life: 16,
+    max: 16,
+    rot: 0,
+    vr: 0,
+    color,
+    size,
+  });
+}
+
 function word(fx: Fx, space: FxSpace, x: number, y: number, text: string, color: string, size = 44) {
   pushPart(fx, {
     kind: "word",
@@ -113,11 +130,13 @@ export function fxEvent(fx: Fx, e: GameEvent, space: FxSpace, shakeScale: number
   switch (e.t) {
     case "hit":
       burst(fx, space, e.x, e.y, 6 + e.power * 4, "star", "#f2c14e", 6 + e.power * 3);
+      if (e.power > 0) ring(fx, space, e.x, e.y, "#f2c14e", 30);
       word(fx, space, e.x, e.y, WORDS_HIT[Math.floor(rnd(fx) * WORDS_HIT.length)], WORD_COLORS[Math.floor(rnd(fx) * 3)], 40 + e.power * 10);
       fx.shake = Math.max(fx.shake, (4 + e.power * 4) * shakeScale);
       break;
     case "bossHit":
       burst(fx, space, e.x, e.y, 10, "star", "#f2c14e", 9);
+      ring(fx, space, e.x, e.y, e.power ? "#f2c14e" : "#f3e6c8", e.power ? 42 : 28);
       word(fx, space, e.x, e.y, e.power ? "KER-RASH!" : "THUD!", "#f2c14e", e.power ? 56 : 40);
       fx.shake = Math.max(fx.shake, (6 + e.power * 6) * shakeScale);
       break;
@@ -128,12 +147,14 @@ export function fxEvent(fx: Fx, e: GameEvent, space: FxSpace, shakeScale: number
       break;
     case "crash":
       burst(fx, space, e.x, e.y, 12, "star", "#f2c14e", 9);
+      ring(fx, space, e.x, e.y, "#e8743b", 48);
       word(fx, space, e.x, e.y, "CRASH!", "#e8743b", 62);
       fx.shake = Math.max(fx.shake, 14 * shakeScale);
       if (fa > 0) fx.flash = Math.max(fx.flash, 6);
       break;
     case "launcher":
       burst(fx, space, e.x, e.y, 8, "star", "#f2c14e", 8);
+      ring(fx, space, e.x, e.y, "#f2c14e", 38);
       word(fx, space, e.x, e.y, "STRIKE!", "#f2c14e", 52);
       fx.shake = Math.max(fx.shake, 7 * shakeScale);
       break;
@@ -141,11 +162,15 @@ export function fxEvent(fx: Fx, e: GameEvent, space: FxSpace, shakeScale: number
       fx.banner = { text: "LAUNCHER READY!", sub: "fire bowling balls", life: 75, max: 75 };
       break;
     case "transform":
+      burst(fx, space, 1380, 260, 12, "confetti", "#fbf8f0", 9);
+      burst(fx, space, 1380, 240, 8, "confetti", "#e86a82", 8);
+      ring(fx, space, 1380, 240, "#f2c14e", 56);
       fx.shake = Math.max(fx.shake, 12 * shakeScale);
       if (fa > 0) fx.flash = Math.max(fx.flash, 6);
       break;
     case "catch":
       burst(fx, space, e.x, e.y, e.q === "perfect" ? 14 : 6, "spark", e.q === "perfect" ? "#86e4e0" : "#f3e6c8", 7);
+      if (e.q === "perfect") ring(fx, space, e.x, e.y, "#86e4e0", 42);
       word(fx, space, e.x, e.y, e.q === "perfect" ? "PERFECT!" : "NICE CATCH", e.q === "perfect" ? "#86e4e0" : "#f3e6c8", e.q === "perfect" ? 52 : 38);
       break;
     case "shatter":
@@ -225,7 +250,20 @@ export function drawFx(ctx: Ctx, fx: Fx, space: FxSpace, map: (x: number, y: num
     ctx.save();
     ctx.globalAlpha = a;
     if (p.kind === "star") star(ctx, sx, sy, p.size, p.rot, p.color);
-    else if (p.kind === "shard" || p.kind === "spark" || p.kind === "confetti")
+    else if (p.kind === "ring") {
+      const prog = 1 - p.life / p.max;
+      const rad = p.size * (0.65 + prog * 2.1);
+      ctx.beginPath();
+      ctx.arc(sx, sy, rad, 0, Math.PI * 2);
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = Math.max(3, (1 - prog) * 10);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(sx, sy, rad, 0, Math.PI * 2);
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = Math.max(1.5, (1 - prog) * 5);
+      ctx.stroke();
+    } else if (p.kind === "shard" || p.kind === "spark" || p.kind === "confetti")
       inked(ctx, (c) => blobPath(c, [[sx - p.size, sy], [sx, sy - p.size * 1.2], [sx + p.size * 0.8, sy + 1], [sx, sy + p.size * 0.5]], 0.1), p.color, 1.5);
     else if (p.kind === "word" && p.text) {
       const pop = 1 + Math.max(0, (p.life - p.max + 8) / 8) * 0.4;

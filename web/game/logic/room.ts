@@ -21,6 +21,7 @@ import { PROJECTILES } from "../data/projectiles";
 import type { BossId, EnemyKind, HazardKind, LevelDef, Obstacle, ProjKind } from "../data/types";
 import { aimVector, facingFor, type Facing } from "./facing";
 import { createHealth, damage, heal, isDead, type Health } from "./health";
+import { addLauncherCharge, canFireLauncher, type LauncherState } from "./launcher";
 import { buildGrid, isReachable, type NavGrid } from "./pathfind";
 import { FLOOR_SY } from "./projection";
 import { addFlat, addHit, breakCombo, type ScoreState } from "./score";
@@ -53,12 +54,7 @@ const SWAY_LUT: readonly number[] = [
   -1, -0.981, -0.924, -0.831, -0.707, -0.556, -0.383, -0.195,
 ];
 
-export interface LauncherState {
-  unlocked: boolean;
-  charge: number;
-  shots: number;
-  cooldown: number;
-}
+export type { LauncherState };
 
 export interface Player {
   x: number;
@@ -203,17 +199,7 @@ export function isSteamWarning(h: Hazard, frame: number): boolean {
   return t >= period - 80 && t < period - 50;
 }
 
-export function addLauncherCharge(ctx: { events: GameEvent[]; launcher?: LauncherState }, delta: number) {
-  const l = ctx.launcher;
-  if (!l || !l.unlocked || l.shots > 0 || delta <= 0) return;
-  const prev = l.charge;
-  l.charge = Math.min(LAUNCHER.maxCharge, l.charge + delta);
-  if (prev < LAUNCHER.maxCharge && l.charge >= LAUNCHER.maxCharge) {
-    l.shots = LAUNCHER.shotsPerCharge;
-    l.charge = 0;
-    emit(ctx, { t: "launcherReady" });
-  }
-}
+export { addLauncherCharge };
 
 export function createRoom(level: LevelDef, hp?: Health): RoomState {
   const player: Player = {
@@ -460,14 +446,7 @@ function stepPlayer(ctx: RoomCtx, room: RoomState, input: InputFrame) {
   }
 
   // Ball Launcher firing (unlocked after Level 4 Tippi)
-  if (
-    !busy &&
-    has(input.pressed, BTN.SPECIAL) &&
-    ctx.launcher &&
-    ctx.launcher.unlocked &&
-    ctx.launcher.shots > 0 &&
-    ctx.launcher.cooldown === 0
-  ) {
+  if (!busy && has(input.pressed, BTN.SPECIAL) && canFireLauncher(ctx.launcher)) {
     const aim = aimVector(p.aimX, p.aimY, p.facing);
     ctx.launcher.shots--;
     ctx.launcher.cooldown = LAUNCHER.cooldown;

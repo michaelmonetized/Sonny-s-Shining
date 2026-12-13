@@ -10,6 +10,7 @@
     "test": "bun test game",
     "typecheck": "tsc --noEmit",
     "art:cut": "bun scripts/cut-plates.ts && bun scripts/build-wall.ts && bun scripts/prep-bosses.ts",
+    "audio:build": "bun scripts/build-audio.ts",
     "check": "bun run lint && bun run typecheck && bun run test && bun run build"
   },
   "dependencies": {

@@ -4,7 +4,7 @@ import { LAUNCHER } from "../data/difficulty";
 import type { Assets } from "../engine/assets";
 import { resolveStep } from "../logic/fatality";
 import { segmentFill, type Health } from "../logic/health";
-import type { LauncherState } from "../logic/room";
+import type { LauncherState } from "../logic/launcher";
 import type { ScoreState } from "../logic/score";
 import { multiplier } from "../logic/score";
 import { makeOffscreen, registerCacheCleaner } from "./cache";
@@ -300,10 +300,11 @@ export function playerHud(
   text(ctx, `SCORE ${String(score.score).padStart(6, "0")}`, 1698, 70, 42, F.hand, { align: "center" });
   if (extra) text(ctx, extra, 1698, 116, 26, F.hand, { align: "center", color: "#6e2430", maxWidth: 368 });
   if (score.combo >= 2) {
-    text(ctx, `${score.combo} HIT COMBO  x${multiplier(score).toFixed(1)}`, 1698, extra ? 168 : 136, 36, F.display, {
+    text(ctx, `${score.combo} HIT COMBO  x${multiplier(score).toFixed(1)}`, 1698, extra ? 182 : 148, 36, F.display, {
       align: "center",
       color: "#f2c14e",
       outline: 7,
+      maxWidth: 396,
     });
   }
 }

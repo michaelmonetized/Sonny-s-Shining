@@ -18,6 +18,8 @@ export interface EnemyDraw {
   t: number;
   time: number;
   height: number;
+  hitFlash?: number;
+  recoilDir?: 1 | -1;
 }
 
 const H = 400;
@@ -118,7 +120,17 @@ function drawWeapon(ctx: Ctx, kind: EnemyKind, a: [number, number], b: [number, 
 
 export function drawEnemy(ctx: Ctx, x: number, y: number, d: EnemyDraw) {
   if (d.kind === "waitress") {
-    drawWaitress(ctx, x, y, { view: d.view, dir: d.dir, pose: d.pose, phase: d.phase, t: d.t, time: d.time, height: d.height });
+    drawWaitress(ctx, x, y, {
+      view: d.view,
+      dir: d.dir,
+      pose: d.pose,
+      phase: d.phase,
+      t: d.t,
+      time: d.time,
+      height: d.height,
+      hitFlash: d.hitFlash,
+      recoilDir: d.recoilDir,
+    });
     return;
   }
 
@@ -127,13 +139,23 @@ export function drawEnemy(ctx: Ctx, x: number, y: number, d: EnemyDraw) {
   const lw = 3.6 / s;
   const iw = 1.8 / s;
   const B = sp.bulk;
+  const hf = Math.max(0, Math.min(1, (d.hitFlash ?? 0) / 6));
+  const jitter = hf > 0 ? Math.sin((d.hitFlash ?? 0) * 2.7) * hf * 7 : 0;
+  const sx = 1 + hf * 0.16;
+  const sy = 1 - hf * 0.14;
   ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(s * (d.view === "side" ? d.dir : 1), -s);
+  ctx.translate(x + jitter, y);
+  ctx.scale(s * (d.view === "side" ? d.dir : 1) * sx, -s * sy);
   if (d.pose === "ko") {
     ctx.translate(0, 40);
     ctx.rotate(-1.25 * Math.min(1, d.t * 2));
     ctx.translate(0, -40);
+  } else if (hf > 0 || d.pose === "hurt") {
+    const leanDir = d.recoilDir ?? 1;
+    const tilt = hf * 0.18 * leanDir + (d.pose === "hurt" ? 0.08 * leanDir : 0);
+    ctx.translate(0, 120);
+    ctx.rotate(tilt);
+    ctx.translate(0, -120);
   }
 
   const walking = d.pose === "walk";
@@ -253,9 +275,21 @@ export function drawEnemy(ctx: Ctx, x: number, y: number, d: EnemyDraw) {
     const look = side ? 1 : 0;
     const hurt = d.pose === "hurt" || d.pose === "ko";
     if (sp.species === "patron") {
-      // Glowing yellow pie-cut eyes in dark noir silhouette
-      eyeDot(ctx, -14 + fx, headY + 6, look, iw, "#f2c14e");
-      eyeDot(ctx, 14 + fx, headY + 6, look, iw, "#f2c14e");
+      if (hurt) {
+        // Hurt X-eyes in bright gold so club patrons show unmistakable hit recoil!
+        for (const ex of [-14, 14]) {
+          line(ctx, (c) => {
+            c.moveTo(ex + fx - 8, headY + 13);
+            c.lineTo(ex + fx + 8, headY - 1);
+            c.moveTo(ex + fx - 8, headY - 1);
+            c.lineTo(ex + fx + 8, headY + 13);
+          }, iw * 1.8, "#f2c14e");
+        }
+      } else {
+        // Glowing yellow pie-cut eyes in dark noir silhouette
+        eyeDot(ctx, -14 + fx, headY + 6, look, iw, "#f2c14e");
+        eyeDot(ctx, 14 + fx, headY + 6, look, iw, "#f2c14e");
+      }
     } else {
       // Muzzle/mask
       if (sp.species === "raccoon") {
@@ -312,6 +346,18 @@ export function drawEnemy(ctx: Ctx, x: number, y: number, d: EnemyDraw) {
   } else if (sp.species === "penguin") {
     // White sailor middy cap
     inked(ctx, (c) => blobPath(c, [[-26, headY + 34], [26, headY + 34], [34, headY + 56], [-34, headY + 56]], 0.25), "#fbf8f0", lw * 0.85);
+  }
+
+  // Cartoon hurt-stun orbiting stars + sweat drops placed above tall headgear (toque / top hat)
+  if (d.pose === "hurt") {
+    const starY = 438;
+    for (let k = 0; k < 2; k++) {
+      const ang = d.time * 0.25 + k * Math.PI;
+      const sx2 = Math.cos(ang) * 44;
+      const sy2 = starY + Math.sin(ang) * 10;
+      inked(ctx, (c) => blobPath(c, [[sx2 - 10, sy2], [sx2, sy2 + 10], [sx2 + 10, sy2], [sx2, sy2 - 10]], 0.1), "#f2c14e", iw * 1.1);
+    }
+    inked(ctx, (c) => blobPath(c, [[52, headY + 36], [64, headY + 54], [60, headY + 26]], 0.35), "#86e4e0", iw);
   }
 
   ctx.restore();

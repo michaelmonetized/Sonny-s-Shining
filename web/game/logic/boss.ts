@@ -12,7 +12,7 @@ import type { BossDef, BossId, PatternId, ProjKind } from "../data/types";
 import { createMatcher, stepMatcher, type SeqMatcher } from "./fatality";
 import { createHealth, damage, isDead, type Health } from "./health";
 import { activeSequence, computeRainTargets, STAGE_MIN_X, STAGE_W, stepActivePattern, telegraphFrames } from "./patterns";
-import { addLauncherCharge, type LauncherState } from "./room";
+import { addLauncherCharge, canFireLauncher, type LauncherState } from "./launcher";
 import { addFlat, addHit, breakCombo, type ScoreState } from "./score";
 import { clearHeld, createTowel, resolveCatch, stepTowel, tryCatch, type TowelState } from "./towel";
 
@@ -382,13 +382,7 @@ function stepPlayer(ctx: BossCtx, s: BossState, input: InputFrame) {
   p.crouching = fighting && p.onGround && !busy && (has(input.held, BTN.DOWN) || analogDown);
 
   if (!busy && fighting) {
-    if (
-      has(input.pressed, BTN.SPECIAL) &&
-      ctx.launcher &&
-      ctx.launcher.unlocked &&
-      ctx.launcher.shots > 0 &&
-      ctx.launcher.cooldown === 0
-    ) {
+    if (has(input.pressed, BTN.SPECIAL) && canFireLauncher(ctx.launcher)) {
       ctx.launcher.shots--;
       ctx.launcher.cooldown = LAUNCHER.cooldown;
       s.projectiles.push({

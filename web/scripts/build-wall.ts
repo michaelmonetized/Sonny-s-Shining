@@ -46,6 +46,7 @@ const px = (x: number, y: number) => {
 const INK = "#0d0a07";
 const mirror = px(700, 362);
 const face = px(962, 218);
+const smokeCol = px(1826, 536);
 
 const copy = async (sx: number, sy: number, w: number, h: number, dx: number, dy: number) => ({
   input: await sharp(srcPng).extract({ left: sx, top: sy, width: w, height: h }).toBuffer(),
@@ -84,14 +85,28 @@ const svg = `<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">
   ${wainscot(1408, W, 598)}
 </svg>`;
 
+// Soft pointed cel smoke wisp continuation over the patched glass so smoke finishes naturally above the sill
+const smokeFinishSvg = `<svg width="64" height="36" xmlns="http://www.w3.org/2000/svg">
+  <path d="M 16,0 Q 34,6 30,18 Q 26,24 14,22 Q 20,14 8,6 Z" fill="${smokeCol}" opacity="0.72"/>
+  <path d="M 17,0 Q 35,6 31,18 Q 26,24 14,22" fill="none" stroke="${INK}" stroke-width="2" opacity="0.45"/>
+</svg>`;
+
 const composites = [
   { input: Buffer.from(svg), left: 0, top: 0 },
   // Bottle row refilled cleanly below mirror (y=558, h=78 -> zero shelf-back white boxes, zero counter U-end)
   await copy(520, 558, 240, 78, 672, 558),
   await copy(520, 558, 240, 78, 912, 558),
   await copy(560, 558, 62, 78, 1152, 558),
-  // Right window bottom-right clean dark glass + silver trim + wood sill continuation (zero seam!)
-  await copy(1560, 544, 84, 52, 1784, 544),
+  // Right window bottom-right: replace ONLY wolf patron's ears with matching glass, then restore clean vertical frame & sill!
+  await copy(1716, 544, 62, 26, 1774, 544),
+  // Clean horizontal bottom window sill + silver molding stopping neatly at right inner vertical frame
+  await copy(1560, 568, 76, 30, 1770, 568),
+  // Clean right vertical inner silver + outer wood window frame copied from smoke-free band y=506..546
+  await copy(1834, 506, 36, 40, 1834, 544),
+  // Clean outer bottom-right wood frame corner join (y=580..598)
+  await copy(1580, 580, 56, 18, 1814, 580),
+  // Natural smoke wisp finish above sill
+  { input: Buffer.from(smokeFinishSvg), left: 1806, top: 539 },
   // Clock cap restored over flat cornice
   await copy(902, 108, 76, 22, 902, 108),
   await copy(872, 128, 136, 24, 872, 128),

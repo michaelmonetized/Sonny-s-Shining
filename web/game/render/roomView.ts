@@ -320,6 +320,7 @@ export function drawRoom(
         contactShadow(ctx, x, y, def.radius * 1.4, 10);
         ctx.save();
         if (e.state === "ko") ctx.globalAlpha = Math.max(0, 1 - e.sf / 50);
+        const recoilDir: 1 | -1 = e.vx >= 0 ? 1 : -1;
         drawEnemy(ctx, x, y, {
           kind: e.kind,
           id: e.id,
@@ -330,6 +331,8 @@ export function drawRoom(
           t: e.sf / 24,
           time: time + e.id * 13,
           height: def.height,
+          hitFlash: e.hitFlash,
+          recoilDir,
         });
         if (e.hitFlash > 0 && !reduced) {
           ctx.globalAlpha = 0.45;
@@ -344,6 +347,8 @@ export function drawRoom(
             t: e.sf / 24,
             time: time + e.id * 13,
             height: def.height,
+            hitFlash: e.hitFlash,
+            recoilDir,
           });
         }
         ctx.restore();
@@ -394,7 +399,7 @@ export function drawRoom(
       ctx.save();
       if (p.invuln > 0 && p.state !== "hurt") {
         if (reduced) ctx.globalAlpha = 0.65;
-        else if (Math.floor(time / 4) % 2 === 0) ctx.globalAlpha = 0.45;
+        else if (Math.floor(time / 12) % 2 === 0) ctx.globalAlpha = 0.45;
       }
       drawSonny(ctx, x, y, { view: look.view, dir: look.dir, action, phase: p.walkT * 0.055, t, time, height: SONNY_H });
       ctx.restore();
