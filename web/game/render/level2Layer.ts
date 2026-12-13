@@ -36,20 +36,19 @@ export function drawLevel2RoomBackdrop(
     ctx.drawImage(wallImg, 0, wy, 1920, 640);
 
     // Subtle warm glow on dangling tungsten bulb, "CHARLIE'S" marquee & truck headlights (0 Hz static when reducedFlashing ON)
-    const bulbA = stageAmbientAlpha(animTick, reducedFlashing, 0.09, 0.03, 0.12, 0.3);
+    const bulbA = stageAmbientAlpha(animTick, reducedFlashing, 0.11, 0.03, 0.12, 0.3);
     const signA = stageAmbientAlpha(animTick, reducedFlashing, 0.07, 0.025, 0.09, 1.8);
     ctx.save();
     ctx.globalCompositeOperation = "screen";
-    ctx.fillStyle = `rgba(255, 224, 132, ${bulbA.toFixed(3)})`;
+    const bulbGrad = ctx.createRadialGradient(960, wy + 180, 12, 960, wy + 180, 185);
+    bulbGrad.addColorStop(0, `rgba(255, 224, 132, ${bulbA.toFixed(3)})`);
+    bulbGrad.addColorStop(1, "rgba(255, 224, 132, 0)");
+    ctx.fillStyle = bulbGrad;
     ctx.beginPath();
-    ctx.ellipse(960, wy + 180, 140, 110, 0, 0, Math.PI * 2);
+    ctx.arc(960, wy + 180, 185, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = `rgba(255, 196, 92, ${signA.toFixed(3)})`;
     ctx.fillRect(105, wy + 195, 345, 95);
-    ctx.beginPath();
-    ctx.ellipse(865, wy + 468, 54, 42, 0, 0, Math.PI * 2);
-    ctx.ellipse(1055, wy + 468, 54, 42, 0, 0, Math.PI * 2);
-    ctx.fill();
     ctx.restore();
   }
 
@@ -76,11 +75,16 @@ export function drawLevel2BossBackdrop(
   ctx.save();
   ctx.drawImage(arenaImg, -30 + px, -16, 1980, 1112);
 
-  const bulbA = stageAmbientAlpha(animTick, reducedFlashing, 0.09, 0.03, 0.11, 0.7);
+  const bulbA = stageAmbientAlpha(animTick, reducedFlashing, 0.12, 0.03, 0.11, 0.7);
   ctx.globalCompositeOperation = "screen";
-  ctx.fillStyle = `rgba(255, 222, 128, ${bulbA.toFixed(3)})`;
+  const bx = 960 + px;
+  const by = 190;
+  const grad = ctx.createRadialGradient(bx, by, 14, bx, by, 210);
+  grad.addColorStop(0, `rgba(255, 226, 138, ${bulbA.toFixed(3)})`);
+  grad.addColorStop(1, "rgba(255, 226, 138, 0)");
+  ctx.fillStyle = grad;
   ctx.beginPath();
-  ctx.ellipse(960 + px, 190, 160, 120, 0, 0, Math.PI * 2);
+  ctx.arc(bx, by, 210, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
   return true;
