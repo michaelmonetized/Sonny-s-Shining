@@ -58,7 +58,7 @@ export const OVERHAUL_FILES = {
   "level8-bg-room-wall": "level8-bg-room-wall.6d57bec2.webp",
   "level8-bg-room-floor": "level8-bg-room-floor.bfbd17a9.webp",
   "level8-bg-boss": "level8-bg-boss.30dc8c2e.webp",
-  "kewpie": "kewpie.5cf3b85b.webp",
+  "kewpie": "kewpie.fc7c84e8.webp",
   "kewpie-f2": "kewpie-f2.ab8f5e9f.webp",
   "level9-actors": "level9-actors.65c6e56d.webp",
   "level9-props": "level9-props.ae36be09.webp",
@@ -271,7 +271,7 @@ export const OVERHAUL_DIMS: Record<OverhaulAtlasKey, { w: number; h: number }> =
     "h": 1080
   },
   "kewpie": {
-    "w": 2032,
+    "w": 2040,
     "h": 752
   },
   "kewpie-f2": {
@@ -3988,14 +3988,14 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
     "kewpie_transform_1": {
       "x": 4,
       "y": 4,
-      "w": 341,
+      "w": 345,
       "h": 374,
       "refH": 360,
-      "pivotX": 173,
+      "pivotX": 175,
       "pivotY": 372
     },
     "kewpie_f1_juggle_wind": {
-      "x": 349,
+      "x": 353,
       "y": 4,
       "w": 311,
       "h": 374,
@@ -4004,7 +4004,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 372
     },
     "kewpie_f1_throw": {
-      "x": 664,
+      "x": 668,
       "y": 4,
       "w": 424,
       "h": 360,
@@ -4013,7 +4013,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 357
     },
     "kewpie_f1_hurt": {
-      "x": 1092,
+      "x": 1096,
       "y": 4,
       "w": 327,
       "h": 360,
@@ -4022,7 +4022,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 358
     },
     "kewpie_f1_fan_wind": {
-      "x": 1423,
+      "x": 1427,
       "y": 4,
       "w": 324,
       "h": 360,
@@ -4040,7 +4040,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 358
     },
     "kewpie_f1_idle_0": {
-      "x": 1751,
+      "x": 1755,
       "y": 4,
       "w": 276,
       "h": 360,

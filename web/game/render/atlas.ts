@@ -67,7 +67,7 @@ export function drawOverhaulFrame(
     if (scratch && f.w <= scratch.canvas.width && f.h <= scratch.canvas.height) {
       const sc = scratch.ctx;
       sc.globalCompositeOperation = "source-over";
-      sc.clearRect(0, 0, f.w, f.h);
+      sc.clearRect(0, 0, Math.min(scratch.canvas.width, f.w + 2), Math.min(scratch.canvas.height, f.h + 2));
       sc.drawImage(img, f.x, f.y, f.w, f.h, 0, 0, f.w, f.h);
       sc.globalCompositeOperation = "source-atop";
       sc.fillStyle = opts.flashColor ?? "#dff6ff";

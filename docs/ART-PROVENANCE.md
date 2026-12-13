@@ -178,7 +178,7 @@ All **57 shipped WebP files** are generated reproducibly by `cd web && bun run a
 | `level8-bg-room-wall` | `level8-bg-room-wall.6d57bec2.webp` | `1920 × 640` | ~97 KB | 4.7 MB | `ivy` |
 | `level8-bg-room-floor` | `level8-bg-room-floor.bfbd17a9.webp` | `1920 × 480` | ~22 KB | 3.5 MB | `ivy` |
 | `level8-bg-boss` | `level8-bg-boss.30dc8c2e.webp` | `1920 × 1080` | ~176 KB | 7.9 MB | `ivy` |
-| `kewpie` | `kewpie.5cf3b85b.webp` | `2032 × 752` | ~200 KB | 5.8 MB | `kewpie` |
+| `kewpie` | `kewpie.fc7c84e8.webp` | `2040 × 752` | ~200 KB | 5.9 MB | `kewpie` |
 | `kewpie-f2` | `kewpie-f2.ab8f5e9f.webp` | `1968 × 1072` | ~279 KB | 8.0 MB | `kewpie` |
 | `level9-actors` | `level9-actors.65c6e56d.webp` | `1744 × 264` | ~95 KB | 1.8 MB | `kewpie` |
 | `level9-props` | `level9-props.ae36be09.webp` | `1224 × 304` | ~57 KB | 1.4 MB | `kewpie` |
