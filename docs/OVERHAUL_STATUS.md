@@ -45,7 +45,7 @@ All core infrastructure — **LRU Stage Eviction** (`overhaulAssets.ts`), First-
 
 1. **Generate & Inspect Stage 10 (`labyrinth`) + Dawn Ending + Title/Intro/World Map Hero Art** using the built-in `image-generator` subagent (zero external spend; OpenRouter stays untouched).
    - Keep `labyrinth` atlases under the same `< 5.2 MB` per-stage disk cap and `< 128 MB` worst-case 2-stage LRU RGBA cap.
-   - Verify Lucy's canonical proportions/costume from `art/reference/lucy-turnaround.jpeg` (auburn/red curled hair, emerald/green flapper gown, 1930s pie-eyes) and ensure zero third-party Cuphead pixels are committed or deployed.
+   - Verify Lucy's canonical proportions/costume from `art/reference/lucy-turnaround.jpeg` and `art/reference/ART-DIRECTION.md` (auburn/red fox ears & curled hair, **black slit evening gown, white pearl necklace, long white opera gloves, cream-tipped fox tail, silver heels**, 1930s pie-eyes) and ensure zero third-party Cuphead pixels are committed or deployed.
 2. **Wire `labyrinthLayer.ts` + `labyrinthView.ts`, Title/Intro/World Map hero renderers (`screens.ts`, `mapView.ts`), and Gallery Pages 7–8 (`gallery.ts`):**
    - Page 7 pins `["chase", "kewpie"]` (`<= 2` stages, showcasing Stage 6 Chase vehicles/props + Kewpie Form 1 / Transform / Form 2 / Sailor Penguins / Fatality #9).
    - Page 8 pins `["labyrinth"]` (showcasing Lucy, Labyrinth rooms/props, Dawn Ending, and Title/World Map art).
