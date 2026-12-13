@@ -394,11 +394,7 @@ export function drawProjectile(ctx: Ctx, A: Assets, kind: string, x: number, y: 
         ? A["prop-shaker.png"]
         : kind === "glass" || kind === "gold"
           ? A["prop-martini.png"]
-          : kind === "muffler"
-            ? A["prop-muffler.png"]
-            : kind === "lamp"
-              ? A["prop-lamp.png"]
-              : undefined;
+          : undefined;
 
   if (img) {
     ctx.save();
@@ -434,6 +430,16 @@ export function drawProjectile(ctx: Ctx, A: Assets, kind: string, x: number, y: 
       break;
     case "wrench":
       inked(ctx, (c) => blobPath(c, [[-26, -5], [20, -5], [28, -14], [34, -8], [26, 0], [34, 8], [28, 14], [20, 5], [-26, 5]], 0.15), "#adb2b8", 3);
+      break;
+    case "muffler":
+      inked(ctx, (c) => c.roundRect(-24, -12, 48, 24, 9), "#7d563c", 3);
+      inked(ctx, (c) => c.rect(-34, -5, 10, 10), "#5a463a", 2.5);
+      inked(ctx, (c) => c.rect(24, -5, 10, 10), "#5a463a", 2.5);
+      break;
+    case "lamp":
+      inked(ctx, (c) => blobPath(c, [[-18, 2], [18, 2], [10, -18], [-10, -18]], 0.18), "#d9a752", 3);
+      inked(ctx, (c) => c.rect(-4, 2, 8, 18), "#6c5234", 2.5);
+      inked(ctx, (c) => ellipsePath(c, 0, 20, 14, 5), "#6c5234", 2.5);
       break;
     case "stiletto":
       inked(ctx, (c) => blobPath(c, [[-22, 6], [16, 6], [24, -6], [6, -10], [-14, -4], [-18, 16], [-24, 16]], 0.15), "#1d1a22", 3);

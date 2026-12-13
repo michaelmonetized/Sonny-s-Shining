@@ -222,6 +222,8 @@ describe("lazy AssetLoader (isolation, dedup, partial failure, timeout, dispose)
   test("loads ONLY CORE_ASSETS at boot, lazy-loads per stage, deduplicates, never deadlocks on fail/timeout", async () => {
     const requested: string[] = [];
     const created: Array<ImageLike & { _src: string }> = [];
+    let erroredImg: (ImageLike & { _src: string }) | undefined;
+    let hungImg: (ImageLike & { _src: string }) | undefined;
 
     const loader = createAssetLoader({
       timeoutMs: 25,
@@ -239,15 +241,17 @@ describe("lazy AssetLoader (isolation, dedup, partial failure, timeout, dispose)
             this._src = v;
             if (!v) return;
             requested.push(v);
-            // Simulate: "harry-a.png" errors immediately; "harry-b.png" hangs until timeout; others succeed
-            if (v.endsWith("harry-a.png")) {
-              queueMicrotask(() => this.onerror?.());
-            } else if (v.endsWith("harry-b.png")) {
+            // Simulate: "ens-mechanics.png" errors immediately; "ens-dockers.png" hangs until timeout; others succeed
+            if (v.endsWith("ens-mechanics.png")) {
+              erroredImg = img;
+              queueMicrotask(() => img.onerror?.());
+            } else if (v.endsWith("ens-dockers.png")) {
+              hungImg = img;
               // Hang intentionally -> should be aborted by 25ms timeout
             } else {
               queueMicrotask(() => {
-                this.naturalWidth = 64;
-                this.onload?.();
+                img.naturalWidth = 64;
+                img.onload?.();
               });
             }
           },
@@ -269,14 +273,20 @@ describe("lazy AssetLoader (isolation, dedup, partial failure, timeout, dispose)
     expect(loader.isStageSettled("bertie")).toBe(true);
     expect(loader.isStageSettled("harry")).toBe(false);
 
-    // Partial error + timeout never deadlocks and clears src on failed/timed-out images
+    // Partial error (harry) + timeout (ivy) never deadlock and clear src on BOTH failed and timed-out images
     await loader.ensureStage("harry");
     expect(loader.isStageSettled("harry")).toBe(true);
-    expect(loader.assets["harry-a.png"]).toBeUndefined();
-    expect(loader.assets["harry-b.png"]).toBeUndefined();
+    expect(loader.assets["ens-mechanics.png"]).toBeUndefined();
     expect(loader.assets["letter-harry.png"]).toBeDefined();
-    const timedOut = created.find((c) => c._src === "");
-    expect(timedOut).toBeDefined();
+    expect(erroredImg).toBeDefined();
+    expect(erroredImg?._src).toBe("");
+
+    await loader.ensureStage("ivy");
+    expect(loader.isStageSettled("ivy")).toBe(true);
+    expect(loader.assets["ens-dockers.png"]).toBeUndefined();
+    expect(loader.assets["letter-ivy.png"]).toBeDefined();
+    expect(hungImg).toBeDefined();
+    expect(hungImg?._src).toBe("");
 
     // Empty stage bundles settle immediately
     expect(loader.isStageSettled("chase")).toBe(true);

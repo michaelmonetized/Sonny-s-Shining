@@ -274,6 +274,7 @@ export function createOverhaulLoader(opts: OverhaulLoaderOptions = {}): Overhaul
       pinnedStages.clear();
       for (const id of stageIds) {
         if (stageKeys(id).length > 0) {
+          if (pinnedStages.size >= maxLoadedStages && !pinnedStages.has(id)) break;
           pinnedStages.add(id);
           const idx = stageOrder.indexOf(id);
           if (idx >= 0) {

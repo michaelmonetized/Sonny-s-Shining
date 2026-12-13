@@ -54,7 +54,7 @@ function drawActivePlay(
       drawBoss(ctx, g, g.play.state, A, fx, F, time, overhaul);
       break;
     case "chase":
-      drawChase(ctx, g, g.play.state, A, fx, F, time);
+      drawChase(ctx, g, g.play.state, A, fx, F, time, overhaul);
       break;
     case "labyrinth":
       drawLabyrinth(ctx, g, g.play.state, F, time, overhaul);

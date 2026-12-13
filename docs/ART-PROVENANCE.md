@@ -1,4 +1,4 @@
-# Art Provenance — Cuphead-Sheet Style & Animation Overhaul (Levels 1–5)
+# Art Provenance — Cuphead-Sheet Style & Animation Overhaul (Stages 1–9)
 
 This document records the exact source, generation pipeline, reference plates, and packed output for every raster sprite sheet, backdrop, FX set, HUD asset, and post-processing texture shipped under `web/public/game/overhaul/`.
 
@@ -10,21 +10,24 @@ This document records the exact source, generation pipeline, reference plates, a
 
 1. **Direct Extraction from Canonical Hand-Inked Sheet (`web/scripts/extract-sonny-sheet.ts`):**
    - Extracted 12 original hand-inked poses from Rows 2 & 3 of `art/reference/sonny-animation-sheet.jpeg` (4 rear-walk frames, 3 side-run reference frames, and all 5 bowling swing frames) into an untracked working contact grid (`_overhaul-raw/sheet-ink/sonny-rows23-ink-grid.png`).
-2. **Reference-Guided Multimodal Raster Generation (`web/scripts/generate-overhaul-art.ts`):**
-   - **Vertical Slice (19 sheets):** Generated via OpenRouter `google/gemini-3-pro-image-preview` passing canonical `art/reference/*.jpeg` plates directly as visual references.
-   - **Levels 2–5 Rollout (28 sheets):** Generated 26 sheets via OpenRouter `google/gemini-3-pro-image-preview` (`CONCURRENCY = 1`, exponential backoff retries) and 2 final sheets (`desi_left_b` forward-monogram edit and `level5_props_and_fg`) via Antigravity's built-in `image-generator` subagent after OpenRouter image credits hit their spending cap.
-   - **Chroma Key Color Separation:** Solid `#FF00FF` pure magenta chroma for green/teal/red/brown/grey subjects; solid `#00FF00` pure green chroma for purple/violet/pink subjects (`fx_parry_green`, `tenant_variants_sheet`, Tippi & Level 4 props, Bessie & Level 5 props/crowd) so magenta keying never punches holes through purple dresses, pink nightcaps, or iridescent feathers.
-   - **Visual Inspection & Re-Rolls:** Every generated sheet was inspected before packing. Off-model rolls were re-rolled until locked:
+2. **Reference-Guided Multimodal Raster Generation:**
+   - **Vertical Slice (19 sheets):** Generated via OpenRouter `google/gemini-3-pro-image-preview` passing canonical `art/reference/*.jpeg` plates directly as visual references (`web/scripts/generate-overhaul-art.ts`).
+   - **Rollout #1 — Levels 2–5 (28 sheets):** Generated 26 sheets via OpenRouter `google/gemini-3-pro-image-preview` and 2 final sheets (`desi_left_b`, `level5_props_and_fg`) via Antigravity's built-in `image-generator` subagent after OpenRouter image credits hit their spending cap.
+   - **Rollout #2, Part 1 — Stage 6 & Levels 7–9 (25 sheets — 23 core sheets + 2 targeted 2-pose patches):** Generated 100% via Antigravity's built-in `image-generator` subagent ($0 external spend, zero OpenRouter calls, zero purchases).
+   - **Chroma Key Color Separation:** Solid `#FF00FF` pure magenta chroma for green/teal/red/brown/grey/mustard/gold subjects; solid `#00FF00` pure green chroma for purple/violet/pink subjects (`fx_parry_green`, `tenant_variants_sheet`, Tippi & Level 4 props, Bessie & Level 5 props/crowd, and all Kewpie Form 1 & Form 2 sheets so pink skin/ears/snout/cummerbund/hooves never bleed or key out).
+   - **Visual Inspection & Precision Patching:** Every generated sheet was inspected before packing:
      - `bertie_idle_windup` (1 re-roll to lock pinstripe vest + gold garters).
      - `charlie_boss_attacks_reactions` (2 re-rolls to lock BOTH Charlie's blonde wig AND canonical grey tuxedo Mouse Chef on all 8 poses).
      - `tenant_variants_sheet` (1 re-roll to keep Tabby Cat bipedal in striped pajamas across all 4 poses).
-     - `desi_left_a` & `desi_left_b` (flipped right-facing poses to face LEFT natively and edited the chest monogram to read forward `"DDD."` so zero horizontal mirroring ever occurs at runtime).
-3. **Segmentation, Chroma Key, Despill, Sole-Pivot & Atlas Packing (`web/scripts/pack-overhaul.ts`):**
+     - `desi_left_a` & `desi_left_b` (natively left-facing poses with forward `"DDD."` monogram so zero horizontal mirroring ever occurs at runtime).
+     - `harry_charge_patch` (2-pose precision patch correcting chest patch typo to crisp forward `"HARRY"` on `harry_charge_wind` and locking distinct opposite-foot lunge stride on `harry_charge_1`).
+     - `kewpie_f2_patch` (2-pose precision patch locking crisp forward `"KEWPIE"` chest lettering on `kewpie_inflate_0` and matching torn left sleeve + opposite-foot stride on `kewpie_f2_charge_1`).
+3. **Segmentation, Chroma Key, Despill, Sole-Pivot & First-Fit Shelf Atlas Packing (`web/scripts/pack-overhaul.ts`):**
    - Whole-sheet 8-connected component island segmentation (`sharp` raw pixel buffers) with proportional `maxW` clamping so every combat sprite fits inside the `640×640` hit-flash scratch buffer.
    - Flood-filled chroma removal + 2-pixel spill suppression + alpha fringe cleanup.
-   - Seamless painted gouache floor baking (`level1..5-bg-room-floor`, plus `level3-bg-brick`) and full-bleed wall cropping (`level2_bg_room_wall.png` cropped 3.4% margin to eliminate paper border).
-   - Shared room pickups/hazards (`prop_puddle`, `prop_glass`, `prop_hotdog`, `prop_pie`) promoted into `fx-shared`, and Noir Club Patrons + `proj_stiletto` packed into shared `patron-actors` (referenced by both `tippi` and `bessie`).
-   - All textures shelf-packed as content-hashed **WebP** atlases capped strictly at `<= 2048×2048` px, verified per-stage `< 5.2 MB` overhaul (`< 6 MB` total) and every unordered 2-stage LRU pair `< 128 MB` decoded RGBA.
+   - Seamless painted gouache floor & road baking (`level1..5-bg-room-floor`, `level3-bg-brick`, `chase-bg-road` `1920×540`, `level7-bg-room-floor` oil-stained hangar concrete, `level8-bg-room-floor` moonlit timber pier, `level9-bg-room-floor` 10-lane maple bowling yacht deck with port/starboard mahogany rails).
+   - Shared room pickups/hazards (`prop_puddle`, `prop_glass`, `prop_hotdog`, `prop_pie`) in `fx-shared`, shared Noir Club Patrons + `proj_stiletto` in `patron-actors` (`tippi + bessie`), and Boss Kewpie split cleanly across `kewpie` (Form 1 + Transform) and `kewpie-f2` (Form 2 + Fatality #9) so every texture stays strictly `<= 2048×2048` px.
+   - Verified per-stage `< 5.2 MB` overhaul (`< 6 MB` total active payload) and every unordered 2-stage LRU pair `< 128 MB` decoded RGBA.
 
 ---
 
@@ -54,7 +57,7 @@ This document records the exact source, generation pipeline, reference plates, a
 | `fx_death_and_projectiles` | `bertie-turnaround.jpeg` + `sonny-color-turnaround.jpeg` | OpenRouter `google/gemini-3-pro-image-preview` | `#FF00FF` | 3f death burst, enrage steam cloud, bottle, shaker, gold glass, tray, bowling ball |
 | `hud_and_title_cards` | `berties-bustling-bubbles-keyart.jpeg` | OpenRouter `google/gemini-3-pro-image-preview` | `#FF00FF` | 1935 hand-lettered `"READY?"`, `"LAST CALL!"`, `"KNOCKOUT!"` cards + HUD plaque & HP pip |
 
-### Levels 2–5 Rollout (Charlie, Desi, Tippi, Bessie & Stage Casts)
+### Rollout #1 — Levels 2–5 (Charlie, Desi, Tippi, Bessie & Stage Casts)
 
 | Sheet ID | Source Reference Plate(s) | Generator / Model | Chroma | Output Role |
 |---|---|---|---|---|
@@ -87,58 +90,113 @@ This document records the exact source, generation pipeline, reference plates, a
 | `level5_bg_room_wall` | `bessie-turnaround.jpeg` | OpenRouter `google/gemini-3-pro-image-preview` | Opaque | Painted purple-and-gold grand ballroom back wall (twin speakers + sunrise doors) |
 | `level5_bg_boss_arena` | `bessie-turnaround.jpeg` | OpenRouter `google/gemini-3-pro-image-preview` | Opaque | Painted grand ballroom chandelier & balcony Boss Arena |
 
+### Rollout #2, Part 1 — Stage 6 & Levels 7–9 (Chase, Harry, Ivy, Kewpie Form 1 + Form 2 & Casts)
+
+| Sheet ID | Source Reference Plate(s) | Generator / Model | Chroma | Output Role |
+|---|---|---|---|---|
+| `chase_vehicles_props` | `sonny-color-turnaround.jpeg`, `harry-turnaround.jpeg`, `kewpie-turnaround.jpeg` | Antigravity `image-generator` | `#FF00FF` | Overhead 1935 checkered `"TAXI"` cab (2f drive + 2f ram surge), Kewpie white bowling-pin stretch limo, 4 oncoming sedans/police cruiser, `"HARRY'S"` Tow Truck, Shield & Nitro pickups |
+| `chase_rooftops_and_fg` | `berties-bustling-bubbles-keyart.jpeg` | Antigravity `image-generator` | `#FF00FF` | 2 overhead Art Deco night rooftops, curb fire hydrant, wrought-iron streetlamp, Layer 2 skyscraper cornice silhouettes |
+| `harry_boss_idle_windup` | `art/reference/harry-turnaround.jpeg` | Antigravity `image-generator` | `#FF00FF` | Bulldog Mechanic Harry natively left-facing 4f idle, 2f muffler wind-up, hook wind-up (forward `"HARRY"` chest patch) |
+| `harry_boss_attacks_reactions` | `art/reference/harry-turnaround.jpeg` | Antigravity `image-generator` | `#FF00FF` | Harry muffler/wrench fling, follow-through, hook yank, bulldog charge lunge, hurt, enrage, KO, `CHOP SHOP CHOP` winch-wrapped gag (forward `"HARRY"`) |
+| `harry_extras` | `art/reference/harry-turnaround.jpeg` | Antigravity `image-generator` | `#FF00FF` | Dedicated right-facing Boss Card portrait (`harry_card_right`, forward `"HARRY"`) + Fatality #7 deli-counter chip stack (`harry_chop_stack`) |
+| `harry_charge_patch` | `art/reference/harry-turnaround.jpeg` | Antigravity `image-generator` | `#FF00FF` | Precision 2-pose patch locking crisp `"HARRY"` chest lettering on `harry_charge_wind` and distinct opposite-foot stride on `harry_charge_1` |
+| `mechanic_sheet` | `ensemble-characters.jpeg` (#6) + `harry-turnaround.jpeg` | Antigravity `image-generator` | `#FF00FF` | Hyena Mechanic (8 combat poses: idle, side/front walks, wrench windup & swing, throw windup, hurt/KO) |
+| `level7_props_and_fg` | `art/reference/harry-turnaround.jpeg` | Antigravity `image-generator` | `#FF00FF` | Rusted 1930s car wreck, tire stack, oil slick, 2f sparking wire (`prop_wire_spark`), steel crane winch hook, muffler & box wrench projectiles, L7 hangar foreground |
+| `level7_bg_room_wall` | `art/reference/harry-turnaround.jpeg` | Antigravity `image-generator` | Opaque | Painted chop-shop airplane hangar back wall (overhead steel trusses, `"HARRY'S HOLY HAULERS"`, tungsten cage lamps) |
+| `level7_bg_boss_arena` | `art/reference/harry-turnaround.jpeg` | Antigravity `image-generator` | Opaque | Painted chop-shop true side-view Boss Arena with riveted ceiling pulley carriage & oil-stained concrete floor |
+| `ivy_boss_idle_windup` | `art/reference/ivy-turnaround.jpeg` | Antigravity `image-generator` | `#FF00FF` | Antiques Owl Ivy natively left-facing 4f idle, 2f fan/lamp wind-up, rain wind-up, swoop wind-up |
+| `ivy_boss_attacks_reactions` | `art/reference/ivy-turnaround.jpeg` | Antigravity `image-generator` | `#FF00FF` | Ivy cast throw, tower perch wind-up, 2f wing swoop, hurt, enrage, KO, Fatality #8 `LIGHTS OUT` (`ivy_lamp_head` + `ivy_lamp_glow`) |
+| `docker_sheet` | `ensemble-characters.jpeg` (#7) + `ivy-turnaround.jpeg` | Antigravity `image-generator` | `#FF00FF` | Walrus Dock Worker Variant 0 (Brown Turtleneck, 8 combat poses incl. Tiffany-lamp throw windup) |
+| `docker_variant_sheet` | `ensemble-characters.jpeg` (#7) + `ivy-turnaround.jpeg` | Antigravity `image-generator` | `#FF00FF` | Walrus Dock Worker Variant 1 (Slate-Grey Overalls + dual iron cargo hooks, 4 poses) |
+| `level8_props_and_fg` | `art/reference/ivy-turnaround.jpeg` | Antigravity `image-generator` | `#FF00FF` | Un-mirrored `"IMPORTS"` shipping crate, 1935 midnight-blue luxury import roadster, cast-iron wharf streetlamp, Tiffany lamp / pearl / gold heirloom projectiles, L8 dock foreground |
+| `level8_bg_room_wall` | `art/reference/ivy-turnaround.jpeg` | Antigravity `image-generator` | Opaque | Painted moonlit dark harbor waterfront wall (`"IVY'S IMPORTS"` crate tower + distant lit Kewpie yacht) |
+| `level8_bg_boss_arena` | `art/reference/ivy-turnaround.jpeg` | Antigravity `image-generator` | Opaque | Painted moonlit timber pier Boss Arena with antique lamp crates & cast-iron harbor streetlamps |
+| `kewpie_f1_sheet` | `art/reference/kewpie-turnaround.jpeg` | Antigravity `image-generator` | `#00FF00` | Boss Kewpie Form 1 (Cream Tuxedo with bowling-pin lapels, 3-hole bow tie, pink cummerbund, cigar: 3f idle, pin/slide/fan wind-ups, pin throw, low gutter slide, hurt) |
+| `kewpie_f2_idle_transform` | `art/reference/kewpie-turnaround.jpeg` | Antigravity `image-generator` | `#00FF00` | Boss Kewpie 3-stage jacket-rip `kewpie_transform` (75f non-looping) + Form 2 3f idle, juggle wind-up, charge wind-up (torn jacket, forward mustard `"KEWPIE"` shirt, bare pink hooves) |
+| `kewpie_f2_attacks_reactions` | `art/reference/kewpie-turnaround.jpeg` | Antigravity `image-generator` | `#00FF00` | Boss Kewpie Form 2 pin/spiked-ball throw, slide wind-up & release, belly charge lunge, hurt, KO, Fatality #9 `PERFECT 300` inflate & text-free starburst pop |
+| `kewpie_f2_patch` | `art/reference/kewpie-turnaround.jpeg` | Antigravity `image-generator` | `#00FF00` | Precision 2-pose patch locking crisp forward `"KEWPIE"` lettering on `kewpie_inflate_0` and torn left sleeve + opposite-foot stride on `kewpie_f2_charge_1` |
+| `sailor_sheet` | `ensemble-characters.jpeg` (#8) + `kewpie-turnaround.jpeg` | Antigravity `image-generator` | `#FF00FF` | Sailor Penguin (8 combat poses: idle, side/front walks, oar/pin windup & swing, throw windup, hurt/KO) |
+| `level9_props_and_fg` | `art/reference/kewpie-turnaround.jpeg` | Antigravity `image-generator` | `#FF00FF` | Mahogany bowling pin rack, tiered gold champagne fountain, bowling pin / gold pin / spiked bowling ball / cigar smoke projectiles, L9 yacht & boiler foreground |
+| `level9_bg_room_wall` | `art/reference/kewpie-turnaround.jpeg` + `lucy-turnaround.jpeg` | Antigravity `image-generator` | Opaque | Painted Art Deco bowling-yacht stern cabin back wall with Lucy's red curls in upper brass porthole |
+| `level9_bg_boss_arena` | `art/reference/kewpie-turnaround.jpeg` | Antigravity `image-generator` | Opaque | Painted below-deck steam Engine Room Boss Arena with brass boilers, furnace grates & steel riveted floor |
+
 ---
 
 ## 3. Shipped Packed Atlases (`web/public/game/overhaul/`)
 
-All **36 shipped WebP files** are generated reproducibly by `cd web && bun run art:pack` and indexed in `web/game/render/atlasData.ts`.
+All **57 shipped WebP files** are generated reproducibly by `cd web && bun run art:pack` and indexed in `web/game/render/atlasData.ts`.
 
 | Atlas Key | Content-Hashed File | Dimensions (px) | Disk Weight | Decoded RGBA | Load Group |
 |---|---|---:|---:|---:|---|
-| `sonny-a` | `sonny-a.f3b67035.webp` | `1936 × 856` | ~356 KB | 6.3 MB | Shared |
-| `sonny-b` | `sonny-b.865d0e1b.webp` | `2016 × 1152` | ~419 KB | 8.9 MB | Shared |
-| `fx-shared` | `fx-shared.fd4eb32e.webp` | `2008 × 640` | ~270 KB | 4.9 MB | Shared |
-| `hud-cards` | `hud-cards.355e0735.webp` | `1992 × 536` | ~88 KB | 4.1 MB | Shared |
-| `post-grain` | `post-grain.784e7af1.webp` | `960 × 540` | ~524 KB | 2.0 MB | Shared |
-| `bertie` | `bertie.5cf03a66.webp` | `1872 × 1176` | ~237 KB | 8.4 MB | `bertie` |
+| `sonny-a` | `sonny-a.f3b67035.webp` | `1936 × 856` | ~356 KB | 6.3 MB | `Shared` |
+| `sonny-b` | `sonny-b.3b0e9758.webp` | `2032 × 1152` | ~419 KB | 8.9 MB | `Shared` |
+| `fx-shared` | `fx-shared.1824ab16.webp` | `2016 × 640` | ~270 KB | 4.9 MB | `Shared` |
+| `hud-cards` | `hud-cards.355e0735.webp` | `1992 × 536` | ~88 KB | 4.1 MB | `Shared` |
+| `post-grain` | `post-grain.784e7af1.webp` | `960 × 540` | ~524 KB | 2.0 MB | `Shared` |
+| `bertie` | `bertie.90f71a1e.webp` | `2016 × 1176` | ~238 KB | 9.0 MB | `bertie` |
 | `level1-actors` | `level1-actors.ce275f36.webp` | `1968 × 536` | ~182 KB | 4.0 MB | `bertie` |
-| `level1-props` | `level1-props.c3713ddb.webp` | `1728 × 592` | ~87 KB | 3.9 MB | `bertie` |
+| `level1-props` | `level1-props.8e3fc09c.webp` | `2048 × 592` | ~87 KB | 4.6 MB | `bertie` |
 | `level1-bg-room-wall` | `level1-bg-room-wall.a1a0f0fb.webp` | `1920 × 640` | ~87 KB | 4.7 MB | `bertie` |
 | `level1-bg-room-floor` | `level1-bg-room-floor.c1efc67f.webp` | `1920 × 480` | ~22 KB | 3.5 MB | `bertie` |
 | `level1-bg-boss` | `level1-bg-boss.3d7b5f97.webp` | `1920 × 1080` | ~153 KB | 7.9 MB | `bertie` |
-| `charlie` | `charlie.de415b09.webp` | `1904 × 1064` | ~336 KB | 7.7 MB | `charlie` |
+| `charlie` | `charlie.908919b6.webp` | `1976 × 1064` | ~336 KB | 8.0 MB | `charlie` |
 | `level2-actors` | `level2-actors.2c247711.webp` | `1832 × 280` | ~100 KB | 2.0 MB | `charlie` |
 | `level2-props` | `level2-props.8e6b47f3.webp` | `1896 × 408` | ~72 KB | 3.0 MB | `charlie` |
 | `level2-bg-room-wall` | `level2-bg-room-wall.0e141680.webp` | `1920 × 640` | ~116 KB | 4.7 MB | `charlie` |
 | `level2-bg-room-floor` | `level2-bg-room-floor.30640f94.webp` | `1920 × 480` | ~37 KB | 3.5 MB | `charlie` |
 | `level2-bg-boss` | `level2-bg-boss.e2f613e6.webp` | `1920 × 1080` | ~155 KB | 7.9 MB | `charlie` |
 | `desi` | `desi.1b4d1855.webp` | `1920 × 1368` | ~318 KB | 10.0 MB | `desi` |
-| `level3-actors` | `level3-actors.0d851195.webp` | `1856 × 520` | ~208 KB | 3.7 MB | `desi` |
+| `level3-actors` | `level3-actors.fa293b14.webp` | `2040 × 520` | ~209 KB | 4.0 MB | `desi` |
 | `level3-props` | `level3-props.0027eda7.webp` | `1328 × 312` | ~51 KB | 1.6 MB | `desi` |
 | `level3-bg-room-wall` | `level3-bg-room-wall.d3603efa.webp` | `1920 × 640` | ~84 KB | 4.7 MB | `desi` |
 | `level3-bg-room-floor` | `level3-bg-room-floor.c8d531e2.webp` | `1920 × 480` | ~46 KB | 3.5 MB | `desi` |
 | `level3-bg-brick` | `level3-bg-brick.a00c9909.webp` | `640 × 180` | ~4 KB | 0.4 MB | `desi` |
 | `level3-bg-boss` | `level3-bg-boss.8882f70a.webp` | `1920 × 1080` | ~135 KB | 7.9 MB | `desi` |
-| `tippi` | `tippi.e5c3004e.webp` | `1912 × 1096` | ~251 KB | 8.0 MB | `tippi` |
+| `tippi` | `tippi.bc1f33fc.webp` | `2032 × 1096` | ~250 KB | 8.5 MB | `tippi` |
 | `patron-actors` | `patron-actors.6bf1b920.webp` | `1680 × 280` | ~56 KB | 1.8 MB | `tippi + bessie` |
 | `level4-props` | `level4-props.d0048b81.webp` | `1200 × 312` | ~50 KB | 1.4 MB | `tippi` |
 | `level4-bg-room-wall` | `level4-bg-room-wall.8afcf2f4.webp` | `1920 × 640` | ~83 KB | 4.7 MB | `tippi` |
 | `level4-bg-room-floor` | `level4-bg-room-floor.d1ab051d.webp` | `1920 × 480` | ~15 KB | 3.5 MB | `tippi` |
 | `level4-bg-boss` | `level4-bg-boss.3dd7b5b2.webp` | `1920 × 1080` | ~95 KB | 7.9 MB | `tippi` |
 | `bessie` | `bessie.42c4270b.webp` | `2000 × 1088` | ~219 KB | 8.3 MB | `bessie` |
-| `level5-actors` | `level5-actors.e46ee464.webp` | `1816 × 600` | ~136 KB | 4.2 MB | `bessie` |
+| `level5-actors` | `level5-actors.864506f5.webp` | `2032 × 600` | ~136 KB | 4.7 MB | `bessie` |
 | `level5-props` | `level5-props.987787d4.webp` | `1968 × 312` | ~89 KB | 2.3 MB | `bessie` |
 | `level5-bg-room-wall` | `level5-bg-room-wall.f8fa3a37.webp` | `1920 × 640` | ~119 KB | 4.7 MB | `bessie` |
 | `level5-bg-room-floor` | `level5-bg-room-floor.27262545.webp` | `1920 × 480` | ~18 KB | 3.5 MB | `bessie` |
 | `level5-bg-boss` | `level5-bg-boss.c3bb174b.webp` | `1920 × 1080` | ~140 KB | 7.9 MB | `bessie` |
+| `chase-actors` | `chase-actors.da9627c9.webp` | `1992 × 384` | ~102 KB | 2.9 MB | `chase` |
+| `chase-bg-road` | `chase-bg-road.8760cd89.webp` | `1920 × 540` | ~9 KB | 4.0 MB | `chase` |
+| `harry` | `harry.0f8822eb.webp` | `1968 × 1120` | ~314 KB | 8.4 MB | `harry` |
+| `level7-actors` | `level7-actors.a5ddafde.webp` | `1936 × 280` | ~114 KB | 2.1 MB | `harry` |
+| `level7-props` | `level7-props.277bd714.webp` | `1680 × 304` | ~61 KB | 1.9 MB | `harry` |
+| `level7-bg-room-wall` | `level7-bg-room-wall.77b244e3.webp` | `1920 × 640` | ~132 KB | 4.7 MB | `harry` |
+| `level7-bg-room-floor` | `level7-bg-room-floor.01b3b448.webp` | `1920 × 480` | ~11 KB | 3.5 MB | `harry` |
+| `level7-bg-boss` | `level7-bg-boss.38c3e22d.webp` | `1920 × 1080` | ~169 KB | 7.9 MB | `harry` |
+| `ivy` | `ivy.f93b9c43.webp` | `2000 × 1168` | ~351 KB | 8.9 MB | `ivy` |
+| `level8-actors` | `level8-actors.e13bbbeb.webp` | `1944 × 568` | ~153 KB | 4.2 MB | `ivy` |
+| `level8-props` | `level8-props.331ba1ca.webp` | `1576 × 304` | ~68 KB | 1.8 MB | `ivy` |
+| `level8-bg-room-wall` | `level8-bg-room-wall.6d57bec2.webp` | `1920 × 640` | ~97 KB | 4.7 MB | `ivy` |
+| `level8-bg-room-floor` | `level8-bg-room-floor.bfbd17a9.webp` | `1920 × 480` | ~22 KB | 3.5 MB | `ivy` |
+| `level8-bg-boss` | `level8-bg-boss.30dc8c2e.webp` | `1920 × 1080` | ~176 KB | 7.9 MB | `ivy` |
+| `kewpie` | `kewpie.5cf3b85b.webp` | `2032 × 752` | ~200 KB | 5.8 MB | `kewpie` |
+| `kewpie-f2` | `kewpie-f2.ab8f5e9f.webp` | `1968 × 1072` | ~279 KB | 8.0 MB | `kewpie` |
+| `level9-actors` | `level9-actors.65c6e56d.webp` | `1744 × 264` | ~95 KB | 1.8 MB | `kewpie` |
+| `level9-props` | `level9-props.ae36be09.webp` | `1224 × 304` | ~57 KB | 1.4 MB | `kewpie` |
+| `level9-bg-room-wall` | `level9-bg-room-wall.b710d8be.webp` | `1920 × 640` | ~102 KB | 4.7 MB | `kewpie` |
+| `level9-bg-room-floor` | `level9-bg-room-floor.242a584a.webp` | `1920 × 480` | ~14 KB | 3.5 MB | `kewpie` |
+| `level9-bg-boss` | `level9-bg-boss.55f67fef.webp` | `1920 × 1080` | ~206 KB | 7.9 MB | `kewpie` |
 
 ### Per-Stage & LRU Budget Summary
 
 | Stage | Overhaul Disk (Shared + Stage) | Legacy Disk (Core + Shared + Stage) | Total Active Stage Disk | Single-Stage RGBA | Budget Status |
 |---|---:|---:|---:|---:|---|
-| `bertie` (Level 1) | 2.37 MB | 0.49 MB | **2.86 MB** | 58.6 MB | PASS (`< 6 MB` / `< 128 MB`) |
-| `charlie` (Level 2) | 2.41 MB | 0.52 MB | **2.94 MB** | 54.9 MB | PASS (`< 6 MB` / `< 128 MB`) |
-| `desi` (Level 3) | 2.44 MB | 0.50 MB | **2.95 MB** | 58.0 MB | PASS (`< 6 MB` / `< 128 MB`) |
-| `tippi` (Level 4) | 2.16 MB | 0.51 MB | **2.66 MB** | 53.5 MB | PASS (`< 6 MB` / `< 128 MB`) |
-| `bessie` (Level 5) | 2.38 MB | 0.50 MB | **2.88 MB** | 58.8 MB | PASS (`< 6 MB` / `< 128 MB`) |
-| **All 5 Stages CDN Total** | **5.23 MB** (36 WebPs) | — | — | **Worst 2-stage LRU pair (`bertie+bessie`): 91.3 MB** | **36.7 MB RGBA headroom** |
+| `bertie` (Level 1) | 2.37 MB | 0.49 MB | **2.86 MB** | 60.0 MB | PASS (`< 6 MB` / `< 128 MB`) |
+| `charlie` (Level 2) | 2.41 MB | 0.52 MB | **2.94 MB** | 55.3 MB | PASS (`< 6 MB` / `< 128 MB`) |
+| `desi` (Level 3) | 2.44 MB | 0.50 MB | **2.95 MB** | 58.4 MB | PASS (`< 6 MB` / `< 128 MB`) |
+| `tippi` (Level 4) | 2.15 MB | 0.51 MB | **2.66 MB** | 54.1 MB | PASS (`< 6 MB` / `< 128 MB`) |
+| `bessie` (Level 5) | 2.38 MB | 0.50 MB | **2.88 MB** | 59.4 MB | PASS (`< 6 MB` / `< 128 MB`) |
+| `chase` (Stage 6) | 1.73 MB | 0.46 MB | **2.19 MB** | 33.1 MB | PASS (`< 6 MB` / `< 128 MB`) |
+| `harry` (Level 7) | 2.40 MB | 0.52 MB | **2.92 MB** | 54.8 MB | PASS (`< 6 MB` / `< 128 MB`) |
+| `ivy` (Level 8) | 2.46 MB | 0.52 MB | **2.98 MB** | 57.3 MB | PASS (`< 6 MB` / `< 128 MB`) |
+| `kewpie` (Level 9) | 2.55 MB | 0.51 MB | **3.05 MB** | 59.4 MB | PASS (`< 6 MB` / `< 128 MB`) |
+| **All 9 Stages CDN Total** | **7.90 MB** (57 WebPs) | — | — | **Worst 2-stage LRU pair (`bertie+bessie`): 93.2 MB** | **34.8 MB RGBA headroom** |

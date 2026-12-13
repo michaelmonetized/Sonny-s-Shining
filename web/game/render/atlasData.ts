@@ -9,27 +9,27 @@ export const OVERHAUL_BASE = "/game/overhaul/";
 
 export const OVERHAUL_FILES = {
   "sonny-a": "sonny-a.f3b67035.webp",
-  "sonny-b": "sonny-b.865d0e1b.webp",
-  "fx-shared": "fx-shared.fd4eb32e.webp",
+  "sonny-b": "sonny-b.3b0e9758.webp",
+  "fx-shared": "fx-shared.1824ab16.webp",
   "hud-cards": "hud-cards.355e0735.webp",
   "post-grain": "post-grain.784e7af1.webp",
-  "bertie": "bertie.5cf03a66.webp",
+  "bertie": "bertie.90f71a1e.webp",
   "level1-actors": "level1-actors.ce275f36.webp",
-  "level1-props": "level1-props.c3713ddb.webp",
+  "level1-props": "level1-props.8e3fc09c.webp",
   "level1-bg-room-wall": "level1-bg-room-wall.a1a0f0fb.webp",
   "level1-bg-room-floor": "level1-bg-room-floor.c1efc67f.webp",
   "level1-bg-boss": "level1-bg-boss.3d7b5f97.webp",
-  "charlie": "charlie.de415b09.webp",
+  "charlie": "charlie.908919b6.webp",
   "level2-actors": "level2-actors.2c247711.webp",
   "level2-props": "level2-props.8e6b47f3.webp",
   "desi": "desi.1b4d1855.webp",
-  "level3-actors": "level3-actors.0d851195.webp",
+  "level3-actors": "level3-actors.fa293b14.webp",
   "level3-props": "level3-props.0027eda7.webp",
-  "tippi": "tippi.e5c3004e.webp",
+  "tippi": "tippi.bc1f33fc.webp",
   "patron-actors": "patron-actors.6bf1b920.webp",
   "level4-props": "level4-props.d0048b81.webp",
   "bessie": "bessie.42c4270b.webp",
-  "level5-actors": "level5-actors.e46ee464.webp",
+  "level5-actors": "level5-actors.864506f5.webp",
   "level5-props": "level5-props.987787d4.webp",
   "level2-bg-room-wall": "level2-bg-room-wall.0e141680.webp",
   "level2-bg-room-floor": "level2-bg-room-floor.30640f94.webp",
@@ -43,7 +43,28 @@ export const OVERHAUL_FILES = {
   "level4-bg-boss": "level4-bg-boss.3dd7b5b2.webp",
   "level5-bg-room-wall": "level5-bg-room-wall.f8fa3a37.webp",
   "level5-bg-room-floor": "level5-bg-room-floor.27262545.webp",
-  "level5-bg-boss": "level5-bg-boss.c3bb174b.webp"
+  "level5-bg-boss": "level5-bg-boss.c3bb174b.webp",
+  "chase-actors": "chase-actors.da9627c9.webp",
+  "chase-bg-road": "chase-bg-road.8760cd89.webp",
+  "harry": "harry.0f8822eb.webp",
+  "level7-actors": "level7-actors.a5ddafde.webp",
+  "level7-props": "level7-props.277bd714.webp",
+  "level7-bg-room-wall": "level7-bg-room-wall.77b244e3.webp",
+  "level7-bg-room-floor": "level7-bg-room-floor.01b3b448.webp",
+  "level7-bg-boss": "level7-bg-boss.38c3e22d.webp",
+  "ivy": "ivy.f93b9c43.webp",
+  "level8-actors": "level8-actors.e13bbbeb.webp",
+  "level8-props": "level8-props.331ba1ca.webp",
+  "level8-bg-room-wall": "level8-bg-room-wall.6d57bec2.webp",
+  "level8-bg-room-floor": "level8-bg-room-floor.bfbd17a9.webp",
+  "level8-bg-boss": "level8-bg-boss.30dc8c2e.webp",
+  "kewpie": "kewpie.5cf3b85b.webp",
+  "kewpie-f2": "kewpie-f2.ab8f5e9f.webp",
+  "level9-actors": "level9-actors.65c6e56d.webp",
+  "level9-props": "level9-props.ae36be09.webp",
+  "level9-bg-room-wall": "level9-bg-room-wall.b710d8be.webp",
+  "level9-bg-room-floor": "level9-bg-room-floor.242a584a.webp",
+  "level9-bg-boss": "level9-bg-boss.55f67fef.webp"
 } as const;
 
 export type OverhaulAtlasKey = keyof typeof OVERHAUL_FILES;
@@ -54,11 +75,11 @@ export const OVERHAUL_DIMS: Record<OverhaulAtlasKey, { w: number; h: number }> =
     "h": 856
   },
   "sonny-b": {
-    "w": 2016,
+    "w": 2032,
     "h": 1152
   },
   "fx-shared": {
-    "w": 2008,
+    "w": 2016,
     "h": 640
   },
   "hud-cards": {
@@ -70,7 +91,7 @@ export const OVERHAUL_DIMS: Record<OverhaulAtlasKey, { w: number; h: number }> =
     "h": 540
   },
   "bertie": {
-    "w": 1872,
+    "w": 2016,
     "h": 1176
   },
   "level1-actors": {
@@ -78,7 +99,7 @@ export const OVERHAUL_DIMS: Record<OverhaulAtlasKey, { w: number; h: number }> =
     "h": 536
   },
   "level1-props": {
-    "w": 1728,
+    "w": 2048,
     "h": 592
   },
   "level1-bg-room-wall": {
@@ -94,7 +115,7 @@ export const OVERHAUL_DIMS: Record<OverhaulAtlasKey, { w: number; h: number }> =
     "h": 1080
   },
   "charlie": {
-    "w": 1904,
+    "w": 1976,
     "h": 1064
   },
   "level2-actors": {
@@ -110,7 +131,7 @@ export const OVERHAUL_DIMS: Record<OverhaulAtlasKey, { w: number; h: number }> =
     "h": 1368
   },
   "level3-actors": {
-    "w": 1856,
+    "w": 2040,
     "h": 520
   },
   "level3-props": {
@@ -118,7 +139,7 @@ export const OVERHAUL_DIMS: Record<OverhaulAtlasKey, { w: number; h: number }> =
     "h": 312
   },
   "tippi": {
-    "w": 1912,
+    "w": 2032,
     "h": 1096
   },
   "patron-actors": {
@@ -134,7 +155,7 @@ export const OVERHAUL_DIMS: Record<OverhaulAtlasKey, { w: number; h: number }> =
     "h": 1088
   },
   "level5-actors": {
-    "w": 1816,
+    "w": 2032,
     "h": 600
   },
   "level5-props": {
@@ -192,6 +213,90 @@ export const OVERHAUL_DIMS: Record<OverhaulAtlasKey, { w: number; h: number }> =
   "level5-bg-boss": {
     "w": 1920,
     "h": 1080
+  },
+  "chase-actors": {
+    "w": 1992,
+    "h": 384
+  },
+  "chase-bg-road": {
+    "w": 1920,
+    "h": 540
+  },
+  "harry": {
+    "w": 1968,
+    "h": 1120
+  },
+  "level7-actors": {
+    "w": 1936,
+    "h": 280
+  },
+  "level7-props": {
+    "w": 1680,
+    "h": 304
+  },
+  "level7-bg-room-wall": {
+    "w": 1920,
+    "h": 640
+  },
+  "level7-bg-room-floor": {
+    "w": 1920,
+    "h": 480
+  },
+  "level7-bg-boss": {
+    "w": 1920,
+    "h": 1080
+  },
+  "ivy": {
+    "w": 2000,
+    "h": 1168
+  },
+  "level8-actors": {
+    "w": 1944,
+    "h": 568
+  },
+  "level8-props": {
+    "w": 1576,
+    "h": 304
+  },
+  "level8-bg-room-wall": {
+    "w": 1920,
+    "h": 640
+  },
+  "level8-bg-room-floor": {
+    "w": 1920,
+    "h": 480
+  },
+  "level8-bg-boss": {
+    "w": 1920,
+    "h": 1080
+  },
+  "kewpie": {
+    "w": 2032,
+    "h": 752
+  },
+  "kewpie-f2": {
+    "w": 1968,
+    "h": 1072
+  },
+  "level9-actors": {
+    "w": 1744,
+    "h": 264
+  },
+  "level9-props": {
+    "w": 1224,
+    "h": 304
+  },
+  "level9-bg-room-wall": {
+    "w": 1920,
+    "h": 640
+  },
+  "level9-bg-room-floor": {
+    "w": 1920,
+    "h": 480
+  },
+  "level9-bg-boss": {
+    "w": 1920,
+    "h": 1080
   }
 };
 
@@ -200,52 +305,81 @@ export const SHARED_OVERHAUL_KEYS: readonly OverhaulAtlasKey[] = [
   "sonny-b",
   "fx-shared",
   "hud-cards",
-  "post-grain",
+  "post-grain"
 ];
 
 export const STAGE_OVERHAUL_KEYS: Partial<Record<StageId, readonly OverhaulAtlasKey[]>> = {
-  bertie: [
+  "bertie": [
     "bertie",
     "level1-actors",
     "level1-props",
     "level1-bg-room-wall",
     "level1-bg-room-floor",
-    "level1-bg-boss",
+    "level1-bg-boss"
   ],
-  charlie: [
+  "charlie": [
     "charlie",
     "level2-actors",
     "level2-props",
     "level2-bg-room-wall",
     "level2-bg-room-floor",
-    "level2-bg-boss",
+    "level2-bg-boss"
   ],
-  desi: [
+  "desi": [
     "desi",
     "level3-actors",
     "level3-props",
     "level3-bg-room-wall",
     "level3-bg-room-floor",
     "level3-bg-brick",
-    "level3-bg-boss",
+    "level3-bg-boss"
   ],
-  tippi: [
+  "tippi": [
     "tippi",
     "patron-actors",
     "level4-props",
     "level4-bg-room-wall",
     "level4-bg-room-floor",
-    "level4-bg-boss",
+    "level4-bg-boss"
   ],
-  bessie: [
+  "bessie": [
     "bessie",
     "patron-actors",
     "level5-actors",
     "level5-props",
     "level5-bg-room-wall",
     "level5-bg-room-floor",
-    "level5-bg-boss",
+    "level5-bg-boss"
   ],
+  "chase": [
+    "chase-actors",
+    "chase-bg-road"
+  ],
+  "harry": [
+    "harry",
+    "level7-actors",
+    "level7-props",
+    "level7-bg-room-wall",
+    "level7-bg-room-floor",
+    "level7-bg-boss"
+  ],
+  "ivy": [
+    "ivy",
+    "level8-actors",
+    "level8-props",
+    "level8-bg-room-wall",
+    "level8-bg-room-floor",
+    "level8-bg-boss"
+  ],
+  "kewpie": [
+    "kewpie",
+    "kewpie-f2",
+    "level9-actors",
+    "level9-props",
+    "level9-bg-room-wall",
+    "level9-bg-room-floor",
+    "level9-bg-boss"
+  ]
 };
 
 export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>> = {
@@ -622,8 +756,8 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 288
     },
     "sonny_idle_back_0": {
-      "x": 542,
-      "y": 621,
+      "x": 1898,
+      "y": 4,
       "w": 125,
       "h": 290,
       "refH": 290,
@@ -631,7 +765,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 288
     },
     "sonny_heavy_2": {
-      "x": 671,
+      "x": 542,
       "y": 621,
       "w": 296,
       "h": 261,
@@ -640,7 +774,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 259
     },
     "sonny_dash_3": {
-      "x": 971,
+      "x": 842,
       "y": 621,
       "w": 214,
       "h": 261,
@@ -649,7 +783,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 259
     },
     "sonny_dash_0": {
-      "x": 1189,
+      "x": 1060,
       "y": 621,
       "w": 203,
       "h": 255,
@@ -658,7 +792,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 253
     },
     "sonny_dash_1": {
-      "x": 1396,
+      "x": 1267,
       "y": 621,
       "w": 613,
       "h": 232,
@@ -885,8 +1019,8 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 80
     },
     "fx_dust_puff": {
-      "x": 364,
-      "y": 472,
+      "x": 1847,
+      "y": 268,
       "w": 158,
       "h": 160,
       "refH": 160,
@@ -894,7 +1028,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 80
     },
     "proj_bottle": {
-      "x": 526,
+      "x": 364,
       "y": 472,
       "w": 99,
       "h": 120,
@@ -903,7 +1037,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 60
     },
     "proj_gold_glass": {
-      "x": 629,
+      "x": 467,
       "y": 472,
       "w": 94,
       "h": 116,
@@ -912,7 +1046,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 58
     },
     "proj_bowling": {
-      "x": 727,
+      "x": 565,
       "y": 472,
       "w": 189,
       "h": 112,
@@ -921,7 +1055,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 56
     },
     "proj_shaker": {
-      "x": 920,
+      "x": 758,
       "y": 472,
       "w": 77,
       "h": 112,
@@ -930,7 +1064,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 56
     },
     "prop_pie": {
-      "x": 1001,
+      "x": 839,
       "y": 472,
       "w": 104,
       "h": 108,
@@ -939,7 +1073,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 54
     },
     "prop_hotdog": {
-      "x": 1109,
+      "x": 947,
       "y": 472,
       "w": 123,
       "h": 96,
@@ -948,7 +1082,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 48
     },
     "prop_glass": {
-      "x": 1236,
+      "x": 1074,
       "y": 472,
       "w": 127,
       "h": 90,
@@ -957,7 +1091,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 45
     },
     "prop_puddle": {
-      "x": 1367,
+      "x": 1205,
       "y": 472,
       "w": 270,
       "h": 80,
@@ -966,7 +1100,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 40
     },
     "proj_tray": {
-      "x": 1641,
+      "x": 1479,
       "y": 472,
       "w": 229,
       "h": 76,
@@ -1188,8 +1322,8 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 342
     },
     "bertie_trashcan": {
-      "x": 714,
-      "y": 828,
+      "x": 1736,
+      "y": 424,
       "w": 270,
       "h": 340,
       "refH": 400,
@@ -1197,7 +1331,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 338
     },
     "bertie_slide_1": {
-      "x": 988,
+      "x": 714,
       "y": 828,
       "w": 548,
       "h": 328,
@@ -1390,8 +1524,8 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 278
     },
     "prop_plant": {
-      "x": 799,
-      "y": 308,
+      "x": 1410,
+      "y": 4,
       "w": 172,
       "h": 220,
       "refH": 220,
@@ -1399,8 +1533,8 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 218
     },
     "prop_booth": {
-      "x": 975,
-      "y": 308,
+      "x": 1586,
+      "y": 4,
       "w": 265,
       "h": 200,
       "refH": 200,
@@ -1408,8 +1542,8 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 198
     },
     "prop_table": {
-      "x": 1244,
-      "y": 308,
+      "x": 1855,
+      "y": 4,
       "w": 184,
       "h": 185,
       "refH": 185,
@@ -1417,7 +1551,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 183
     },
     "prop_chairs": {
-      "x": 1432,
+      "x": 799,
       "y": 308,
       "w": 219,
       "h": 180,
@@ -1426,7 +1560,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 178
     },
     "prop_stool": {
-      "x": 1655,
+      "x": 1022,
       "y": 308,
       "w": 62,
       "h": 120,
@@ -1569,8 +1703,8 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 322
     },
     "charlie_stockpot": {
-      "x": 381,
-      "y": 732,
+      "x": 1672,
+      "y": 368,
       "w": 293,
       "h": 317,
       "refH": 360,
@@ -1578,7 +1712,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 315
     },
     "charlie_charge_wind_0": {
-      "x": 678,
+      "x": 381,
       "y": 732,
       "w": 301,
       "h": 288,
@@ -1587,7 +1721,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 286
     },
     "charlie_charge_wind_1": {
-      "x": 983,
+      "x": 686,
       "y": 732,
       "w": 288,
       "h": 281,
@@ -1596,7 +1730,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 279
     },
     "charlie_charge_0": {
-      "x": 1275,
+      "x": 978,
       "y": 732,
       "w": 287,
       "h": 274,
@@ -1605,7 +1739,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 272
     },
     "charlie_charge_1": {
-      "x": 1566,
+      "x": 1269,
       "y": 732,
       "w": 280,
       "h": 266,
@@ -2027,8 +2161,8 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 243
     },
     "cat_idle": {
-      "x": 412,
-      "y": 268,
+      "x": 1852,
+      "y": 4,
       "w": 179,
       "h": 245,
       "refH": 245,
@@ -2036,7 +2170,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 243
     },
     "pigeon_swing": {
-      "x": 595,
+      "x": 412,
       "y": 268,
       "w": 244,
       "h": 235,
@@ -2045,7 +2179,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 233
     },
     "pigeon_hurt": {
-      "x": 843,
+      "x": 660,
       "y": 268,
       "w": 224,
       "h": 235,
@@ -2054,7 +2188,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 233
     },
     "pigeon_idle": {
-      "x": 1071,
+      "x": 888,
       "y": 268,
       "w": 203,
       "h": 225,
@@ -2063,7 +2197,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 223
     },
     "pigeon_walk": {
-      "x": 1278,
+      "x": 1095,
       "y": 268,
       "w": 203,
       "h": 225,
@@ -2072,7 +2206,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 223
     },
     "raccoon_swing": {
-      "x": 1485,
+      "x": 1302,
       "y": 268,
       "w": 367,
       "h": 221,
@@ -2238,8 +2372,8 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 358
     },
     "tippi_ko": {
-      "x": 785,
-      "y": 386,
+      "x": 1797,
+      "y": 4,
       "w": 227,
       "h": 360,
       "refH": 360,
@@ -2247,7 +2381,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 358
     },
     "tippi_idle_0": {
-      "x": 1016,
+      "x": 785,
       "y": 386,
       "w": 164,
       "h": 360,
@@ -2256,7 +2390,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 358
     },
     "tippi_swoop_wind": {
-      "x": 1184,
+      "x": 953,
       "y": 386,
       "w": 495,
       "h": 346,
@@ -2265,7 +2399,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 344
     },
     "tippi_juggle_wind": {
-      "x": 1683,
+      "x": 1452,
       "y": 386,
       "w": 224,
       "h": 346,
@@ -2283,8 +2417,8 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 336
     },
     "tippi_idle_1": {
-      "x": 491,
-      "y": 750,
+      "x": 1680,
+      "y": 386,
       "w": 184,
       "h": 324,
       "refH": 360,
@@ -2292,7 +2426,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 322
     },
     "tippi_swoop_1": {
-      "x": 679,
+      "x": 491,
       "y": 750,
       "w": 270,
       "h": 317,
@@ -2669,8 +2803,8 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 276
     },
     "bessie_dancer_0": {
-      "x": 356,
-      "y": 313,
+      "x": 1814,
+      "y": 4,
       "w": 207,
       "h": 245,
       "refH": 245,
@@ -2678,7 +2812,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 243
     },
     "bessie_dancer_1": {
-      "x": 567,
+      "x": 356,
       "y": 313,
       "w": 173,
       "h": 245,
@@ -2687,7 +2821,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 243
     },
     "bessie_patron_3": {
-      "x": 744,
+      "x": 533,
       "y": 313,
       "w": 121,
       "h": 155,
@@ -2696,7 +2830,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 153
     },
     "bessie_patron_1": {
-      "x": 869,
+      "x": 658,
       "y": 313,
       "w": 117,
       "h": 155,
@@ -2705,7 +2839,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 153
     },
     "bessie_patron_2": {
-      "x": 990,
+      "x": 779,
       "y": 313,
       "w": 161,
       "h": 150,
@@ -2714,7 +2848,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 148
     },
     "bessie_patron_0": {
-      "x": 1155,
+      "x": 944,
       "y": 313,
       "w": 136,
       "h": 150,
@@ -2958,6 +3092,1281 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
   },
   "level5-bg-boss": {
     "level5-bg-boss": {
+      "x": 0,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "refH": 1080,
+      "pivotX": 0,
+      "pivotY": 0
+    }
+  },
+  "chase-actors": {
+    "chase_fg_right": {
+      "x": 4,
+      "y": 4,
+      "w": 161,
+      "h": 280,
+      "refH": 280,
+      "pivotX": 161,
+      "pivotY": 280
+    },
+    "chase_fg_left": {
+      "x": 169,
+      "y": 4,
+      "w": 151,
+      "h": 280,
+      "refH": 280,
+      "pivotX": 0,
+      "pivotY": 280
+    },
+    "chase_limo_0": {
+      "x": 324,
+      "y": 4,
+      "w": 95,
+      "h": 236,
+      "refH": 236,
+      "pivotX": 48,
+      "pivotY": 118
+    },
+    "chase_roof_0": {
+      "x": 423,
+      "y": 4,
+      "w": 195,
+      "h": 235,
+      "refH": 235,
+      "pivotX": 98,
+      "pivotY": 118
+    },
+    "chase_roof_1": {
+      "x": 622,
+      "y": 4,
+      "w": 192,
+      "h": 235,
+      "refH": 235,
+      "pivotX": 96,
+      "pivotY": 118
+    },
+    "chase_taxi_ram": {
+      "x": 818,
+      "y": 4,
+      "w": 114,
+      "h": 210,
+      "refH": 184,
+      "pivotX": 57,
+      "pivotY": 105
+    },
+    "chase_taxi_0": {
+      "x": 936,
+      "y": 4,
+      "w": 90,
+      "h": 184,
+      "refH": 184,
+      "pivotX": 45,
+      "pivotY": 92
+    },
+    "chase_car_0": {
+      "x": 1030,
+      "y": 4,
+      "w": 84,
+      "h": 176,
+      "refH": 176,
+      "pivotX": 42,
+      "pivotY": 88
+    },
+    "chase_car_1": {
+      "x": 1118,
+      "y": 4,
+      "w": 84,
+      "h": 176,
+      "refH": 176,
+      "pivotX": 42,
+      "pivotY": 88
+    },
+    "chase_car_2": {
+      "x": 1206,
+      "y": 4,
+      "w": 84,
+      "h": 176,
+      "refH": 176,
+      "pivotX": 42,
+      "pivotY": 88
+    },
+    "chase_car_3": {
+      "x": 1294,
+      "y": 4,
+      "w": 84,
+      "h": 176,
+      "refH": 176,
+      "pivotX": 42,
+      "pivotY": 88
+    },
+    "chase_tow_truck": {
+      "x": 1382,
+      "y": 4,
+      "w": 389,
+      "h": 164,
+      "refH": 164,
+      "pivotX": 195,
+      "pivotY": 82
+    },
+    "chase_pickup_shield": {
+      "x": 1775,
+      "y": 4,
+      "w": 108,
+      "h": 96,
+      "refH": 96,
+      "pivotX": 54,
+      "pivotY": 48
+    },
+    "chase_pickup_nitro": {
+      "x": 1887,
+      "y": 4,
+      "w": 96,
+      "h": 96,
+      "refH": 96,
+      "pivotX": 48,
+      "pivotY": 48
+    },
+    "chase_streetlamp": {
+      "x": 4,
+      "y": 288,
+      "w": 186,
+      "h": 88,
+      "refH": 88,
+      "pivotX": 93,
+      "pivotY": 44
+    },
+    "chase_hydrant": {
+      "x": 194,
+      "y": 288,
+      "w": 76,
+      "h": 52,
+      "refH": 52,
+      "pivotX": 38,
+      "pivotY": 26
+    }
+  },
+  "chase-bg-road": {
+    "chase-bg-road": {
+      "x": 0,
+      "y": 0,
+      "w": 1920,
+      "h": 540,
+      "refH": 540,
+      "pivotX": 0,
+      "pivotY": 0
+    }
+  },
+  "harry": {
+    "harry_hook_wind": {
+      "x": 4,
+      "y": 4,
+      "w": 233,
+      "h": 409,
+      "refH": 365,
+      "pivotX": 111,
+      "pivotY": 407
+    },
+    "harry_hook_pull": {
+      "x": 241,
+      "y": 4,
+      "w": 259,
+      "h": 402,
+      "refH": 365,
+      "pivotX": 126,
+      "pivotY": 400
+    },
+    "harry_juggle_wind_1": {
+      "x": 504,
+      "y": 4,
+      "w": 371,
+      "h": 387,
+      "refH": 365,
+      "pivotX": 186,
+      "pivotY": 385
+    },
+    "harry_juggle_wind_0": {
+      "x": 879,
+      "y": 4,
+      "w": 379,
+      "h": 380,
+      "refH": 365,
+      "pivotX": 178,
+      "pivotY": 378
+    },
+    "harry_throw": {
+      "x": 1262,
+      "y": 4,
+      "w": 371,
+      "h": 365,
+      "refH": 365,
+      "pivotX": 198,
+      "pivotY": 363
+    },
+    "harry_hurt": {
+      "x": 1637,
+      "y": 4,
+      "w": 322,
+      "h": 365,
+      "refH": 365,
+      "pivotX": 145,
+      "pivotY": 363
+    },
+    "harry_enrage": {
+      "x": 4,
+      "y": 417,
+      "w": 318,
+      "h": 365,
+      "refH": 365,
+      "pivotX": 169,
+      "pivotY": 363
+    },
+    "harry_card_right": {
+      "x": 326,
+      "y": 417,
+      "w": 312,
+      "h": 365,
+      "refH": 365,
+      "pivotX": 143,
+      "pivotY": 363
+    },
+    "harry_idle_2": {
+      "x": 642,
+      "y": 417,
+      "w": 289,
+      "h": 365,
+      "refH": 365,
+      "pivotX": 137,
+      "pivotY": 363
+    },
+    "harry_idle_0": {
+      "x": 935,
+      "y": 417,
+      "w": 265,
+      "h": 365,
+      "refH": 365,
+      "pivotX": 131,
+      "pivotY": 363
+    },
+    "harry_idle_3": {
+      "x": 1204,
+      "y": 417,
+      "w": 232,
+      "h": 365,
+      "refH": 365,
+      "pivotX": 123,
+      "pivotY": 363
+    },
+    "harry_winch_wrapped": {
+      "x": 1440,
+      "y": 417,
+      "w": 178,
+      "h": 365,
+      "refH": 365,
+      "pivotX": 83,
+      "pivotY": 363
+    },
+    "harry_idle_1": {
+      "x": 1622,
+      "y": 417,
+      "w": 304,
+      "h": 336,
+      "refH": 365,
+      "pivotX": 156,
+      "pivotY": 334
+    },
+    "harry_charge_0": {
+      "x": 4,
+      "y": 786,
+      "w": 371,
+      "h": 329,
+      "refH": 365,
+      "pivotX": 161,
+      "pivotY": 327
+    },
+    "harry_charge_wind": {
+      "x": 379,
+      "y": 786,
+      "w": 318,
+      "h": 329,
+      "refH": 365,
+      "pivotX": 156,
+      "pivotY": 327
+    },
+    "harry_charge_1": {
+      "x": 701,
+      "y": 786,
+      "w": 364,
+      "h": 321,
+      "refH": 365,
+      "pivotX": 156,
+      "pivotY": 319
+    },
+    "harry_ko": {
+      "x": 1069,
+      "y": 786,
+      "w": 310,
+      "h": 321,
+      "refH": 365,
+      "pivotX": 151,
+      "pivotY": 319
+    },
+    "harry_chop_stack": {
+      "x": 1383,
+      "y": 786,
+      "w": 203,
+      "h": 310,
+      "refH": 310,
+      "pivotX": 102,
+      "pivotY": 309
+    }
+  },
+  "level7-actors": {
+    "mechanic_windup": {
+      "x": 4,
+      "y": 4,
+      "w": 211,
+      "h": 265,
+      "refH": 250,
+      "pivotX": 100,
+      "pivotY": 263
+    },
+    "mechanic_throw_wind": {
+      "x": 219,
+      "y": 4,
+      "w": 261,
+      "h": 250,
+      "refH": 250,
+      "pivotX": 141,
+      "pivotY": 248
+    },
+    "mechanic_walk_1": {
+      "x": 484,
+      "y": 4,
+      "w": 252,
+      "h": 250,
+      "refH": 250,
+      "pivotX": 107,
+      "pivotY": 248
+    },
+    "mechanic_hurt": {
+      "x": 740,
+      "y": 4,
+      "w": 239,
+      "h": 250,
+      "refH": 250,
+      "pivotX": 144,
+      "pivotY": 248
+    },
+    "mechanic_walk_0": {
+      "x": 983,
+      "y": 4,
+      "w": 232,
+      "h": 250,
+      "refH": 250,
+      "pivotX": 113,
+      "pivotY": 248
+    },
+    "mechanic_idle": {
+      "x": 1219,
+      "y": 4,
+      "w": 231,
+      "h": 250,
+      "refH": 250,
+      "pivotX": 91,
+      "pivotY": 248
+    },
+    "mechanic_walk_front": {
+      "x": 1454,
+      "y": 4,
+      "w": 186,
+      "h": 250,
+      "refH": 250,
+      "pivotX": 92,
+      "pivotY": 248
+    },
+    "mechanic_swing": {
+      "x": 1644,
+      "y": 4,
+      "w": 283,
+      "h": 235,
+      "refH": 250,
+      "pivotX": 107,
+      "pivotY": 233
+    }
+  },
+  "level7-props": {
+    "l7_fg_left": {
+      "x": 4,
+      "y": 4,
+      "w": 190,
+      "h": 295,
+      "refH": 295,
+      "pivotX": 0,
+      "pivotY": 295
+    },
+    "l7_fg_right": {
+      "x": 198,
+      "y": 4,
+      "w": 163,
+      "h": 295,
+      "refH": 295,
+      "pivotX": 163,
+      "pivotY": 295
+    },
+    "prop_car_wreck": {
+      "x": 365,
+      "y": 4,
+      "w": 334,
+      "h": 185,
+      "refH": 185,
+      "pivotX": 156,
+      "pivotY": 183
+    },
+    "prop_tire_stack": {
+      "x": 703,
+      "y": 4,
+      "w": 142,
+      "h": 165,
+      "refH": 165,
+      "pivotX": 70,
+      "pivotY": 163
+    },
+    "prop_spark_wire_1": {
+      "x": 849,
+      "y": 4,
+      "w": 129,
+      "h": 142,
+      "refH": 112,
+      "pivotX": 65,
+      "pivotY": 71
+    },
+    "prop_winch_hook": {
+      "x": 982,
+      "y": 4,
+      "w": 53,
+      "h": 132,
+      "refH": 132,
+      "pivotX": 26,
+      "pivotY": 131
+    },
+    "prop_spark_wire_0": {
+      "x": 1039,
+      "y": 4,
+      "w": 139,
+      "h": 112,
+      "refH": 112,
+      "pivotX": 70,
+      "pivotY": 56
+    },
+    "proj_muffler": {
+      "x": 1182,
+      "y": 4,
+      "w": 136,
+      "h": 110,
+      "refH": 110,
+      "pivotX": 68,
+      "pivotY": 55
+    },
+    "proj_wrench": {
+      "x": 1322,
+      "y": 4,
+      "w": 102,
+      "h": 102,
+      "refH": 102,
+      "pivotX": 51,
+      "pivotY": 51
+    },
+    "prop_oil_slick": {
+      "x": 1428,
+      "y": 4,
+      "w": 241,
+      "h": 96,
+      "refH": 96,
+      "pivotX": 121,
+      "pivotY": 48
+    }
+  },
+  "level7-bg-room-wall": {
+    "level7-bg-room-wall": {
+      "x": 0,
+      "y": 0,
+      "w": 1920,
+      "h": 640,
+      "refH": 640,
+      "pivotX": 0,
+      "pivotY": 0
+    }
+  },
+  "level7-bg-room-floor": {
+    "level7-bg-room-floor": {
+      "x": 0,
+      "y": 0,
+      "w": 1920,
+      "h": 480,
+      "refH": 480,
+      "pivotX": 0,
+      "pivotY": 0
+    }
+  },
+  "level7-bg-boss": {
+    "level7-bg-boss": {
+      "x": 0,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "refH": 1080,
+      "pivotX": 0,
+      "pivotY": 0
+    }
+  },
+  "ivy": {
+    "ivy_lamp_glow": {
+      "x": 4,
+      "y": 4,
+      "w": 307,
+      "h": 403,
+      "refH": 380,
+      "pivotX": 157,
+      "pivotY": 401
+    },
+    "ivy_enrage": {
+      "x": 315,
+      "y": 4,
+      "w": 436,
+      "h": 395,
+      "refH": 380,
+      "pivotX": 229,
+      "pivotY": 393
+    },
+    "ivy_rain_wind": {
+      "x": 755,
+      "y": 4,
+      "w": 357,
+      "h": 395,
+      "refH": 380,
+      "pivotX": 185,
+      "pivotY": 393
+    },
+    "ivy_tower_lob": {
+      "x": 1116,
+      "y": 4,
+      "w": 308,
+      "h": 395,
+      "refH": 380,
+      "pivotX": 154,
+      "pivotY": 393
+    },
+    "ivy_cast_follow": {
+      "x": 1428,
+      "y": 4,
+      "w": 397,
+      "h": 380,
+      "refH": 380,
+      "pivotX": 194,
+      "pivotY": 378
+    },
+    "ivy_cast": {
+      "x": 4,
+      "y": 411,
+      "w": 395,
+      "h": 380,
+      "refH": 380,
+      "pivotX": 217,
+      "pivotY": 378
+    },
+    "ivy_hurt": {
+      "x": 403,
+      "y": 411,
+      "w": 346,
+      "h": 380,
+      "refH": 380,
+      "pivotX": 244,
+      "pivotY": 378
+    },
+    "ivy_fan_wind": {
+      "x": 753,
+      "y": 411,
+      "w": 336,
+      "h": 380,
+      "refH": 380,
+      "pivotX": 175,
+      "pivotY": 378
+    },
+    "ivy_idle_2": {
+      "x": 1093,
+      "y": 411,
+      "w": 250,
+      "h": 380,
+      "refH": 380,
+      "pivotX": 129,
+      "pivotY": 378
+    },
+    "ivy_lamp_head": {
+      "x": 1347,
+      "y": 411,
+      "w": 232,
+      "h": 380,
+      "refH": 380,
+      "pivotX": 121,
+      "pivotY": 378
+    },
+    "ivy_idle_0": {
+      "x": 1829,
+      "y": 4,
+      "w": 166,
+      "h": 380,
+      "refH": 380,
+      "pivotX": 87,
+      "pivotY": 378
+    },
+    "ivy_idle_1": {
+      "x": 1583,
+      "y": 411,
+      "w": 173,
+      "h": 369,
+      "refH": 380,
+      "pivotX": 90,
+      "pivotY": 367
+    },
+    "ivy_swoop_wind": {
+      "x": 4,
+      "y": 795,
+      "w": 348,
+      "h": 365,
+      "refH": 380,
+      "pivotX": 185,
+      "pivotY": 363
+    },
+    "ivy_swoop_0": {
+      "x": 356,
+      "y": 795,
+      "w": 369,
+      "h": 334,
+      "refH": 380,
+      "pivotX": 248,
+      "pivotY": 332
+    },
+    "ivy_swoop_1": {
+      "x": 729,
+      "y": 795,
+      "w": 415,
+      "h": 327,
+      "refH": 380,
+      "pivotX": 227,
+      "pivotY": 325
+    },
+    "ivy_ko": {
+      "x": 1148,
+      "y": 795,
+      "w": 328,
+      "h": 312,
+      "refH": 380,
+      "pivotX": 136,
+      "pivotY": 310
+    }
+  },
+  "level8-actors": {
+    "docker_throw_wind": {
+      "x": 4,
+      "y": 4,
+      "w": 219,
+      "h": 286,
+      "refH": 270,
+      "pivotX": 124,
+      "pivotY": 284
+    },
+    "docker2_swing": {
+      "x": 227,
+      "y": 4,
+      "w": 338,
+      "h": 270,
+      "refH": 270,
+      "pivotX": 127,
+      "pivotY": 268
+    },
+    "docker2_hurt": {
+      "x": 569,
+      "y": 4,
+      "w": 304,
+      "h": 270,
+      "refH": 270,
+      "pivotX": 153,
+      "pivotY": 268
+    },
+    "docker2_walk": {
+      "x": 877,
+      "y": 4,
+      "w": 279,
+      "h": 270,
+      "refH": 270,
+      "pivotX": 133,
+      "pivotY": 268
+    },
+    "docker_swing": {
+      "x": 1160,
+      "y": 4,
+      "w": 278,
+      "h": 270,
+      "refH": 270,
+      "pivotX": 119,
+      "pivotY": 268
+    },
+    "docker_walk_1": {
+      "x": 1442,
+      "y": 4,
+      "w": 250,
+      "h": 270,
+      "refH": 270,
+      "pivotX": 127,
+      "pivotY": 268
+    },
+    "docker_hurt": {
+      "x": 1696,
+      "y": 4,
+      "w": 242,
+      "h": 270,
+      "refH": 270,
+      "pivotX": 115,
+      "pivotY": 268
+    },
+    "docker_windup": {
+      "x": 4,
+      "y": 294,
+      "w": 233,
+      "h": 270,
+      "refH": 270,
+      "pivotX": 102,
+      "pivotY": 268
+    },
+    "docker_walk_0": {
+      "x": 241,
+      "y": 294,
+      "w": 220,
+      "h": 270,
+      "refH": 270,
+      "pivotX": 109,
+      "pivotY": 268
+    },
+    "docker2_idle": {
+      "x": 465,
+      "y": 294,
+      "w": 216,
+      "h": 270,
+      "refH": 270,
+      "pivotX": 107,
+      "pivotY": 268
+    },
+    "docker_idle": {
+      "x": 685,
+      "y": 294,
+      "w": 202,
+      "h": 270,
+      "refH": 270,
+      "pivotX": 97,
+      "pivotY": 268
+    },
+    "docker_walk_front": {
+      "x": 891,
+      "y": 294,
+      "w": 202,
+      "h": 270,
+      "refH": 270,
+      "pivotX": 108,
+      "pivotY": 268
+    }
+  },
+  "level8-props": {
+    "l8_fg_right": {
+      "x": 4,
+      "y": 4,
+      "w": 260,
+      "h": 295,
+      "refH": 295,
+      "pivotX": 260,
+      "pivotY": 295
+    },
+    "l8_fg_left": {
+      "x": 268,
+      "y": 4,
+      "w": 340,
+      "h": 280,
+      "refH": 280,
+      "pivotX": 0,
+      "pivotY": 280
+    },
+    "prop_wharf_lamp": {
+      "x": 612,
+      "y": 4,
+      "w": 89,
+      "h": 255,
+      "refH": 255,
+      "pivotX": 44,
+      "pivotY": 253
+    },
+    "prop_container": {
+      "x": 705,
+      "y": 4,
+      "w": 235,
+      "h": 225,
+      "refH": 225,
+      "pivotX": 118,
+      "pivotY": 223
+    },
+    "prop_luxury_car": {
+      "x": 944,
+      "y": 4,
+      "w": 354,
+      "h": 180,
+      "refH": 180,
+      "pivotX": 151,
+      "pivotY": 178
+    },
+    "proj_lamp": {
+      "x": 1302,
+      "y": 4,
+      "w": 77,
+      "h": 120,
+      "refH": 120,
+      "pivotX": 39,
+      "pivotY": 60
+    },
+    "proj_gold_heirloom": {
+      "x": 1383,
+      "y": 4,
+      "w": 90,
+      "h": 112,
+      "refH": 112,
+      "pivotX": 45,
+      "pivotY": 56
+    },
+    "proj_pearl": {
+      "x": 1477,
+      "y": 4,
+      "w": 88,
+      "h": 88,
+      "refH": 88,
+      "pivotX": 44,
+      "pivotY": 44
+    }
+  },
+  "level8-bg-room-wall": {
+    "level8-bg-room-wall": {
+      "x": 0,
+      "y": 0,
+      "w": 1920,
+      "h": 640,
+      "refH": 640,
+      "pivotX": 0,
+      "pivotY": 0
+    }
+  },
+  "level8-bg-room-floor": {
+    "level8-bg-room-floor": {
+      "x": 0,
+      "y": 0,
+      "w": 1920,
+      "h": 480,
+      "refH": 480,
+      "pivotX": 0,
+      "pivotY": 0
+    }
+  },
+  "level8-bg-boss": {
+    "level8-bg-boss": {
+      "x": 0,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "refH": 1080,
+      "pivotX": 0,
+      "pivotY": 0
+    }
+  },
+  "kewpie": {
+    "kewpie_transform_1": {
+      "x": 4,
+      "y": 4,
+      "w": 341,
+      "h": 374,
+      "refH": 360,
+      "pivotX": 173,
+      "pivotY": 372
+    },
+    "kewpie_f1_juggle_wind": {
+      "x": 349,
+      "y": 4,
+      "w": 311,
+      "h": 374,
+      "refH": 360,
+      "pivotX": 172,
+      "pivotY": 372
+    },
+    "kewpie_f1_throw": {
+      "x": 664,
+      "y": 4,
+      "w": 424,
+      "h": 360,
+      "refH": 360,
+      "pivotX": 251,
+      "pivotY": 357
+    },
+    "kewpie_f1_hurt": {
+      "x": 1092,
+      "y": 4,
+      "w": 327,
+      "h": 360,
+      "refH": 360,
+      "pivotX": 149,
+      "pivotY": 358
+    },
+    "kewpie_f1_fan_wind": {
+      "x": 1423,
+      "y": 4,
+      "w": 324,
+      "h": 360,
+      "refH": 360,
+      "pivotX": 165,
+      "pivotY": 358
+    },
+    "kewpie_transform_0": {
+      "x": 4,
+      "y": 382,
+      "w": 324,
+      "h": 360,
+      "refH": 360,
+      "pivotX": 167,
+      "pivotY": 358
+    },
+    "kewpie_f1_idle_0": {
+      "x": 1751,
+      "y": 4,
+      "w": 276,
+      "h": 360,
+      "refH": 360,
+      "pivotX": 145,
+      "pivotY": 358
+    },
+    "kewpie_f1_idle_1": {
+      "x": 332,
+      "y": 382,
+      "w": 261,
+      "h": 346,
+      "refH": 360,
+      "pivotX": 136,
+      "pivotY": 344
+    },
+    "kewpie_f1_slide_release": {
+      "x": 597,
+      "y": 382,
+      "w": 420,
+      "h": 331,
+      "refH": 360,
+      "pivotX": 244,
+      "pivotY": 329
+    },
+    "kewpie_f1_slide_wind": {
+      "x": 1021,
+      "y": 382,
+      "w": 359,
+      "h": 324,
+      "refH": 360,
+      "pivotX": 168,
+      "pivotY": 322
+    }
+  },
+  "kewpie-f2": {
+    "kewpie_inflate_0": {
+      "x": 4,
+      "y": 4,
+      "w": 369,
+      "h": 389,
+      "refH": 360,
+      "pivotX": 205,
+      "pivotY": 387
+    },
+    "kewpie_f2_juggle_wind": {
+      "x": 377,
+      "y": 4,
+      "w": 363,
+      "h": 382,
+      "refH": 360,
+      "pivotX": 196,
+      "pivotY": 380
+    },
+    "kewpie_f2_throw": {
+      "x": 744,
+      "y": 4,
+      "w": 447,
+      "h": 360,
+      "refH": 360,
+      "pivotX": 268,
+      "pivotY": 358
+    },
+    "kewpie_f2_idle_0": {
+      "x": 1195,
+      "y": 4,
+      "w": 407,
+      "h": 360,
+      "refH": 360,
+      "pivotX": 228,
+      "pivotY": 358
+    },
+    "kewpie_f2_hurt": {
+      "x": 1606,
+      "y": 4,
+      "w": 351,
+      "h": 360,
+      "refH": 360,
+      "pivotX": 146,
+      "pivotY": 358
+    },
+    "kewpie_f2_idle_1": {
+      "x": 4,
+      "y": 397,
+      "w": 334,
+      "h": 346,
+      "refH": 360,
+      "pivotX": 188,
+      "pivotY": 344
+    },
+    "kewpie_pop_burst": {
+      "x": 342,
+      "y": 397,
+      "w": 332,
+      "h": 340,
+      "refH": 340,
+      "pivotX": 166,
+      "pivotY": 170
+    },
+    "kewpie_f2_ko": {
+      "x": 678,
+      "y": 397,
+      "w": 293,
+      "h": 331,
+      "refH": 360,
+      "pivotX": 165,
+      "pivotY": 329
+    },
+    "kewpie_f2_slide_throw": {
+      "x": 975,
+      "y": 397,
+      "w": 398,
+      "h": 324,
+      "refH": 360,
+      "pivotX": 163,
+      "pivotY": 321
+    },
+    "kewpie_f2_charge_0": {
+      "x": 1377,
+      "y": 397,
+      "w": 429,
+      "h": 317,
+      "refH": 360,
+      "pivotX": 194,
+      "pivotY": 315
+    },
+    "kewpie_f2_charge_wind": {
+      "x": 4,
+      "y": 747,
+      "w": 383,
+      "h": 317,
+      "refH": 360,
+      "pivotX": 208,
+      "pivotY": 315
+    },
+    "kewpie_f2_slide_wind": {
+      "x": 391,
+      "y": 747,
+      "w": 381,
+      "h": 317,
+      "refH": 360,
+      "pivotX": 205,
+      "pivotY": 315
+    },
+    "kewpie_f2_charge_1": {
+      "x": 776,
+      "y": 747,
+      "w": 353,
+      "h": 317,
+      "refH": 360,
+      "pivotX": 141,
+      "pivotY": 315
+    }
+  },
+  "level9-actors": {
+    "sailor_windup": {
+      "x": 4,
+      "y": 4,
+      "w": 175,
+      "h": 254,
+      "refH": 240,
+      "pivotX": 93,
+      "pivotY": 252
+    },
+    "sailor_throw_wind": {
+      "x": 183,
+      "y": 4,
+      "w": 260,
+      "h": 240,
+      "refH": 240,
+      "pivotX": 137,
+      "pivotY": 238
+    },
+    "sailor_hurt": {
+      "x": 447,
+      "y": 4,
+      "w": 225,
+      "h": 240,
+      "refH": 240,
+      "pivotX": 113,
+      "pivotY": 238
+    },
+    "sailor_walk_1": {
+      "x": 676,
+      "y": 4,
+      "w": 206,
+      "h": 240,
+      "refH": 240,
+      "pivotX": 76,
+      "pivotY": 238
+    },
+    "sailor_walk_0": {
+      "x": 886,
+      "y": 4,
+      "w": 200,
+      "h": 240,
+      "refH": 240,
+      "pivotX": 99,
+      "pivotY": 238
+    },
+    "sailor_idle": {
+      "x": 1090,
+      "y": 4,
+      "w": 190,
+      "h": 240,
+      "refH": 240,
+      "pivotX": 108,
+      "pivotY": 238
+    },
+    "sailor_walk_front": {
+      "x": 1284,
+      "y": 4,
+      "w": 177,
+      "h": 240,
+      "refH": 240,
+      "pivotX": 86,
+      "pivotY": 238
+    },
+    "sailor_swing": {
+      "x": 1465,
+      "y": 4,
+      "w": 269,
+      "h": 226,
+      "refH": 240,
+      "pivotX": 107,
+      "pivotY": 224
+    }
+  },
+  "level9-props": {
+    "l9_fg_right": {
+      "x": 4,
+      "y": 4,
+      "w": 255,
+      "h": 295,
+      "refH": 295,
+      "pivotX": 255,
+      "pivotY": 295
+    },
+    "l9_fg_left": {
+      "x": 263,
+      "y": 4,
+      "w": 247,
+      "h": 295,
+      "refH": 295,
+      "pivotX": 0,
+      "pivotY": 295
+    },
+    "prop_fountain": {
+      "x": 514,
+      "y": 4,
+      "w": 152,
+      "h": 205,
+      "refH": 205,
+      "pivotX": 75,
+      "pivotY": 203
+    },
+    "prop_pin_rack": {
+      "x": 670,
+      "y": 4,
+      "w": 201,
+      "h": 175,
+      "refH": 175,
+      "pivotX": 100,
+      "pivotY": 173
+    },
+    "proj_smoke": {
+      "x": 875,
+      "y": 4,
+      "w": 123,
+      "h": 116,
+      "refH": 116,
+      "pivotX": 62,
+      "pivotY": 58
+    },
+    "proj_spiked_ball": {
+      "x": 1002,
+      "y": 4,
+      "w": 112,
+      "h": 112,
+      "refH": 112,
+      "pivotX": 56,
+      "pivotY": 56
+    },
+    "proj_gold_pin": {
+      "x": 1118,
+      "y": 4,
+      "w": 55,
+      "h": 112,
+      "refH": 112,
+      "pivotX": 28,
+      "pivotY": 56
+    },
+    "proj_pin": {
+      "x": 1177,
+      "y": 4,
+      "w": 39,
+      "h": 108,
+      "refH": 108,
+      "pivotX": 20,
+      "pivotY": 54
+    }
+  },
+  "level9-bg-room-wall": {
+    "level9-bg-room-wall": {
+      "x": 0,
+      "y": 0,
+      "w": 1920,
+      "h": 640,
+      "refH": 640,
+      "pivotX": 0,
+      "pivotY": 0
+    }
+  },
+  "level9-bg-room-floor": {
+    "level9-bg-room-floor": {
+      "x": 0,
+      "y": 0,
+      "w": 1920,
+      "h": 480,
+      "refH": 480,
+      "pivotX": 0,
+      "pivotY": 0
+    }
+  },
+  "level9-bg-boss": {
+    "level9-bg-boss": {
       "x": 0,
       "y": 0,
       "w": 1920,
@@ -3709,4 +5118,310 @@ export const CLIPS: Record<string, ClipDef> = {
   bouncer_swing: { id: "bouncer_swing", atlas: "level5-actors", frames: ["bouncer_swing", "bouncer_guard"], hold: [8, 6], loop: false, allowMirror: true },
   bouncer_hurt: { id: "bouncer_hurt", atlas: "level5-actors", frames: ["bouncer_hurt"], hold: 4, loop: true, allowMirror: true },
   bessie_crowd_dancer: { id: "bessie_crowd_dancer", atlas: "level5-actors", frames: ["bessie_dancer_0", "bessie_dancer_1"], hold: 14, loop: true, allowMirror: false },
+
+  // --- STAGE 6: THE MIDNIGHT CHASE (text-bearing TAXI & HARRY'S strictly allowMirror: false!) ---
+  chase_taxi_drive: { id: "chase_taxi_drive", atlas: "chase-actors", frames: ["chase_taxi_0"], hold: 4, loop: true, allowMirror: false },
+  chase_taxi_ram: { id: "chase_taxi_ram", atlas: "chase-actors", frames: ["chase_taxi_ram", "chase_taxi_0"], hold: [4, 2], loop: true, allowMirror: false },
+  chase_limo: { id: "chase_limo", atlas: "chase-actors", frames: ["chase_limo_0"], hold: 4, loop: true, allowMirror: false },
+  chase_tow_truck: { id: "chase_tow_truck", atlas: "chase-actors", frames: ["chase_tow_truck"], hold: 4, loop: true, allowMirror: false },
+
+  // --- BOSS HARRY & LEVEL 7 CAST (CRITICAL TEXT GUARD: ALL harry_* carry forward "HARRY" -> allowMirror: false!) ---
+  harry_idle: {
+    id: "harry_idle",
+    atlas: "harry",
+    frames: ["harry_idle_0", "harry_idle_1", "harry_idle_2", "harry_idle_3", "harry_idle_2", "harry_idle_1"],
+    hold: 4,
+    loop: true,
+    allowMirror: false,
+  },
+  harry_card_right: {
+    id: "harry_card_right",
+    atlas: "harry",
+    frames: ["harry_card_right"],
+    hold: 10,
+    loop: true,
+    allowMirror: false,
+  },
+  harry_juggle_windup: {
+    id: "harry_juggle_windup",
+    atlas: "harry",
+    frames: ["harry_juggle_wind_0", "harry_juggle_wind_1", "harry_juggle_wind_0", "harry_juggle_wind_1"],
+    hold: [8, 10, 8, 18],
+    loop: false,
+    allowMirror: false,
+  },
+  harry_juggle_throw: {
+    id: "harry_juggle_throw",
+    atlas: "harry",
+    // Duration = 12f exact match to post-volley idle guard (localTick >= 12) & hook wrench-release window!
+    frames: ["harry_throw", "harry_juggle_wind_0", "harry_idle_2"],
+    hold: [5, 4, 3],
+    loop: false,
+    allowMirror: false,
+    events: { 0: "hit" },
+  },
+  harry_hook_windup: {
+    id: "harry_hook_windup",
+    atlas: "harry",
+    frames: ["harry_hook_wind", "harry_hook_pull", "harry_hook_wind"],
+    hold: [14, 10, 18],
+    loop: false,
+    allowMirror: false,
+  },
+  harry_hook_pull: {
+    id: "harry_hook_pull",
+    atlas: "harry",
+    frames: ["harry_hook_pull", "harry_hook_wind"],
+    hold: [8, 6],
+    loop: true,
+    allowMirror: false,
+  },
+  harry_charge_windup: {
+    id: "harry_charge_windup",
+    atlas: "harry",
+    frames: ["harry_charge_wind", "harry_idle_1", "harry_charge_wind"],
+    hold: [12, 8, 24],
+    loop: false,
+    allowMirror: false,
+  },
+  harry_charge_run: {
+    id: "harry_charge_run",
+    atlas: "harry",
+    frames: ["harry_charge_0", "harry_charge_1"],
+    hold: 3,
+    loop: true,
+    allowMirror: false,
+  },
+  harry_hurt: { id: "harry_hurt", atlas: "harry", frames: ["harry_hurt"], hold: 4, loop: false, allowMirror: false },
+  harry_enrage: {
+    id: "harry_enrage",
+    atlas: "harry",
+    frames: ["harry_enrage", "harry_idle_2", "harry_enrage"],
+    hold: [4, 2, 4],
+    loop: false,
+    allowMirror: false,
+    events: { 0: "steam" },
+  },
+  harry_ko: { id: "harry_ko", atlas: "harry", frames: ["harry_ko", "harry_hurt"], hold: [10, 6], loop: true, allowMirror: false },
+  mechanic_idle: { id: "mechanic_idle", atlas: "level7-actors", frames: ["mechanic_idle", "mechanic_walk_front"], hold: [14, 6], loop: true, allowMirror: true },
+  mechanic_walk_side: { id: "mechanic_walk_side", atlas: "level7-actors", frames: ["mechanic_walk_0", "mechanic_walk_1", "mechanic_walk_front", "mechanic_walk_1"], hold: 3, loop: true, allowMirror: true },
+  mechanic_walk_front: { id: "mechanic_walk_front", atlas: "level7-actors", frames: ["mechanic_walk_front", "mechanic_idle", "mechanic_walk_0", "mechanic_idle"], hold: 3, loop: true, allowMirror: true },
+  mechanic_windup: { id: "mechanic_windup", atlas: "level7-actors", frames: ["mechanic_windup"], hold: 4, loop: true, allowMirror: true },
+  mechanic_swing: { id: "mechanic_swing", atlas: "level7-actors", frames: ["mechanic_swing", "mechanic_walk_0"], hold: [6, 6], loop: false, allowMirror: true },
+  mechanic_throw_wind: { id: "mechanic_throw_wind", atlas: "level7-actors", frames: ["mechanic_throw_wind"], hold: 4, loop: true, allowMirror: true },
+  mechanic_hurt: { id: "mechanic_hurt", atlas: "level7-actors", frames: ["mechanic_hurt"], hold: 4, loop: true, allowMirror: true },
+  // 24f period = 2.5 Hz (< 3 Hz accessibility cap; forced to static frame 0 when reducedFlashing ON!)
+  prop_wire_spark: { id: "prop_wire_spark", atlas: "level7-props", frames: ["prop_spark_wire_0", "prop_spark_wire_1"], hold: 12, loop: true, allowMirror: false },
+
+  // --- BOSS IVY & LEVEL 8 CAST (zero text on Ivy; prop_container "IMPORTS" enforced un-mirrored in level8Layer.ts!) ---
+  ivy_idle: {
+    id: "ivy_idle",
+    atlas: "ivy",
+    frames: ["ivy_idle_0", "ivy_idle_1", "ivy_idle_2", "ivy_idle_1"],
+    hold: [10, 6, 8, 6],
+    loop: true,
+    allowMirror: true,
+  },
+  ivy_rain_windup: {
+    id: "ivy_rain_windup",
+    atlas: "ivy",
+    frames: ["ivy_idle_2", "ivy_rain_wind"],
+    hold: [10, 36],
+    loop: false,
+    allowMirror: true,
+  },
+  ivy_fan_windup: {
+    id: "ivy_fan_windup",
+    atlas: "ivy",
+    frames: ["ivy_fan_wind", "ivy_idle_2", "ivy_fan_wind"],
+    hold: [12, 8, 22],
+    loop: false,
+    allowMirror: true,
+  },
+  ivy_swoop_windup: {
+    id: "ivy_swoop_windup",
+    atlas: "ivy",
+    frames: ["ivy_swoop_wind", "ivy_rain_wind", "ivy_swoop_wind"],
+    hold: [12, 8, 24],
+    loop: false,
+    allowMirror: true,
+  },
+  ivy_cast: {
+    id: "ivy_cast",
+    atlas: "ivy",
+    frames: ["ivy_cast", "ivy_cast_follow", "ivy_idle_2"],
+    hold: [6, 6, 6],
+    loop: false,
+    allowMirror: true,
+    events: { 0: "hit" },
+  },
+  ivy_swoop_fly: {
+    id: "ivy_swoop_fly",
+    atlas: "ivy",
+    frames: ["ivy_swoop_0", "ivy_swoop_1"],
+    hold: 4,
+    loop: true,
+    allowMirror: true,
+  },
+  ivy_tower_wind: {
+    id: "ivy_tower_wind",
+    atlas: "ivy",
+    frames: ["ivy_tower_lob"],
+    hold: 6,
+    loop: true,
+    allowMirror: true,
+  },
+  ivy_hurt: { id: "ivy_hurt", atlas: "ivy", frames: ["ivy_hurt"], hold: 4, loop: false, allowMirror: true },
+  ivy_enrage: {
+    id: "ivy_enrage",
+    atlas: "ivy",
+    frames: ["ivy_enrage", "ivy_rain_wind", "ivy_enrage"],
+    hold: [4, 2, 4],
+    loop: false,
+    allowMirror: true,
+    events: { 0: "steam" },
+  },
+  ivy_ko: { id: "ivy_ko", atlas: "ivy", frames: ["ivy_ko", "ivy_hurt"], hold: [10, 6], loop: true, allowMirror: true },
+  docker_idle: { id: "docker_idle", atlas: "level8-actors", frames: ["docker_idle", "docker_walk_front"], hold: [14, 6], loop: true, allowMirror: true },
+  docker_walk_side: { id: "docker_walk_side", atlas: "level8-actors", frames: ["docker_walk_0", "docker_walk_1", "docker_walk_front", "docker_walk_1"], hold: 4, loop: true, allowMirror: true },
+  docker_walk_front: { id: "docker_walk_front", atlas: "level8-actors", frames: ["docker_walk_front", "docker_idle", "docker_walk_0", "docker_idle"], hold: 4, loop: true, allowMirror: true },
+  docker_windup: { id: "docker_windup", atlas: "level8-actors", frames: ["docker_windup"], hold: 4, loop: true, allowMirror: true },
+  docker_swing: { id: "docker_swing", atlas: "level8-actors", frames: ["docker_swing", "docker_walk_0"], hold: [8, 6], loop: false, allowMirror: true },
+  docker_throw_wind: { id: "docker_throw_wind", atlas: "level8-actors", frames: ["docker_throw_wind"], hold: 4, loop: true, allowMirror: true },
+  docker_hurt: { id: "docker_hurt", atlas: "level8-actors", frames: ["docker_hurt"], hold: 4, loop: true, allowMirror: true },
+  docker2_idle: { id: "docker2_idle", atlas: "level8-actors", frames: ["docker2_idle"], hold: 12, loop: true, allowMirror: true },
+  docker2_walk: { id: "docker2_walk", atlas: "level8-actors", frames: ["docker2_walk", "docker2_idle"], hold: 5, loop: true, allowMirror: true },
+  docker2_swing: { id: "docker2_swing", atlas: "level8-actors", frames: ["docker2_swing", "docker2_idle"], hold: [8, 6], loop: false, allowMirror: true },
+  docker2_hurt: { id: "docker2_hurt", atlas: "level8-actors", frames: ["docker2_hurt"], hold: 4, loop: true, allowMirror: true },
+
+  // --- BOSS KEWPIE (FORM 1 TUXEDO + 75f NON-LOOPING TRANSFORM + FORM 2 "KEWPIE" SHIRT) & LEVEL 9 CAST ---
+  kewpie_f1_idle: {
+    id: "kewpie_f1_idle",
+    atlas: "kewpie",
+    frames: ["kewpie_f1_idle_0", "kewpie_f1_idle_1"],
+    hold: [10, 8],
+    loop: true,
+    allowMirror: true,
+  },
+  kewpie_f1_juggle_windup: {
+    id: "kewpie_f1_juggle_windup",
+    atlas: "kewpie",
+    frames: ["kewpie_f1_idle_1", "kewpie_f1_juggle_wind"],
+    hold: [10, 32],
+    loop: false,
+    allowMirror: true,
+  },
+  kewpie_f1_throw: {
+    id: "kewpie_f1_throw",
+    atlas: "kewpie",
+    frames: ["kewpie_f1_throw", "kewpie_f1_juggle_wind", "kewpie_f1_idle_0"],
+    hold: [6, 5, 5],
+    loop: false,
+    allowMirror: true,
+    events: { 0: "hit" },
+  },
+  kewpie_f1_slide_windup: {
+    id: "kewpie_f1_slide_windup",
+    atlas: "kewpie",
+    frames: ["kewpie_f1_slide_wind"],
+    hold: 38,
+    loop: false,
+    allowMirror: true,
+  },
+  kewpie_f1_slide_release: {
+    id: "kewpie_f1_slide_release",
+    atlas: "kewpie",
+    frames: ["kewpie_f1_slide_release", "kewpie_f1_slide_wind"],
+    hold: [14, 16],
+    loop: false,
+    allowMirror: true,
+    events: { 0: "dust" },
+  },
+  kewpie_f1_fan_windup: {
+    id: "kewpie_f1_fan_windup",
+    atlas: "kewpie",
+    frames: ["kewpie_f1_fan_wind"],
+    hold: 40,
+    loop: false,
+    allowMirror: true,
+  },
+  kewpie_f1_hurt: { id: "kewpie_f1_hurt", atlas: "kewpie", frames: ["kewpie_f1_hurt"], hold: 4, loop: false, allowMirror: true },
+  // Exact 75f non-looping transformation (TRANSFORM_FRAMES = 75); frame 2 reveals "KEWPIE" -> allowMirror: false!
+  kewpie_transform: {
+    id: "kewpie_transform",
+    atlas: "kewpie",
+    frames: ["kewpie_transform_0", "kewpie_transform_1"],
+    hold: [34, 41],
+    loop: false,
+    allowMirror: false,
+    events: { 0: "steam" },
+  },
+  // CRITICAL TEXT GUARD: ALL kewpie_f2_* carry forward "KEWPIE" shirt lettering -> allowMirror: false!
+  kewpie_f2_idle: {
+    id: "kewpie_f2_idle",
+    atlas: "kewpie-f2",
+    frames: ["kewpie_f2_idle_0", "kewpie_f2_idle_1"],
+    hold: [8, 8],
+    loop: true,
+    allowMirror: false,
+  },
+  kewpie_f2_juggle_windup: {
+    id: "kewpie_f2_juggle_windup",
+    atlas: "kewpie-f2",
+    frames: ["kewpie_f2_idle_1", "kewpie_f2_juggle_wind"],
+    hold: [8, 28],
+    loop: false,
+    allowMirror: false,
+  },
+  kewpie_f2_throw: {
+    id: "kewpie_f2_throw",
+    atlas: "kewpie-f2",
+    frames: ["kewpie_f2_throw", "kewpie_f2_juggle_wind", "kewpie_f2_idle_0"],
+    hold: [5, 4, 4],
+    loop: false,
+    allowMirror: false,
+    events: { 0: "hit" },
+  },
+  kewpie_f2_slide_windup: {
+    id: "kewpie_f2_slide_windup",
+    atlas: "kewpie-f2",
+    frames: ["kewpie_f2_slide_wind"],
+    hold: 34,
+    loop: false,
+    allowMirror: false,
+  },
+  kewpie_f2_slide_release: {
+    id: "kewpie_f2_slide_release",
+    atlas: "kewpie-f2",
+    frames: ["kewpie_f2_slide_throw", "kewpie_f2_slide_wind"],
+    hold: [14, 16],
+    loop: false,
+    allowMirror: false,
+    events: { 0: "dust" },
+  },
+  kewpie_f2_charge_windup: {
+    id: "kewpie_f2_charge_windup",
+    atlas: "kewpie-f2",
+    frames: ["kewpie_f2_charge_wind", "kewpie_f2_idle_1", "kewpie_f2_charge_wind"],
+    hold: [10, 6, 20],
+    loop: false,
+    allowMirror: false,
+  },
+  kewpie_f2_charge_run: {
+    id: "kewpie_f2_charge_run",
+    atlas: "kewpie-f2",
+    frames: ["kewpie_f2_charge_0", "kewpie_f2_charge_1"],
+    hold: 3,
+    loop: true,
+    allowMirror: false,
+  },
+  kewpie_f2_hurt: { id: "kewpie_f2_hurt", atlas: "kewpie-f2", frames: ["kewpie_f2_hurt"], hold: 4, loop: false, allowMirror: false },
+  kewpie_f2_ko: { id: "kewpie_f2_ko", atlas: "kewpie-f2", frames: ["kewpie_f2_ko", "kewpie_f2_hurt"], hold: [10, 6], loop: true, allowMirror: false },
+  sailor_idle: { id: "sailor_idle", atlas: "level9-actors", frames: ["sailor_idle", "sailor_walk_front"], hold: [14, 6], loop: true, allowMirror: true },
+  sailor_walk_side: { id: "sailor_walk_side", atlas: "level9-actors", frames: ["sailor_walk_0", "sailor_walk_1", "sailor_walk_front", "sailor_walk_1"], hold: 3, loop: true, allowMirror: true },
+  sailor_walk_front: { id: "sailor_walk_front", atlas: "level9-actors", frames: ["sailor_walk_front", "sailor_idle", "sailor_walk_0", "sailor_idle"], hold: 3, loop: true, allowMirror: true },
+  sailor_windup: { id: "sailor_windup", atlas: "level9-actors", frames: ["sailor_windup"], hold: 4, loop: true, allowMirror: true },
+  sailor_swing: { id: "sailor_swing", atlas: "level9-actors", frames: ["sailor_swing", "sailor_walk_0"], hold: [6, 6], loop: false, allowMirror: true },
+  sailor_throw_wind: { id: "sailor_throw_wind", atlas: "level9-actors", frames: ["sailor_throw_wind"], hold: 4, loop: true, allowMirror: true },
+  sailor_hurt: { id: "sailor_hurt", atlas: "level9-actors", frames: ["sailor_hurt"], hold: 4, loop: true, allowMirror: true },
 };

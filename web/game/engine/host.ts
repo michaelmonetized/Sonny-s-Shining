@@ -51,7 +51,7 @@ export interface HostOptions {
   /** Runtime-only /play?gallery=1 debug viewer (never reads or writes localStorage/save!) */
   gallery?: boolean;
   galleryStrip?: GalleryStripMode;
-  /** 0-indexed initial page for /play?gallery=1&page=1..5 */
+  /** 0-indexed initial page for /play?gallery=1&page=1..6 */
   galleryPage?: number;
   onUiState?: (ui: TouchUiState) => void;
 }

@@ -12,13 +12,19 @@ import { drawBessieBoss } from "./bessie";
 import { drawCharlieBoss } from "./charlie";
 import { drawDesiBoss } from "./desi";
 import { drawFx, type Fx } from "./fx";
+import { drawHarryBoss } from "./harry";
 import { finisherStepLabel, launcherHud, lettering, panel, playerHud, text, type Fonts, type LetterId } from "./hud";
 import { contactShadow, ellipsePath, inked, line, type Ctx } from "./ink";
+import { drawIvyBoss } from "./ivy";
+import { drawKewpieBoss } from "./kewpie";
 import { drawLevel1BossBackdrop, drawLevel1ForegroundOverlay } from "./level1Layer";
 import { drawLevel2BossBackdrop, drawLevel2ForegroundOverlay } from "./level2Layer";
 import { drawLevel3BossBackdrop, drawLevel3ForegroundOverlay } from "./level3Layer";
 import { drawLevel4BossBackdrop, drawLevel4ForegroundOverlay } from "./level4Layer";
 import { drawLevel5BossBackdrop, drawLevel5ForegroundOverlay } from "./level5Layer";
+import { drawLevel7BossBackdrop, drawLevel7ForegroundOverlay, drawLevel7WinchHook } from "./level7Layer";
+import { drawLevel8BossBackdrop, drawLevel8ForegroundOverlay } from "./level8Layer";
+import { drawLevel9BossBackdrop, drawLevel9ForegroundOverlay } from "./level9Layer";
 import { drawStageProjectile } from "./overhaulShared";
 import { INK, ROOM } from "./palette";
 import { drawProjectile } from "./props";
@@ -58,7 +64,10 @@ export function drawBoss(
     (def.id === "charlie" && drawLevel2BossBackdrop(ctx, overhaul, p.x, animTick, reduced)) ||
     (def.id === "desi" && drawLevel3BossBackdrop(ctx, overhaul, p.x, animTick, reduced)) ||
     (def.id === "tippi" && drawLevel4BossBackdrop(ctx, overhaul, p.x, animTick, reduced)) ||
-    (def.id === "bessie" && drawLevel5BossBackdrop(ctx, overhaul, p.x, animTick, reduced));
+    (def.id === "bessie" && drawLevel5BossBackdrop(ctx, overhaul, p.x, animTick, reduced)) ||
+    (def.id === "harry" && drawLevel7BossBackdrop(ctx, overhaul, p.x, animTick, reduced)) ||
+    (def.id === "ivy" && drawLevel8BossBackdrop(ctx, overhaul, p.x, animTick, reduced)) ||
+    (def.id === "kewpie" && drawLevel9BossBackdrop(ctx, overhaul, p.x, animTick, reduced));
   if (!paintedArena) {
     drawBossStageBackdrop(ctx, def.id, A, 58 + s.frame / 3600);
   }
@@ -73,19 +82,21 @@ export function drawBoss(
     ctx.restore();
   }
 
-  // Harry's swinging ceiling winch tow-hook
+  // Harry's swinging ceiling winch tow-hook (painted steel pulley hook + cable when Level 7 overhaul loaded!)
   if (b.hookActive) {
     const hx = b.hookX;
     const hy = FLOOR_Y - b.hookY;
-    line(ctx, (c) => {
-      c.moveTo(860, 0);
-      c.lineTo(hx, hy - 22);
-    }, 6, "#2c2f34");
-    inked(ctx, (c) => ellipsePath(c, hx, hy - 14, 18, 18), "#8f949a", 4);
-    line(ctx, (c) => {
-      c.moveTo(hx, hy + 2);
-      c.arc(hx, hy + 24, 24, -Math.PI / 2, Math.PI * 0.75);
-    }, 9, "#c4c9cf");
+    if (!drawLevel7WinchHook(ctx, overhaul, hx, hy, p.x)) {
+      line(ctx, (c) => {
+        c.moveTo(860, 0);
+        c.lineTo(hx, hy - 22);
+      }, 6, "#2c2f34");
+      inked(ctx, (c) => ellipsePath(c, hx, hy - 14, 18, 18), "#8f949a", 4);
+      line(ctx, (c) => {
+        c.moveTo(hx, hy + 2);
+        c.arc(hx, hy + 24, 24, -Math.PI / 2, Math.PI * 0.75);
+      }, 9, "#c4c9cf");
+    }
   }
 
   // Legacy persistent booth cutout only for un-overhauled bosses (Bessie renders her own un-mirrored painted DJ booth!)
@@ -131,7 +142,13 @@ export function drawBoss(
     (def.id === "tippi" &&
       drawTippiBoss(ctx, overhaul, b, beat, b.x, FLOOR_Y - b.yOffset, Math.min(470, def.heightA), animTick, fx.track.enrageRecoil, reduced, inIntro)) ||
     (def.id === "bessie" &&
-      drawBessieBoss(ctx, overhaul, b, beat, b.x, FLOOR_Y - b.yOffset, Math.min(460, def.heightA), animTick, fx.track.enrageRecoil, reduced, inIntro));
+      drawBessieBoss(ctx, overhaul, b, beat, b.x, FLOOR_Y - b.yOffset, Math.min(460, def.heightA), animTick, fx.track.enrageRecoil, reduced, inIntro)) ||
+    (def.id === "harry" &&
+      drawHarryBoss(ctx, overhaul, b, beat, b.x, FLOOR_Y - b.yOffset, Math.min(475, def.heightA), animTick, fx.track.enrageRecoil, reduced, inIntro)) ||
+    (def.id === "ivy" &&
+      drawIvyBoss(ctx, overhaul, b, beat, b.x, FLOOR_Y - b.yOffset, Math.min(470, def.heightA), animTick, fx.track.enrageRecoil, reduced, inIntro)) ||
+    (def.id === "kewpie" &&
+      drawKewpieBoss(ctx, overhaul, b, beat, b.x, FLOOR_Y - b.yOffset, Math.min(480, fDef.heightA), animTick, fx.track.enrageRecoil, reduced, inIntro));
 
   if (!drewOverhaulBoss) {
     drawBossCutout(ctx, A, def.id, poseKey, b.x + shake, bossFeetY, bossH + bob, squash, lean, b.form);
@@ -240,7 +257,7 @@ export function drawBoss(
   }
   drawFx(ctx, fx, "boss", (x, y) => [x, FLOOR_Y - y], F.display, overhaul);
 
-  // Layer 2 (Near Foreground Overlay) with subtle horizontal parallax across Levels 1-5 Boss Arenas
+  // Layer 2 (Near Foreground Overlay) with subtle horizontal parallax across Levels 1-5 & 7-9 Boss Arenas
   const fgPx = (960 - p.x) * 0.045;
   if (paintedArena) {
     if (def.id === "bertie") drawLevel1ForegroundOverlay(ctx, overhaul, animTick, fgPx, 0);
@@ -248,6 +265,9 @@ export function drawBoss(
     else if (def.id === "desi") drawLevel3ForegroundOverlay(ctx, overhaul, animTick, fgPx, 0);
     else if (def.id === "tippi") drawLevel4ForegroundOverlay(ctx, overhaul, fgPx, 0);
     else if (def.id === "bessie") drawLevel5ForegroundOverlay(ctx, overhaul, fgPx, 0);
+    else if (def.id === "harry") drawLevel7ForegroundOverlay(ctx, overhaul, fgPx, 0);
+    else if (def.id === "ivy") drawLevel8ForegroundOverlay(ctx, overhaul, fgPx, 0);
+    else if (def.id === "kewpie") drawLevel9ForegroundOverlay(ctx, overhaul, fgPx, 0);
   }
 
   // HUD: player bar + Ball Launcher meter + segmented Boss HP bar with clamped plate lettering

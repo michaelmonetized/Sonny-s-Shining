@@ -7,20 +7,26 @@ import type { BossId } from "../data/types";
 import type { Assets } from "../engine/assets";
 import type { OverhaulImages } from "../engine/overhaulAssets";
 import type { GameState } from "../logic/game";
-import { drawOverhaulFrame } from "./atlas";
+import { drawOverhaulClip, drawOverhaulFrame } from "./atlas";
 import { drawBossStageBackdrop } from "./backdrops";
 import { drawBertieFatality } from "./bertie";
 import { drawBessieFatality } from "./bessie";
 import { drawCharlieFatality } from "./charlie";
 import { drawDesiFatality } from "./desi";
 import { flashAmp } from "./fx";
+import { drawHarryFatality } from "./harry";
 import { finisherSequenceText, text, type Fonts } from "./hud";
 import { blobPath, ellipsePath, flat, inked, line, type Ctx } from "./ink";
+import { drawIvyFatality } from "./ivy";
+import { drawKewpieFatality } from "./kewpie";
 import { drawLevel1BossBackdrop } from "./level1Layer";
 import { drawLevel2BossBackdrop } from "./level2Layer";
 import { drawLevel3BossBackdrop } from "./level3Layer";
 import { drawLevel4BossBackdrop } from "./level4Layer";
 import { drawLevel5BossBackdrop } from "./level5Layer";
+import { drawLevel7BossBackdrop } from "./level7Layer";
+import { drawLevel8BossBackdrop } from "./level8Layer";
+import { drawLevel9BossBackdrop } from "./level9Layer";
 import { INK, PARCHMENT } from "./palette";
 import { drawTitleCard } from "./postfx";
 import { drawBossCutout } from "./roomView";
@@ -79,7 +85,10 @@ export function drawFinisher(
       (bossId === "charlie" && drawLevel2BossBackdrop(ctx, overhaul, 960, time, red)) ||
       (bossId === "desi" && drawLevel3BossBackdrop(ctx, overhaul, 960, time, red)) ||
       (bossId === "tippi" && drawLevel4BossBackdrop(ctx, overhaul, 960, time, red)) ||
-      (bossId === "bessie" && drawLevel5BossBackdrop(ctx, overhaul, 960, time, red));
+      (bossId === "bessie" && drawLevel5BossBackdrop(ctx, overhaul, 960, time, red)) ||
+      (bossId === "harry" && drawLevel7BossBackdrop(ctx, overhaul, 960, time, red)) ||
+      (bossId === "ivy" && drawLevel8BossBackdrop(ctx, overhaul, 960, time, red)) ||
+      (bossId === "kewpie" && drawLevel9BossBackdrop(ctx, overhaul, 960, time, red));
     if (!painted) drawBossStageBackdrop(ctx, bossId, A, 59);
     const fall = Math.min(1, f / 40);
     ctx.save();
@@ -90,7 +99,10 @@ export function drawFinisher(
       (bossId === "charlie" && drawCharlieFatality(ctx, overhaul, "ko", 0, 0, Math.min(430, def.heightB), { mirror: false })) ||
       (bossId === "desi" && drawDesiFatality(ctx, overhaul, "ko", 0, 0, Math.min(470, def.heightB))) ||
       (bossId === "tippi" && drawTippiFatality(ctx, overhaul, "ko", 0, 0, Math.min(460, def.heightB), { mirror: false })) ||
-      (bossId === "bessie" && drawBessieFatality(ctx, overhaul, "ko", 0, 0, Math.min(460, def.heightB), { mirror: false }));
+      (bossId === "bessie" && drawBessieFatality(ctx, overhaul, "ko", 0, 0, Math.min(460, def.heightB), { mirror: false })) ||
+      (bossId === "harry" && drawHarryFatality(ctx, overhaul, "ko", 0, 0, Math.min(460, def.heightB))) ||
+      (bossId === "ivy" && drawIvyFatality(ctx, overhaul, "ko", 0, 0, Math.min(465, def.heightB), { mirror: false })) ||
+      (bossId === "kewpie" && drawKewpieFatality(ctx, overhaul, "ko", 0, 0, Math.min(465, def.heightB)));
     if (!drewKo) {
       drawBossCutout(ctx, A, bossId, "b", 0, 0, Math.min(480, def.heightB), 0, 0, def.forms ? 1 : 0);
     }
@@ -329,24 +341,55 @@ export function drawFinisher(
       ctx.fillStyle = i === 0 ? PARCHMENT.base : "#32373e";
       ctx.fillRect(pn.x, 120, 600, 780);
       if (i === 0) {
-        drawSonnyCutout(ctx, A, pn.x + 15, 420, 0.78);
-        drawBossCutout(ctx, A, "harry", "a", pn.x + 440, 860, 380);
+        if (
+          !drawSonnyOverhaul(ctx, overhaul, pn.x + 170, 860, {
+            view: "side",
+            dir: 1,
+            action: "heavy",
+            sf: Math.min(20, Math.floor(lf / 2)),
+            walkT: 0,
+            animTick: lf,
+            height: 320,
+          })
+        ) {
+          drawSonnyCutout(ctx, A, pn.x + 15, 420, 0.78);
+        }
+        if (
+          !drawHarryFatality(ctx, overhaul, "hurt", pn.x + 440, 860, 395, {
+            rot: -0.08 - Math.min(0.16, lf * 0.005),
+          })
+        ) {
+          drawBossCutout(ctx, A, "harry", "a", pn.x + 440, 860, 380);
+        }
         text(ctx, "WINCH IT UP!", pn.x + 300, 225, 62, F.display, { align: "center", color: "#b8323a", outline: 10 });
       } else if (i === 1) {
         const sp = Math.min(1, lf / 70);
-        drawBossCutout(ctx, A, "harry", "b", pn.x + 300, 840, 390, Math.sin(lf * 0.6) * 0.14);
-        // Tightening winch cable coils
-        for (let cy = 480; cy < 760; cy += 32) {
-          line(ctx, (c) => {
-            c.moveTo(pn.x + 180 + sp * 30, cy);
-            c.lineTo(pn.x + 420 - sp * 30, cy + 12);
-          }, 5, "#b8bec4");
+        const sway = reduced ? 0 : Math.sin(lf * 0.22) * 0.07;
+        const drewWrapped = drawHarryFatality(ctx, overhaul, "winchWrapped", pn.x + 300, 868, 465, {
+          rot: sway,
+          scaleX: 1 - sp * 0.06,
+          scaleY: 1 + sp * 0.06,
+        });
+        if (!drewWrapped) {
+          drawBossCutout(ctx, A, "harry", "b", pn.x + 300, 840, 390, Math.sin(lf * 0.6) * 0.14);
+          for (let cy = 480; cy < 760; cy += 32) {
+            line(ctx, (c) => {
+              c.moveTo(pn.x + 180 + sp * 30, cy);
+              c.lineTo(pn.x + 420 - sp * 30, cy + 12);
+            }, 5, "#b8bec4");
+          }
         }
         text(ctx, "WHIRRRRR!", pn.x + 300, 235, 68, F.display, { align: "center", color: "#f2c14e", outline: 10 });
       } else {
-        // Stylized noir cartoon stack of sliced deli-counter poker chips (non-gory graphic noir)
-        for (let k = 0; k < 6; k++) {
-          inked(ctx, (c) => ellipsePath(c, pn.x + 300 + (k % 2 ? -18 : 18), 830 - k * 34, 110, 26), k % 2 === 0 ? "#2d3a54" : "#b8323a", 4);
+        const drop = Math.min(1, lf / 32);
+        const drewStack = drawHarryFatality(ctx, overhaul, "chopStack", pn.x + 300, 868, 415, {
+          scaleX: 1 + (1 - drop) * 0.12,
+          scaleY: 1 - (1 - drop) * 0.1,
+        });
+        if (!drewStack) {
+          for (let k = 0; k < 6; k++) {
+            inked(ctx, (c) => ellipsePath(c, pn.x + 300 + (k % 2 ? -18 : 18), 830 - k * 34, 110, 26), k % 2 === 0 ? "#2d3a54" : "#b8323a", 4);
+          }
         }
         text(ctx, "CHOP SHOP CHOP!", pn.x + 300, 230, 56, F.display, { align: "center", color: "#f2c14e", outline: 10 });
       }
@@ -355,19 +398,47 @@ export function drawFinisher(
       ctx.fillStyle = surge ? "#d6a13f" : i === 2 ? "#1c2234" : PARCHMENT.base;
       ctx.fillRect(pn.x, 120, 600, 780);
       if (i === 0) {
-        drawSonnyCutout(ctx, A, pn.x + 15, 420, 0.78);
-        drawBossCutout(ctx, A, "ivy", "a", pn.x + 440, 860, 390);
+        if (
+          !drawSonnyOverhaul(ctx, overhaul, pn.x + 170, 860, {
+            view: "side",
+            dir: 1,
+            action: "heavy",
+            sf: Math.min(20, Math.floor(lf / 2)),
+            walkT: 0,
+            animTick: lf,
+            height: 320,
+          })
+        ) {
+          drawSonnyCutout(ctx, A, pn.x + 15, 420, 0.78);
+        }
+        if (
+          !drawIvyFatality(ctx, overhaul, "hurt", pn.x + 440, 860, 395, {
+            mirror: false,
+            rot: -0.08 - Math.min(0.16, lf * 0.005),
+          })
+        ) {
+          drawBossCutout(ctx, A, "ivy", "a", pn.x + 440, 860, 390);
+        }
         text(ctx, "PLUG IT IN!", pn.x + 300, 225, 66, F.display, { align: "center", color: "#b8323a", outline: 10 });
       } else if (i === 1) {
-        drawBossCutout(ctx, A, "ivy", "b", pn.x + 300, 860, 410);
-        // Tiffany lampshade placed gently on her head!
-        inked(ctx, (c) => blobPath(c, [[pn.x + 210, 510], [pn.x + 390, 510], [pn.x + 350, 415], [pn.x + 250, 415]], 0.15), "#d9a752", 4);
-        flat(ctx, (c) => blobPath(c, [[pn.x + 250, 502], [pn.x + 310, 502], [pn.x + 295, 426], [pn.x + 265, 426]], 0.1), "#b8323a");
+        const settle = Math.min(1, lf / 38);
+        const drewHead = drawIvyFatality(ctx, overhaul, "lampHead", pn.x + 300, 868, 445, {
+          mirror: false,
+          scaleX: 1 + (1 - settle) * 0.08,
+          scaleY: 1 - (1 - settle) * 0.08,
+        });
+        if (!drewHead) {
+          drawBossCutout(ctx, A, "ivy", "b", pn.x + 300, 860, 410);
+          inked(ctx, (c) => blobPath(c, [[pn.x + 210, 510], [pn.x + 390, 510], [pn.x + 350, 415], [pn.x + 250, 415]], 0.15), "#d9a752", 4);
+          flat(ctx, (c) => blobPath(c, [[pn.x + 250, 502], [pn.x + 310, 502], [pn.x + 295, 426], [pn.x + 265, 426]], 0.1), "#b8323a");
+        }
         text(ctx, "LET THERE BE LIGHT.", pn.x + 300, 235, 50, F.display, { align: "center", color: "#6e2430", outline: 8 });
       } else {
-        // Silhouette glowing like a table lamp with smoke curls
-        drawBossCutout(ctx, A, "ivy", "b", pn.x + 300, 860, 400);
-        inked(ctx, (c) => blobPath(c, [[pn.x + 205, 510], [pn.x + 395, 510], [pn.x + 355, 410], [pn.x + 245, 410]], 0.15), "#f2c14e", 4);
+        const drewGlow = drawIvyFatality(ctx, overhaul, "lampGlow", pn.x + 300, 868, 455, { mirror: false });
+        if (!drewGlow) {
+          drawBossCutout(ctx, A, "ivy", "b", pn.x + 300, 860, 400);
+          inked(ctx, (c) => blobPath(c, [[pn.x + 205, 510], [pn.x + 395, 510], [pn.x + 355, 410], [pn.x + 245, 410]], 0.15), "#f2c14e", 4);
+        }
         text(ctx, "LIGHTS OUT.", pn.x + 300, 235, 72, F.display, { align: "center", color: "#f2c14e", outline: 10 });
       }
     } else {
@@ -376,32 +447,79 @@ export function drawFinisher(
       ctx.fillStyle = pop && fa > 0 && lf < 62 ? "#b8323a" : i === 2 ? "#26161c" : PARCHMENT.base;
       ctx.fillRect(pn.x, 120, 600, 780);
       if (i === 0) {
-        drawSonnyCutout(ctx, A, pn.x + 10, 420, 0.78);
-        // Over-the-shoulder Ball Launcher cannon
-        inked(ctx, (c) => c.roundRect(pn.x + 170, 520, 180, 54, 10), "#2c3138", 4);
-        drawBossCutout(ctx, A, "kewpie", "a", pn.x + 470, 860, 350, 0, 0, 1);
+        const drewSonny = drawSonnyOverhaul(ctx, overhaul, pn.x + 150, 860, {
+          view: "side",
+          dir: 1,
+          action: "throw",
+          sf: lf % 12,
+          walkT: 0,
+          animTick: lf,
+          height: 315,
+        });
+        if (!drewSonny) {
+          drawSonnyCutout(ctx, A, pn.x + 10, 420, 0.78);
+          inked(ctx, (c) => c.roundRect(pn.x + 170, 520, 180, 54, 10), "#2c3138", 4);
+        } else {
+          // Animated muzzle starburst + rapid-fire flaming bowling balls streaming into Kewpie!
+          if (!reduced && (lf % 12) < 4) {
+            drawOverhaulClip(ctx, overhaul, "fx_muzzle_0", lf % 4, pn.x + 258, 692, { height: 118 });
+          }
+          for (let bIdx = 0; bIdx < 2; bIdx++) {
+            const frac = ((lf * 0.045 + bIdx * 0.5) % 1);
+            const bx = pn.x + 250 + frac * 170;
+            const by = 685 - Math.sin(frac * Math.PI) * 38;
+            drawOverhaulFrame(ctx, overhaul, "fx-shared", "proj_bowling", bx, by, { height: 62 });
+          }
+        }
+        if (
+          !drawKewpieFatality(ctx, overhaul, "hurt", pn.x + 465, 860, 385, {
+            rot: -0.06 - Math.min(0.14, lf * 0.004),
+          })
+        ) {
+          drawBossCutout(ctx, A, "kewpie", "a", pn.x + 470, 860, 350, 0, 0, 1);
+        }
         text(ctx, "AUTO-FIRE!", pn.x + 300, 225, 66, F.display, { align: "center", color: "#b8323a", outline: 10 });
       } else if (i === 1) {
-        // Kewpie inflating bigger and rounder with each bowling ball
+        // Kewpie inflating bigger and rounder with each bowling ball (strictly un-mirrored "KEWPIE" shirt!)
         const puff = Math.min(1, lf / 95);
-        drawBossCutout(ctx, A, "kewpie", "a", pn.x + 300, 860, 360 + puff * 160, puff * 0.22, 0, 1);
+        if (
+          !drawKewpieFatality(ctx, overhaul, "inflate", pn.x + 300, 875, 375 + puff * 150, {
+            scaleX: 1 + puff * 0.2,
+            scaleY: 1 + puff * 0.06,
+          })
+        ) {
+          drawBossCutout(ctx, A, "kewpie", "a", pn.x + 300, 860, 360 + puff * 160, puff * 0.22, 0, 1);
+        }
         text(ctx, "PERFECT 300!", pn.x + 300, 235, 66, F.display, { align: "center", color: "#f2c14e", outline: 10 });
       } else {
         if (!pop) {
-          drawBossCutout(ctx, A, "kewpie", "a", pn.x + 300, 880, 540, 0.28, 0, 1);
-        } else {
-          // Graphic comic-panel POP starburst!
-          const pts: [number, number][] = [];
-          for (let k = 0; k < 16; k++) {
-            const rr = k % 2 === 0 ? 220 : 120;
-            const a = (k * Math.PI) / 8;
-            pts.push([pn.x + 300 + Math.cos(a) * rr, 560 + Math.sin(a) * rr]);
+          const jitter = reduced ? 0 : Math.sin(lf * 0.9) * 5;
+          if (
+            !drawKewpieFatality(ctx, overhaul, "inflate", pn.x + 300 + jitter, 885, 525, {
+              scaleX: 1.22,
+              scaleY: 1.04,
+            })
+          ) {
+            drawBossCutout(ctx, A, "kewpie", "a", pn.x + 300, 880, 540, 0.28, 0, 1);
           }
-          inked(ctx, (c) => {
-            c.moveTo(pts[0][0], pts[0][1]);
-            for (const pt of pts) c.lineTo(pt[0], pt[1]);
-            c.closePath();
-          }, "#b8323a", 5);
+        } else {
+          // Hand-inked text-free crimson comic starburst (`kewpie_pop_burst`) cleanly behind single "POP!" display text!
+          const burstT = Math.min(1, (lf - 50) / 14);
+          const burstScale = reduced ? 1 : 0.72 + burstT * 0.34;
+          const drewPop = drawKewpieFatality(ctx, overhaul, "pop", pn.x + 300, 560, 460 * burstScale);
+          if (!drewPop) {
+            const pts: [number, number][] = [];
+            for (let k = 0; k < 16; k++) {
+              const rr = k % 2 === 0 ? 220 : 120;
+              const a = (k * Math.PI) / 8;
+              pts.push([pn.x + 300 + Math.cos(a) * rr, 560 + Math.sin(a) * rr]);
+            }
+            inked(ctx, (c) => {
+              c.moveTo(pts[0][0], pts[0][1]);
+              for (const pt of pts) c.lineTo(pt[0], pt[1]);
+              c.closePath();
+            }, "#b8323a", 5);
+          }
           text(ctx, "POP!", pn.x + 300, 595, 130, F.display, { align: "center", color: "#f2c14e", outline: 14 });
         }
         text(ctx, "Lucy screams from the balcony...", pn.x + 300, 230, 34, F.hand, { align: "center", color: "#f3e6c8", outline: 6 });

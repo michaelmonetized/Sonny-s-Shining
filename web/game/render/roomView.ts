@@ -18,6 +18,7 @@ import { drawEnemy } from "./enemies";
 import { drawFx, strobeAlpha, type Fx } from "./fx";
 import { label, panel, playerHud, text, type Fonts } from "./hud";
 import { contactShadow, ellipsePath, flat, type Ctx } from "./ink";
+import { drawIvyPerch } from "./ivy";
 import {
   drawLevel1Dancer,
   drawLevel1ForegroundOverlay,
@@ -54,6 +55,25 @@ import {
   drawLevel5Prop,
   drawLevel5RoomBackdrop,
 } from "./level5Layer";
+import {
+  drawLevel7ForegroundOverlay,
+  drawLevel7Prop,
+  drawLevel7RoomBackdrop,
+  drawMechanicOverhaul,
+} from "./level7Layer";
+import {
+  drawDockerOverhaul,
+  drawLevel8ForegroundOverlay,
+  drawLevel8Prop,
+  drawLevel8RoomBackdrop,
+  level8WallParallax,
+} from "./level8Layer";
+import {
+  drawLevel9ForegroundOverlay,
+  drawLevel9Prop,
+  drawLevel9RoomBackdrop,
+  drawSailorOverhaul,
+} from "./level9Layer";
 import { drawSharedRoomProp, drawStageProjectile } from "./overhaulShared";
 import { ROOM } from "./palette";
 import {
@@ -167,8 +187,18 @@ export function drawRoom(
   const isLevel3Overhaul = L.id === "desi" && Boolean(overhaul?.["level3-bg-room-wall"]);
   const isLevel4Overhaul = L.id === "tippi" && Boolean(overhaul?.["level4-bg-room-wall"]);
   const isLevel5Overhaul = L.id === "bessie" && Boolean(overhaul?.["level5-bg-room-wall"]);
+  const isLevel7Overhaul = L.id === "harry" && Boolean(overhaul?.["level7-bg-room-wall"]);
+  const isLevel8Overhaul = L.id === "ivy" && Boolean(overhaul?.["level8-bg-room-wall"]);
+  const isLevel9Overhaul = L.id === "kewpie" && Boolean(overhaul?.["level9-bg-room-wall"]);
   const isStageOverhaul =
-    isLevel1Overhaul || isLevel2Overhaul || isLevel3Overhaul || isLevel4Overhaul || isLevel5Overhaul;
+    isLevel1Overhaul ||
+    isLevel2Overhaul ||
+    isLevel3Overhaul ||
+    isLevel4Overhaul ||
+    isLevel5Overhaul ||
+    isLevel7Overhaul ||
+    isLevel8Overhaul ||
+    isLevel9Overhaul;
 
   ctx.save();
   // Visual yacht deck tilt on Kewpie's Klipper scales with settings.shake (0 when shake OFF; never touches sim!)
@@ -182,18 +212,21 @@ export function drawRoom(
   ctx.fillStyle = ROOM.tileBlack;
   ctx.fillRect(0, 0, 1920, 1080);
 
-  // Layer 0 + Layer 1 straight-on wall + floor backdrop (painted raster layers for Levels 1-5!)
+  // Layer 0 + Layer 1 straight-on wall + floor backdrop (painted raster layers for Levels 1-5 & 7-9!)
   const paintedBg =
     (L.id === "bertie" && drawLevel1RoomBackdrop(ctx, overhaul, L, camY, 47 + room.frame / 1500, animTick, reduced)) ||
     (L.id === "charlie" && drawLevel2RoomBackdrop(ctx, overhaul, L, camY, animTick, reduced)) ||
     (L.id === "desi" && drawLevel3RoomBackdrop(ctx, overhaul, L, camY, animTick, reduced)) ||
     (L.id === "tippi" && drawLevel4RoomBackdrop(ctx, overhaul, L, camY, animTick, reduced)) ||
-    (L.id === "bessie" && drawLevel5RoomBackdrop(ctx, overhaul, L, camY, animTick, reduced));
+    (L.id === "bessie" && drawLevel5RoomBackdrop(ctx, overhaul, L, camY, animTick, reduced)) ||
+    (L.id === "harry" && drawLevel7RoomBackdrop(ctx, overhaul, L, camY, animTick, reduced)) ||
+    (L.id === "ivy" && drawLevel8RoomBackdrop(ctx, overhaul, L, camY, animTick, reduced)) ||
+    (L.id === "kewpie" && drawLevel9RoomBackdrop(ctx, overhaul, L, camY, animTick, reduced));
   if (!paintedBg) {
     drawRoomBackdrop(ctx, L, A, camY, 47 + room.frame / 1500);
   }
 
-  // Non-bar back-wall lobbers (Desi at roof cornice -> animated overhaul sprite; Ivy -> legacy cutout)
+  // Non-bar back-wall lobbers (Desi at roof cornice & Ivy atop container tower -> animated overhaul sprites!)
   if (L.lobber && L.id !== "bertie") {
     const lob = L.lobber;
     if (lob.bossId === "desi") {
@@ -201,6 +234,13 @@ export function drawRoom(
       if (!drawDesiCornice(ctx, overhaul, lob.x, corniceY, 265, room.lobWind, animTick)) {
         const throwing = room.lobWind > 0;
         drawBossCutout(ctx, A, lob.bossId, throwing ? "a" : "b", lob.x, L.wallBase - 120 - camY, 260, throwing ? 0.04 : 0);
+      }
+    } else if (lob.bossId === "ivy") {
+      const towerY = L.wallBase - 135 - camY + level8WallParallax(camY);
+      if (!drawIvyPerch(ctx, overhaul, lob.x, towerY, 245, room.lobWind, animTick)) {
+        const throwing = room.lobWind > 0;
+        const bob = Math.sin(time * 0.07) * 3;
+        drawBossCutout(ctx, A, lob.bossId, throwing ? "a" : "b", lob.x, L.wallBase - 120 - camY + bob, 260, throwing ? 0.04 : 0);
       }
     } else {
       const throwing = room.lobWind > 0;
@@ -211,7 +251,7 @@ export function drawRoom(
 
   const items: Drawable[] = [];
 
-  // Floor hazards (shared puddle/glass from fx-shared across Levels 1-5; Charlie active steam plume Y-sorted!)
+  // Floor hazards (shared puddle/glass from fx-shared across overhauled stages; L2 steam plume Y-sorted; L7 oil/wire painted!)
   for (const h of room.hazards) {
     const hy = sy(h.y);
     if (hy < -120 || hy > 1200) continue;
@@ -219,13 +259,19 @@ export function drawRoom(
       if (!isStageOverhaul || !drawSharedRoomProp(ctx, overhaul, "puddle", h.x, hy)) {
         drawPuddle(ctx, h.x, hy, h.r, h.r * FLOOR_SY, time);
       }
-    } else if (h.kind === "oil") drawOilSlick(ctx, h.x, hy, h.r, h.r * FLOOR_SY);
-    else if (h.kind === "glass") {
+    } else if (h.kind === "oil") {
+      if (!isLevel7Overhaul || !drawLevel7Prop(ctx, overhaul, "oil", h.x, hy, { r: h.r })) {
+        drawOilSlick(ctx, h.x, hy, h.r, h.r * FLOOR_SY);
+      }
+    } else if (h.kind === "glass") {
       if (!isStageOverhaul || !drawSharedRoomProp(ctx, overhaul, "glass", h.x, hy)) {
         drawGlassShards(ctx, h.x, hy, h.r, Math.round(h.x + h.y));
       }
-    } else if (h.kind === "wire") drawSparkWire(ctx, h.x, hy, h.r, time, reduced);
-    else if (h.kind === "steam") {
+    } else if (h.kind === "wire") {
+      if (!isLevel7Overhaul || !drawLevel7Prop(ctx, overhaul, "wire", h.x, hy, { r: h.r, animTick, reducedFlashing: reduced })) {
+        drawSparkWire(ctx, h.x, hy, h.r, time, reduced);
+      }
+    } else if (h.kind === "steam") {
       const active = isSteamActive(h, room.frame);
       const warning = isSteamWarning(h, room.frame);
       if (isLevel2Overhaul && drawLevel2Prop(ctx, overhaul, "steamGrate", h.x, hy, { r: h.r, active, warning, animTick, reducedFlashing: reduced })) {
@@ -425,17 +471,88 @@ export function drawRoom(
         },
       });
     } else if (o.kind === "carWreck") {
-      items.push({ y: o.y + (o.h ?? 0), draw: () => drawCarWreck(ctx, o.x, sy(o.y + (o.h ?? 0)), o.w ?? 0, (o.h ?? 0) * FLOOR_SY) });
+      items.push({
+        y: o.y + (o.h ?? 0),
+        draw: () => {
+          const cy = sy(o.y + (o.h ?? 0));
+          const ch = (o.h ?? 0) * FLOOR_SY;
+          if (!isLevel7Overhaul || !drawLevel7Prop(ctx, overhaul, "carWreck", o.x, cy, { w: o.w ?? 0, h: ch })) {
+            drawCarWreck(ctx, o.x, cy, o.w ?? 0, ch);
+          }
+        },
+      });
     } else if (o.kind === "tireStack") {
-      items.push({ y: o.y, draw: () => drawTireStack(ctx, o.x, sy(o.y), o.r ?? 50) });
+      items.push({
+        y: o.y,
+        draw: () => {
+          if (!isLevel7Overhaul || !drawLevel7Prop(ctx, overhaul, "tireStack", o.x, sy(o.y), { r: o.r ?? 50 })) {
+            drawTireStack(ctx, o.x, sy(o.y), o.r ?? 50);
+          }
+        },
+      });
     } else if (o.kind === "container") {
-      items.push({ y: o.y + (o.h ?? 0), draw: () => drawContainer(ctx, o.x, sy(o.y + (o.h ?? 0)), o.w ?? 0, (o.h ?? 0) * FLOOR_SY, o.label) });
+      items.push({
+        y: o.y + (o.h ?? 0),
+        draw: () => {
+          const cy = sy(o.y + (o.h ?? 0));
+          const ch = (o.h ?? 0) * FLOOR_SY;
+          if (!isLevel8Overhaul || !drawLevel8Prop(ctx, overhaul, "container", o.x, cy, { w: o.w ?? 0, h: ch })) {
+            drawContainer(ctx, o.x, cy, o.w ?? 0, ch, o.label);
+          }
+        },
+      });
     } else if (o.kind === "luxuryCar") {
-      items.push({ y: o.y + (o.h ?? 0), draw: () => drawLuxuryCar(ctx, o.x, sy(o.y + (o.h ?? 0)), o.w ?? 0, (o.h ?? 0) * FLOOR_SY) });
+      items.push({
+        y: o.y + (o.h ?? 0),
+        draw: () => {
+          const cy = sy(o.y + (o.h ?? 0));
+          const ch = (o.h ?? 0) * FLOOR_SY;
+          if (!isLevel8Overhaul || !drawLevel8Prop(ctx, overhaul, "luxuryCar", o.x, cy, { w: o.w ?? 0, h: ch })) {
+            drawLuxuryCar(ctx, o.x, cy, o.w ?? 0, ch);
+          }
+        },
+      });
     } else if (o.kind === "pinRack") {
-      items.push({ y: o.y + (o.h ?? 0), draw: () => drawPinRack(ctx, o.x, sy(o.y + (o.h ?? 0)), o.w ?? 0) });
+      items.push({
+        y: o.y + (o.h ?? 0),
+        draw: () => {
+          const ry = sy(o.y + (o.h ?? 0));
+          if (!isLevel9Overhaul || !drawLevel9Prop(ctx, overhaul, "pinRack", o.x, ry, { w: o.w ?? 0 })) {
+            drawPinRack(ctx, o.x, ry, o.w ?? 0);
+          }
+        },
+      });
     } else if (o.kind === "fountain") {
-      items.push({ y: o.y, draw: () => drawFountain(ctx, o.x, sy(o.y), o.r ?? 60, time) });
+      items.push({
+        y: o.y,
+        draw: () => {
+          if (
+            !isLevel9Overhaul ||
+            !drawLevel9Prop(ctx, overhaul, "fountain", o.x, sy(o.y), {
+              r: o.r ?? 60,
+              animTick,
+              reducedFlashing: reduced,
+            })
+          ) {
+            drawFountain(ctx, o.x, sy(o.y), o.r ?? 60, time);
+          }
+        },
+      });
+    }
+  }
+
+  // Level 8 painted cast-iron harbor streetlamps lining the non-walkable outer pier margins
+  if (isLevel8Overhaul && L.lamps) {
+    for (const ly of [2040, 1540, 1080, 620, 260]) {
+      items.push({
+        y: ly,
+        draw: () => {
+          const yScreen = sy(ly);
+          if (yScreen < -220 || yScreen > 1280) return;
+          drawLevel8Prop(ctx, overhaul, "wharfLamp", 94, yScreen, { animTick, reducedFlashing: reduced });
+          drawLevel8Prop(ctx, overhaul, "wharfLamp", 1826, yScreen, { animTick, reducedFlashing: reduced });
+        },
+      });
     }
   }
 
@@ -516,7 +633,10 @@ export function drawRoom(
           (e.kind === "kitchen" && drawKitchenRatOverhaul(ctx, overhaul, x, y, commonEnemyOpts)) ||
           (e.kind === "tenant" && drawTenantOverhaul(ctx, overhaul, x, y, { ...commonEnemyOpts, id: e.id })) ||
           (e.kind === "patron" && drawPatronEnemyOverhaul(ctx, overhaul, x, y, commonEnemyOpts)) ||
-          (e.kind === "bouncer" && drawBouncerOverhaul(ctx, overhaul, x, y, commonEnemyOpts));
+          (e.kind === "bouncer" && drawBouncerOverhaul(ctx, overhaul, x, y, commonEnemyOpts)) ||
+          (e.kind === "mechanic" && drawMechanicOverhaul(ctx, overhaul, x, y, commonEnemyOpts)) ||
+          (e.kind === "docker" && drawDockerOverhaul(ctx, overhaul, x, y, { ...commonEnemyOpts, id: e.id })) ||
+          (e.kind === "sailor" && drawSailorOverhaul(ctx, overhaul, x, y, commonEnemyOpts));
         if (!drewOverhaulEnemy) {
           drawEnemy(ctx, x, y, {
             kind: e.kind,
@@ -690,7 +810,7 @@ export function drawRoom(
     drawRoomVignette(ctx, L.id === "bertie" || L.id === "kewpie");
   }
 
-  // Layer 2 (Near Foreground Overlay): cropped silhouetted corners & atmosphere across Levels 1-5
+  // Layer 2 (Near Foreground Overlay): cropped silhouetted corners & atmosphere across Levels 1-5 & 7-9
   if (isLevel1Overhaul) {
     drawLevel1ForegroundOverlay(ctx, overhaul, animTick, 0, camY);
   } else if (isLevel2Overhaul) {
@@ -701,6 +821,12 @@ export function drawRoom(
     drawLevel4ForegroundOverlay(ctx, overhaul, 0, camY);
   } else if (isLevel5Overhaul) {
     drawLevel5ForegroundOverlay(ctx, overhaul, 0, camY);
+  } else if (isLevel7Overhaul) {
+    drawLevel7ForegroundOverlay(ctx, overhaul, 0, camY);
+  } else if (isLevel8Overhaul) {
+    drawLevel8ForegroundOverlay(ctx, overhaul, 0, camY);
+  } else if (isLevel9Overhaul) {
+    drawLevel9ForegroundOverlay(ctx, overhaul, 0, camY);
   }
 
   // Draw crisp enemy eye glints (in dark wharf) & attack telegraphs AFTER lighting/darkness so always 100% readable!

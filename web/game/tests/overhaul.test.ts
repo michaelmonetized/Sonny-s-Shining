@@ -17,6 +17,7 @@ import type { BossId, StageId } from "../data/types";
 import { CORE_ASSETS, SHARED_ASSETS, STAGE_ASSETS, type ImageLike } from "../engine/assets";
 import { createOverhaulLoader, type OverhaulImages } from "../engine/overhaulAssets";
 import { createBoss } from "../logic/boss";
+import { createChase } from "../logic/chase";
 import { createGame } from "../logic/game";
 import { createHealth } from "../logic/health";
 import { createRoom } from "../logic/room";
@@ -35,13 +36,16 @@ import { selectBessieBossClip } from "../render/bessie";
 import { selectCharlieBossClip } from "../render/charlie";
 import { selectDesiBossClip } from "../render/desi";
 import { drawGame } from "../render/draw";
-import { selectTippiBossClip } from "../render/tippi";
 import { createFx, MAX_FX_SPRITES, spawnSpriteFx, syncFxFromState } from "../render/fx";
 import { createGalleryState, drawGallery, GALLERY_PAGES, galleryStagesForPage, stepGallery } from "../render/gallery";
+import { selectHarryBossClip } from "../render/harry";
 import type { Fonts } from "../render/hud";
 import type { Ctx } from "../render/ink";
-import { catchableGlowAlpha, OVERHAULED_STAGES, stageAmbientAlpha } from "../render/overhaulShared";
+import { selectIvyBossClip } from "../render/ivy";
+import { selectKewpieBossClip } from "../render/kewpie";
+import { catchableGlowAlpha, drawStageProjectile, OVERHAULED_STAGES, stageAmbientAlpha } from "../render/overhaulShared";
 import { postLayerParams, titleCardJitter } from "../render/postfx";
+import { selectTippiBossClip } from "../render/tippi";
 
 const WEB_ROOT = resolve(import.meta.dir, "..", "..");
 const OVERHAUL_DIR = join(WEB_ROOT, "public", "game", "overhaul");
@@ -151,10 +155,18 @@ describe("Overhaul Animation Engine (anim.ts)", () => {
   });
 });
 
-describe("Overhaul Atlas Manifest, Disk Integrity & Mobile Budgets (Levels 1-5)", () => {
+describe("Overhaul Atlas Manifest, Disk Integrity & Mobile Budgets (Stages 1-9)", () => {
+  test("OVERHAULED_STAGES and STAGE_OVERHAUL_KEYS stay 1-to-1 in sync across all 9 overhauled stages", () => {
+    const atlasStages = (Object.keys(STAGE_OVERHAUL_KEYS) as StageId[]).filter(
+      (k) => (STAGE_OVERHAUL_KEYS[k]?.length ?? 0) > 0,
+    );
+    expect([...OVERHAULED_STAGES].sort()).toEqual(atlasStages.sort());
+    expect(OVERHAULED_STAGES.size).toBe(9);
+  });
+
   test("every packed WebP exists with valid header, <= 2048px dims, zero orphan WebPs, and combat frames <= 640px", () => {
     const keys = Object.keys(OVERHAUL_FILES) as OverhaulAtlasKey[];
-    expect(keys.length).toBeGreaterThanOrEqual(30);
+    expect(keys.length).toBeGreaterThanOrEqual(55);
 
     const expectedFiles = new Set<string>(Object.values(OVERHAUL_FILES));
     const diskFiles = readdirSync(OVERHAUL_DIR).filter((f) => f.endsWith(".webp"));
@@ -182,25 +194,32 @@ describe("Overhaul Atlas Manifest, Disk Integrity & Mobile Budgets (Levels 1-5)"
       expect(dim.h).toBeLessThanOrEqual(2048);
     }
 
-    // Combat sprite frames must fit cleanly inside 640x640 hit-flash scratch buffer
-    const combatPrefixes = [
-      "sonny_",
-      "bertie_",
-      "waitress_",
-      "charlie_",
-      "rat_",
-      "desi_",
-      "raccoon_",
-      "cat_",
-      "pigeon_",
-      "tippi_",
-      "patron_enemy_",
-      "bessie_",
-      "bouncer_",
-    ];
+    // Combat sprite frames across all boss/actor atlases must fit cleanly inside 640x640 hit-flash scratch buffer
+    const combatAtlases = new Set<string>([
+      "sonny-a",
+      "sonny-b",
+      "bertie",
+      "level1-actors",
+      "charlie",
+      "level2-actors",
+      "desi",
+      "level3-actors",
+      "tippi",
+      "patron-actors",
+      "bessie",
+      "level5-actors",
+      "harry",
+      "level7-actors",
+      "ivy",
+      "level8-actors",
+      "kewpie",
+      "kewpie-f2",
+      "level9-actors",
+    ]);
+    const nonFlashClips = new Set<string>(["bessie_booth", "bessie_crowd_dancer", "crowd_dancer", "kewpie_pop_burst"]);
     for (const [clipId, clip] of Object.entries(CLIPS)) {
-      if (clipId === "bessie_booth" || clipId === "bessie_crowd_dancer") continue;
-      if (!combatPrefixes.some((p) => clipId.startsWith(p))) continue;
+      if (nonFlashClips.has(clipId)) continue;
+      if (!combatAtlases.has(clip.atlas)) continue;
       const atlasKey = clip.atlas as OverhaulAtlasKey;
       const frameMap = OVERHAUL_FRAMES[atlasKey];
       for (const fid of clip.frames) {
@@ -261,7 +280,16 @@ describe("Overhaul Atlas Manifest, Disk Integrity & Mobile Budgets (Levels 1-5)"
         expect(clip.hold.length).toBe(clip.frames.length);
       }
 
-      if (clipId.startsWith("desi_") || clipId === "bessie_booth" || clipId === "sonny_idle_front") {
+      if (
+        clipId.startsWith("desi_") ||
+        clipId.startsWith("harry_") ||
+        clipId.startsWith("kewpie_f2_") ||
+        clipId === "kewpie_transform" ||
+        clipId.startsWith("chase_taxi_") ||
+        clipId === "chase_tow_truck" ||
+        clipId === "bessie_booth" ||
+        clipId === "sonny_idle_front"
+      ) {
         expect(clip.allowMirror, `text-bearing clip ${clipId} MUST forbid horizontal mirroring`).toBe(false);
       }
 
@@ -283,13 +311,16 @@ describe("Overhaul Atlas Manifest, Disk Integrity & Mobile Budgets (Levels 1-5)"
     }
   });
 
-  test("legacy static cutouts for Levels 1-5 are 100% removed from STAGE_ASSETS and active render modules", () => {
+  test("legacy static cutouts for Levels 1-9 are 100% removed from STAGE_ASSETS and active render modules", () => {
     const removedByStage: Record<string, readonly string[]> = {
       bertie: ["bertie-juggle.png", "bertie-crossed.png", "bertie-ears.png", "wall-room.jpg", "wall-barfront.png"],
       charlie: ["charlie-a.png", "charlie-b.png", "prop-pan.png"],
       desi: ["desi-a.png", "desi-b.png"],
       tippi: ["tippi-a.png", "tippi-b.png"],
       bessie: ["bessie-a.png", "bessie-b.png", "bessie-booth.png", "prop-record.png", "ens-patrons.png"],
+      harry: ["harry-a.png", "harry-b.png", "prop-muffler.png"],
+      ivy: ["ivy-a.png", "ivy-b.png", "prop-lamp.png"],
+      kewpie: ["kewpie-a.png", "kewpie-b.png"],
     };
     for (const [st, removed] of Object.entries(removedByStage)) {
       const list = STAGE_ASSETS[st as StageId] as readonly string[];
@@ -313,6 +344,14 @@ describe("Overhaul Atlas Manifest, Disk Integrity & Mobile Budgets (Levels 1-5)"
       "bessie-b.png",
       "bessie-booth.png",
       "prop-record.png",
+      "harry-a.png",
+      "harry-b.png",
+      "prop-muffler.png",
+      "ivy-a.png",
+      "ivy-b.png",
+      "prop-lamp.png",
+      "kewpie-a.png",
+      "kewpie-b.png",
     ];
     const renderDir = join(WEB_ROOT, "game", "render");
     for (const file of readdirSync(renderDir)) {
@@ -321,6 +360,34 @@ describe("Overhaul Atlas Manifest, Disk Integrity & Mobile Budgets (Levels 1-5)"
       for (const name of removedFromRender) {
         expect(src, `${file} still references removed cutout ${name}`).not.toContain(name);
       }
+    }
+  });
+
+  test("Stage 7-9 projectiles resolve via drawStageProjectile and prop_wire_spark stays <= 3 Hz", () => {
+    const wireHold = CLIPS.prop_wire_spark.hold;
+    expect(typeof wireHold === "number" ? wireHold : Math.min(...wireHold)).toBeGreaterThanOrEqual(12);
+
+    const ctx = mockCtx();
+    const fakeOvl: OverhaulImages = {};
+    for (const k of Object.keys(OVERHAUL_FILES) as OverhaulAtlasKey[]) {
+      const dim = OVERHAUL_DIMS[k];
+      fakeOvl[k] = { naturalWidth: dim.w, naturalHeight: dim.h, width: dim.w, height: dim.h } as HTMLImageElement;
+    }
+
+    const expected: Array<[StageId, string]> = [
+      ["harry", "muffler"],
+      ["harry", "wrench"],
+      ["ivy", "lamp"],
+      ["ivy", "pearl"],
+      ["ivy", "gold"],
+      ["kewpie", "pin"],
+      ["kewpie", "gold"],
+      ["kewpie", "shaker"],
+      ["kewpie", "smoke"],
+      ["kewpie", "bowling"],
+    ];
+    for (const [st, kind] of expected) {
+      expect(drawStageProjectile(ctx, fakeOvl, st, kind, 500, 500, 0.3, 1, 12, true, false), `${st}/${kind}`).toBe(true);
     }
   });
 });
@@ -375,15 +442,15 @@ describe("Overhaul Lazy Loader (overhaulAssets.ts)", () => {
     expect(peakActive).toBeLessThanOrEqual(3);
     expect(decodeCalls).toBe(SHARED_OVERHAUL_KEYS.length);
 
-    // Stage 1 loads Level 1 overhaul keys; un-overhauled Stage 7 (harry) loads 0 extra files
+    // Stage 1 loads Level 1 overhaul keys; un-overhauled Stage 10 (labyrinth) loads 0 extra files
     await loader.ensureStage("bertie");
     expect(loader.isStageSettled("bertie")).toBe(true);
     expect(requested.length).toBe(SHARED_OVERHAUL_KEYS.length + (STAGE_OVERHAUL_KEYS.bertie?.length ?? 0));
 
-    const beforeHarry = requested.length;
-    await loader.ensureStage("harry");
-    expect(loader.isStageSettled("harry")).toBe(true);
-    expect(requested.length).toBe(beforeHarry);
+    const beforeLab = requested.length;
+    await loader.ensureStage("labyrinth");
+    expect(loader.isStageSettled("labyrinth")).toBe(true);
+    expect(requested.length).toBe(beforeLab);
 
     loader.dispose();
   });
@@ -487,6 +554,30 @@ describe("Overhaul Lazy Loader (overhaulAssets.ts)", () => {
     await loader.ensureStage("bertie");
     expect(loader.isStageSettled("bertie")).toBe(true);
     expect(loader.images.bertie).toBeDefined();
+
+    // Rollout #2 stages (chase -> harry -> ivy -> kewpie) strictly respect LRU eviction & Kewpie split-atlas release
+    await loader.ensureStage("chase");
+    await loader.ensureStage("harry");
+    expect(loader.getLoadedStages()).toEqual(["chase", "harry"]);
+    const chaseImg = loader.images["chase-actors"];
+    expect(chaseImg).toBeDefined();
+    await loader.ensureStage("ivy");
+    expect(loader.getLoadedStages()).toEqual(["harry", "ivy"]);
+    expect(loader.images["chase-actors"]).toBeUndefined();
+    expect((chaseImg as unknown as ImageLike).src).toBe("");
+    await loader.ensureStage("kewpie");
+    expect(loader.getLoadedStages()).toEqual(["ivy", "kewpie"]);
+    expect(loader.images.kewpie).toBeDefined();
+    expect(loader.images["kewpie-f2"]).toBeDefined();
+    const kewpieF2Img = loader.images["kewpie-f2"];
+    // pinStages enforces maxLoadedStages cap even if >2 stages are passed
+    loader.pinStages(["bertie", "charlie", "desi"]);
+    await loader.ensureStage("bertie");
+    await loader.ensureStage("charlie");
+    expect(loader.getLoadedStages()).toEqual(["bertie", "charlie"]);
+    expect(loader.images.kewpie).toBeUndefined();
+    expect(loader.images["kewpie-f2"]).toBeUndefined();
+    expect((kewpieF2Img as unknown as ImageLike).src).toBe("");
 
     // dispose() releases every loaded image
     const activeLoaded = Object.values(loader.images).filter(Boolean) as unknown as ImageLike[];
@@ -646,21 +737,23 @@ describe("Fixed-60Hz FX Trackers (syncFxFromState) & Sprite FX Cap", () => {
     expect(fx.sprites.length).toBe(MAX_FX_SPRITES);
   });
 
-  test("Levels 2-5 boss clip selectors never snap back into phantom extra throw/roar after final volley shot", () => {
+  test("Levels 2-5 & 7-9 boss clip selectors never snap into phantom volleys, guard text mirroring, and prioritize Kewpie transform", () => {
     const checkNoPhantom = (
       label: string,
+      bossId: BossId,
       pattern: "juggle" | "wave" | "fan",
       enraged: boolean,
-      beat: number,
       stride: number,
       count: number,
       idleClip: string,
-      select: (b: ReturnType<typeof createBoss>["boss"]) => { clipId: string },
+      select: (b: ReturnType<typeof createBoss>["boss"]) => { clipId: string; mirror?: boolean },
+      form = 0,
     ) => {
-      const b = createBoss(getBoss("charlie"), createHealth()).boss;
+      const b = createBoss(getBoss(bossId), createHealth()).boss;
       b.phase = "active";
       b.pattern = pattern;
       b.enraged = enraged;
+      b.form = form;
       b.spawned = count;
       b.flash = 0;
       let enteredIdle = false;
@@ -678,45 +771,123 @@ describe("Fixed-60Hz FX Trackers (syncFxFromState) & Sprite FX Cap", () => {
       expect(enteredIdle, `${label} never transitioned to ${idleClip}`).toBe(true);
     };
 
-    checkNoPhantom("charlie wave", "wave", false, 24, 24, 3, "charlie_idle", (b) =>
+    checkNoPhantom("charlie wave", "charlie", "wave", false, 24, 3, "charlie_idle", (b) =>
       selectCharlieBossClip(b, 24, 100, 0, false),
     );
-    checkNoPhantom("charlie juggle enraged", "juggle", true, 18, 18, 4, "charlie_idle", (b) =>
+    checkNoPhantom("charlie juggle enraged", "charlie", "juggle", true, 18, 4, "charlie_idle", (b) =>
       selectCharlieBossClip(b, 18, 100, 0, false),
     );
-    checkNoPhantom("desi wave enraged", "wave", true, 18, 24, 4, "desi_idle", (b) =>
+    checkNoPhantom("desi wave enraged", "desi", "wave", true, 24, 4, "desi_idle", (b) =>
       selectDesiBossClip(b, 18, 100, 0, false),
     );
-    checkNoPhantom("tippi fan", "fan", false, 24, 42, 3, "tippi_idle", (b) =>
+    checkNoPhantom("tippi fan", "tippi", "fan", false, 42, 3, "tippi_idle", (b) =>
       selectTippiBossClip(b, 24, 100, 0, false),
     );
-    checkNoPhantom("tippi juggle", "juggle", false, 24, 24, 3, "tippi_idle", (b) =>
+    checkNoPhantom("tippi juggle", "tippi", "juggle", false, 24, 3, "tippi_idle", (b) =>
       selectTippiBossClip(b, 24, 100, 0, false),
     );
-    checkNoPhantom("bessie fan", "fan", false, 24, 42, 3, "bessie_idle", (b) =>
+    checkNoPhantom("bessie fan", "bessie", "fan", false, 42, 3, "bessie_idle", (b) =>
       selectBessieBossClip(b, 24, 100, 0, false),
     );
-    checkNoPhantom("bessie wave enraged", "wave", true, 18, 24, 4, "bessie_idle", (b) =>
+    checkNoPhantom("bessie wave enraged", "bessie", "wave", true, 24, 4, "bessie_idle", (b) =>
       selectBessieBossClip(b, 18, 100, 0, false),
     );
+    checkNoPhantom("harry juggle", "harry", "juggle", false, 26, 3, "harry_idle", (b) =>
+      selectHarryBossClip(b, 26, 100, 0, false),
+    );
+    checkNoPhantom("harry juggle enraged", "harry", "juggle", true, 19, 4, "harry_idle", (b) =>
+      selectHarryBossClip(b, 19, 100, 0, false),
+    );
+    checkNoPhantom("ivy fan", "ivy", "fan", false, 42, 3, "ivy_idle", (b) =>
+      selectIvyBossClip(b, 24, 100, 0, false),
+    );
+    checkNoPhantom("kewpie f1 juggle", "kewpie", "juggle", false, 25, 3, "kewpie_f1_idle", (b) =>
+      selectKewpieBossClip(b, 25, 100, 0, false),
+      0,
+    );
+    checkNoPhantom("kewpie f1 fan", "kewpie", "fan", false, 42, 3, "kewpie_f1_idle", (b) =>
+      selectKewpieBossClip(b, 25, 100, 0, false),
+      0,
+    );
+    checkNoPhantom("kewpie f2 juggle enraged", "kewpie", "juggle", true, 18, 4, "kewpie_f2_idle", (b) =>
+      selectKewpieBossClip(b, 18, 100, 0, false),
+      1,
+    );
+
+    // Harry hook wrench-release offset (`pf - 29` on pf=29..41) & un-mirrored charge retreat (`subPhase === 1`)
+    const hb = createBoss(getBoss("harry"), createHealth()).boss;
+    hb.phase = "active";
+    hb.pattern = "hook";
+    hb.pf = 15;
+    expect(selectHarryBossClip(hb, 26, 10, 0, false)).toEqual({ clipId: "harry_hook_pull", tick: 14, mirror: false });
+    hb.pf = 29;
+    expect(selectHarryBossClip(hb, 26, 10, 0, false)).toEqual({ clipId: "harry_juggle_throw", tick: 0, mirror: false });
+    hb.pf = 35;
+    expect(selectHarryBossClip(hb, 26, 10, 0, false)).toEqual({ clipId: "harry_juggle_throw", tick: 6, mirror: false });
+    hb.pf = 50;
+    expect(selectHarryBossClip(hb, 26, 10, 0, false)).toEqual({ clipId: "harry_idle", tick: 10, mirror: false });
+    hb.pattern = "charge";
+    hb.subPhase = 0;
+    hb.pf = 12;
+    expect(selectHarryBossClip(hb, 26, 10, 0, false).mirror).toBe(false);
+    hb.subPhase = 1;
+    expect(selectHarryBossClip(hb, 26, 10, 0, false).mirror).toBe(false);
+
+    // Ivy rain & swoop (safe mirror on swoop retreat)
+    const ib = createBoss(getBoss("ivy"), createHealth()).boss;
+    ib.phase = "active";
+    ib.pattern = "rain";
+    ib.pf = 10;
+    expect(selectIvyBossClip(ib, 24, 10, 0, false).clipId).toBe("ivy_cast");
+    ib.pf = 40;
+    expect(selectIvyBossClip(ib, 24, 10, 0, false).clipId).toBe("ivy_idle");
+    ib.pattern = "swoop";
+    ib.subPhase = 1;
+    expect(selectIvyBossClip(ib, 24, 10, 0, false)).toEqual({ clipId: "ivy_swoop_fly", tick: 39, mirror: true });
+
+    // Kewpie transform priority even when `flash=8` and `enrageRecoil=10` fire simultaneously at 55% HP!
+    const kb = createBoss(getBoss("kewpie"), createHealth()).boss;
+    kb.phase = "transform";
+    kb.form = 1;
+    kb.enraged = true;
+    kb.flash = 8;
+    for (let pf = 0; pf <= 75; pf++) {
+      kb.pf = pf;
+      const sel = selectKewpieBossClip(kb, 18, 100, 10, false);
+      expect(sel.clipId).toBe("kewpie_transform");
+      expect(sel.mirror).toBe(false);
+    }
+    // Kewpie Form 2 charge retreat (`subPhase === 1`) strictly forbids horizontal mirroring ("KEWPIE" shirt!)
+    kb.phase = "active";
+    kb.flash = 0;
+    kb.pattern = "charge";
+    kb.subPhase = 0;
+    kb.pf = 10;
+    expect(selectKewpieBossClip(kb, 18, 100, 0, false)).toEqual({ clipId: "kewpie_f2_charge_run", tick: 9, mirror: false });
+    kb.subPhase = 1;
+    expect(selectKewpieBossClip(kb, 18, 100, 0, false)).toEqual({ clipId: "kewpie_f2_idle", tick: 100, mirror: false });
   });
 });
 
-describe("Interactive Gallery (/play?gallery=1), Headless Levels 2-5 Smoke & version.json", () => {
-  test("gallery renders all 5 pages + strip mode cleanly, clamps initialPage, and maps stages per page", () => {
+describe("Interactive Gallery (/play?gallery=1), Headless Stages 2-9 Smoke & version.json", () => {
+  test("gallery renders all 6 pages + strip mode cleanly, obeys <= 2 stage LRU cap, and strictly accesses only page-pinned atlases", () => {
     const ctx = mockCtx();
     const F: Fonts = { display: "serif", hand: "sans-serif" };
 
-    expect(GALLERY_PAGES).toBe(5);
+    expect(GALLERY_PAGES).toBe(6);
     expect(galleryStagesForPage(0)).toEqual(["bertie"]);
     expect(galleryStagesForPage(2)).toEqual(["bertie"]);
     expect(galleryStagesForPage(3)).toEqual(["charlie", "desi"]);
     expect(galleryStagesForPage(4)).toEqual(["tippi", "bessie"]);
+    expect(galleryStagesForPage(5)).toEqual(["harry", "ivy"]);
+    for (let p = 0; p < GALLERY_PAGES; p++) {
+      expect(galleryStagesForPage(p).length).toBeLessThanOrEqual(2);
+    }
 
     // Page clamping for malformed/out-of-bounds ?page= query values
     expect(createGalleryState(null, false, -5).page).toBe(0);
     expect(createGalleryState(null, false, Number.NaN).page).toBe(0);
-    expect(createGalleryState(null, false, 3).page).toBe(3);
+    expect(createGalleryState(null, false, 5).page).toBe(5);
     expect(createGalleryState(null, false, 99).page).toBe(GALLERY_PAGES - 1);
 
     const st = createGalleryState(null, false);
@@ -724,6 +895,22 @@ describe("Interactive Gallery (/play?gallery=1), Headless Levels 2-5 Smoke & ver
     for (let p = 0; p < GALLERY_PAGES; p++) {
       st.page = p;
       stepGallery(st);
+      // Stage-scoped Proxy throws if drawGallery touches any atlas outside SHARED ∪ galleryStagesForPage(p)!
+      const allowed = new Set<string>([
+        ...SHARED_OVERHAUL_KEYS,
+        ...galleryStagesForPage(p).flatMap((s) => STAGE_OVERHAUL_KEYS[s] ?? []),
+      ]);
+      const scopedOvl = new Proxy({} as OverhaulImages, {
+        get(_target, prop) {
+          if (typeof prop !== "string") return undefined;
+          if (!allowed.has(prop)) {
+            throw new Error(`Gallery page ${p + 1} accessed un-pinned atlas "${prop}"`);
+          }
+          const dim = OVERHAUL_DIMS[prop as OverhaulAtlasKey];
+          return dim ? ({ naturalWidth: dim.w, naturalHeight: dim.h, width: dim.w, height: dim.h } as HTMLImageElement) : undefined;
+        },
+      });
+      expect(() => drawGallery(ctx, st, scopedOvl, F, "abc1234")).not.toThrow();
       expect(() => drawGallery(ctx, st, {}, F, "abc1234")).not.toThrow();
     }
 
@@ -741,7 +928,7 @@ describe("Interactive Gallery (/play?gallery=1), Headless Levels 2-5 Smoke & ver
     expect(() => drawGallery(ctx, dashStrip, {}, F, "abc1234")).not.toThrow();
   });
 
-  test("headless drawGame smoke renders Levels 2-5 Room, BossCard, Boss & Fatality (fatal + lesser) with overhaul atlases", () => {
+  test("headless drawGame smoke renders Stage 6 Chase & Levels 2-5, 7-9 populated scenes (reducedFlashing ON & OFF)", () => {
     const ctx = mockCtx();
     const F: Fonts = { display: "serif", hand: "sans-serif" };
     const fakeOvl: OverhaulImages = {};
@@ -750,35 +937,155 @@ describe("Interactive Gallery (/play?gallery=1), Headless Levels 2-5 Smoke & ver
       fakeOvl[k] = { naturalWidth: dim.w, naturalHeight: dim.h, width: dim.w, height: dim.h } as HTMLImageElement;
     }
 
-    const stages: readonly BossId[] = ["charlie", "desi", "tippi", "bessie"];
-    for (const st of stages) {
+    // Stage 6 Chase: active drive (cars, telegraph, pickups, ram, shield) + scripted Tow Truck crash
+    for (const reduced of [false, true]) {
       const fx = createFx();
-      const g = createGame(42, defaultSave(), { initialStage: st, unlockAll: true });
-
-      // Room scene
-      g.scene = "room";
-      g.stageId = st;
-      g.play = { kind: "room", state: createRoom(getLevel(st), createHealth()) };
+      const save = defaultSave();
+      save.settings.reducedFlashing = reduced;
+      const g = createGame(42, save, { initialStage: "chase", unlockAll: true });
+      g.scene = "chase";
+      g.stageId = "chase";
+      const cs = createChase(42, 0);
+      cs.ramFrames = 6;
+      cs.nitroFrames = 12;
+      cs.shield = 1;
+      cs.cars = [
+        { id: 1, lane: 0, x: 510, y: 420, speed: 8, color: 0, telegraph: 0, knocked: 0 },
+        { id: 2, lane: 3, x: 1410, y: -120, speed: 8, color: 2, telegraph: 24, knocked: 0 },
+      ];
+      cs.pickups = [
+        { id: 1, kind: "shield", lane: 1, x: 810, y: 500 },
+        { id: 2, kind: "nitro", lane: 2, x: 1110, y: 650 },
+      ];
+      g.play = { kind: "chase", state: cs };
       expect(() => drawGame(ctx, g, {}, fx, F, 30, new Set(), fakeOvl, "abc1234")).not.toThrow();
 
-      // BossCard scene
-      g.scene = "bossCard";
-      g.play = { kind: "boss", state: createBoss(getBoss(st), createHealth()) };
-      expect(() => drawGame(ctx, g, {}, fx, F, 45, new Set(), fakeOvl, "abc1234")).not.toThrow();
-
-      // Boss scene
-      g.scene = "boss";
+      cs.phase = "crash";
+      cs.phaseFrames = 55;
+      cs.crashed = true;
+      cs.towX = 1120;
+      cs.towY = cs.playerY;
       expect(() => drawGame(ctx, g, {}, fx, F, 60, new Set(), fakeOvl, "abc1234")).not.toThrow();
+    }
 
-      // Fatality (3-panel fatal + lesser KO)
-      g.scene = "finisher";
-      g.lastBossId = st;
-      g.result = "fatal";
-      g.sf = 260;
-      expect(() => drawGame(ctx, g, {}, fx, F, 90, new Set(), fakeOvl, "abc1234")).not.toThrow();
-      g.result = "lesser";
-      g.sf = 30;
-      expect(() => drawGame(ctx, g, {}, fx, F, 95, new Set(), fakeOvl, "abc1234")).not.toThrow();
+    const stages: readonly BossId[] = ["charlie", "desi", "tippi", "bessie", "harry", "ivy", "kewpie"];
+    for (const st of stages) {
+      for (const reduced of [false, true]) {
+        const fx = createFx();
+        const save = defaultSave();
+        save.settings.reducedFlashing = reduced;
+        const g = createGame(42, save, { initialStage: st, unlockAll: true });
+
+        // Populated Room scene (active enemies, both Docker variants on Ivy, active Ivy perch lobWind!)
+        g.scene = "room";
+        g.stageId = st;
+        const room = createRoom(getLevel(st), createHealth());
+        const enemyKind =
+          st === "harry"
+            ? "mechanic"
+            : st === "ivy"
+              ? "docker"
+              : st === "kewpie"
+                ? "sailor"
+                : st === "charlie"
+                  ? "kitchen"
+                  : st === "desi"
+                    ? "tenant"
+                    : st === "tippi"
+                      ? "patron"
+                      : "bouncer";
+        room.enemies = [
+          {
+            id: 0,
+            kind: enemyKind,
+            x: 680,
+            y: 1200,
+            vx: 2,
+            vy: 0,
+            facing: "right",
+            state: "approach",
+            sf: 8,
+            hp: createHealth(30),
+            throwCool: 100,
+            throwFirst: false,
+            stuck: 0,
+            detour: 0,
+            detourDir: 1,
+            lastX: 680,
+            lastY: 1200,
+            walkT: 24,
+            hitFlash: 4,
+          },
+          {
+            id: 1,
+            kind: enemyKind,
+            x: 1220,
+            y: 1260,
+            vx: -2,
+            vy: 0,
+            facing: "left",
+            state: "swing",
+            sf: 6,
+            hp: createHealth(30),
+            throwCool: 100,
+            throwFirst: false,
+            stuck: 0,
+            detour: 0,
+            detourDir: 1,
+            lastX: 1220,
+            lastY: 1260,
+            walkT: 40,
+            hitFlash: 0,
+          },
+        ];
+        if (st === "ivy") room.lobWind = 15;
+        g.play = { kind: "room", state: room };
+        expect(() => drawGame(ctx, g, {}, fx, F, 30, new Set(), fakeOvl, "abc1234")).not.toThrow();
+
+        // BossCard scene
+        g.scene = "bossCard";
+        const bs = createBoss(getBoss(st), createHealth());
+        g.play = { kind: "boss", state: bs };
+        expect(() => drawGame(ctx, g, {}, fx, F, 45, new Set(), fakeOvl, "abc1234")).not.toThrow();
+
+        // Boss fight scene (exercise Harry winch hook, Ivy rain targets, Kewpie Form 0 + transform + Form 1!)
+        g.scene = "boss";
+        bs.phase = "fight";
+        if (st === "harry") {
+          bs.boss.hookActive = true;
+          bs.boss.hookX = 820;
+          bs.boss.hookY = 175;
+        } else if (st === "ivy") {
+          bs.boss.rainTargets = [480, 960, 1440];
+        }
+        expect(() => drawGame(ctx, g, {}, fx, F, 60, new Set(), fakeOvl, "abc1234")).not.toThrow();
+
+        if (st === "kewpie") {
+          bs.boss.phase = "transform";
+          bs.boss.form = 1;
+          bs.boss.enraged = true;
+          bs.boss.pf = 35;
+          expect(() => drawGame(ctx, g, {}, fx, F, 70, new Set(), fakeOvl, "abc1234")).not.toThrow();
+
+          bs.boss.phase = "active";
+          bs.boss.pattern = "charge";
+          bs.boss.subPhase = 0;
+          bs.boss.pf = 14;
+          expect(() => drawGame(ctx, g, {}, fx, F, 80, new Set(), fakeOvl, "abc1234")).not.toThrow();
+        }
+
+        // Fatality (3-panel fatal pre-pop & post-pop + lesser KO)
+        g.scene = "finisher";
+        g.lastBossId = st;
+        g.result = "fatal";
+        g.sf = 260;
+        expect(() => drawGame(ctx, g, {}, fx, F, 90, new Set(), fakeOvl, "abc1234")).not.toThrow();
+        g.sf = 340;
+        expect(() => drawGame(ctx, g, {}, fx, F, 92, new Set(), fakeOvl, "abc1234")).not.toThrow();
+        g.result = "lesser";
+        g.sf = 30;
+        expect(() => drawGame(ctx, g, {}, fx, F, 95, new Set(), fakeOvl, "abc1234")).not.toThrow();
+      }
     }
   });
 

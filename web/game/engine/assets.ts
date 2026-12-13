@@ -26,9 +26,9 @@ export const STAGE_ASSETS = {
   tippi: ["letter-tippi.png", "ens-patrons.png"],
   bessie: ["letter-bessie.png", "ens-bouncer.png"],
   chase: [],
-  harry: ["harry-a.png", "harry-b.png", "letter-harry.png", "ens-mechanics.png", "prop-muffler.png"],
-  ivy: ["ivy-a.png", "ivy-b.png", "letter-ivy.png", "ens-dockers.png", "prop-lamp.png"],
-  kewpie: ["kewpie-a.png", "kewpie-b.png", "letter-kewpie.png", "ens-sailors.png"],
+  harry: ["letter-harry.png", "ens-mechanics.png"],
+  ivy: ["letter-ivy.png", "ens-dockers.png"],
+  kewpie: ["letter-kewpie.png", "ens-sailors.png"],
   labyrinth: [],
 } as const satisfies Record<StageId, readonly string[]>;
 

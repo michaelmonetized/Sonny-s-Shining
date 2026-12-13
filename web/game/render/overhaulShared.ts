@@ -1,5 +1,5 @@
 /**
- * Shared overhaul rendering primitives for Levels 1-5:
+ * Shared overhaul rendering primitives for Levels 1-9 (Bertie..Kewpie + Stage 6 Chase):
  * - Pure deterministic 0 Hz `reducedFlashing` ambient/catchable modulation helpers (unit-tested over 180 ticks)
  * - Shared room pickups & floor hazards (`puddle`, `glass`, `hotdog`, `pie`) from `fx-shared` (survives Stage 1 LRU eviction)
  * - Unified `drawStageProjectile` with dynamic runtime `catchable` rim halo & upright non-tumbling wave/bass/bowling orientation
@@ -17,6 +17,10 @@ export const OVERHAULED_STAGES: ReadonlySet<StageId> = new Set<StageId>([
   "desi",
   "tippi",
   "bessie",
+  "chase",
+  "harry",
+  "ivy",
+  "kewpie",
 ]);
 
 export function isOverhauledStage(stageId: StageId): boolean {
@@ -113,6 +117,21 @@ const STAGE_PROJ_SPECS: Readonly<Partial<Record<StageId, Readonly<Record<string,
     gold: { atlas: "level5-props", frameId: "proj_gold_record", h: 74, mode: "tray", goldHalo: true },
     glass: { atlas: "level5-props", frameId: "proj_glass_clear", h: 70, mode: "spin" },
     stiletto: { atlas: "patron-actors", frameId: "proj_stiletto", h: 68, mode: "spin" },
+  },
+  harry: {
+    muffler: { atlas: "level7-props", frameId: "proj_muffler", h: 78, mode: "spin" },
+    wrench: { atlas: "level7-props", frameId: "proj_wrench", h: 68, mode: "spin" },
+  },
+  ivy: {
+    lamp: { atlas: "level8-props", frameId: "proj_lamp", h: 82, mode: "spin" },
+    pearl: { atlas: "level8-props", frameId: "proj_pearl", h: 52, mode: "upright" },
+    gold: { atlas: "level8-props", frameId: "proj_gold_heirloom", h: 78, mode: "spin", goldHalo: true },
+  },
+  kewpie: {
+    pin: { atlas: "level9-props", frameId: "proj_pin", h: 78, mode: "spin" },
+    gold: { atlas: "level9-props", frameId: "proj_gold_pin", h: 82, mode: "spin", goldHalo: true },
+    shaker: { atlas: "level9-props", frameId: "proj_spiked_ball", h: 80, mode: "spin" },
+    smoke: { atlas: "level9-props", frameId: "proj_smoke", h: 80, mode: "sway" },
   },
 };
 

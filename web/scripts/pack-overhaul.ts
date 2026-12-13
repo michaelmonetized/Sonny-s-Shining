@@ -502,7 +502,7 @@ async function extractSprite(spec: ExtractSpec): Promise<CutSprite> {
   };
 }
 
-/** Shelf bin-packer enforcing hard <= 2048x2048 texture cap! */
+/** First-Fit shelf bin-packer enforcing hard <= 2048x2048 texture cap! */
 async function packAtlas(
   atlasKey: string,
   specs: ExtractSpec[],
@@ -519,32 +519,37 @@ async function packAtlas(
   for (const s of specs) {
     sprites.push(await extractSprite(s));
   }
-  // Sort tallest first for tight shelf packing
+  // Sort tallest first, widest second for tight First-Fit shelf packing
   const sorted = [...sprites].sort((a, b) => b.h - a.h || b.w - a.w);
   const pad = 4;
-  let curX = pad;
-  let curY = pad;
-  let rowH = 0;
+  const shelves: Array<{ y: number; h: number; curX: number }> = [];
+  let nextY = pad;
   let usedW = 0;
   const placed: Array<{ s: CutSprite; x: number; y: number }> = [];
 
   for (const s of sorted) {
-    if (curX + s.w + pad > maxW) {
-      curX = pad;
-      curY += rowH + pad;
-      rowH = 0;
+    let targetShelf: { y: number; h: number; curX: number } | null = null;
+    for (const sh of shelves) {
+      if (s.h <= sh.h && sh.curX + s.w + pad <= maxW) {
+        targetShelf = sh;
+        break;
+      }
     }
-    if (curY + s.h + pad > maxH) {
-      throw new Error(`Atlas ${atlasKey} exceeded ${maxW}x${maxH} at sprite ${s.id} (${s.w}x${s.h})`);
+    if (!targetShelf) {
+      if (pad + s.w + pad > maxW || nextY + s.h + pad > maxH) {
+        throw new Error(`Atlas ${atlasKey} exceeded ${maxW}x${maxH} at sprite ${s.id} (${s.w}x${s.h})`);
+      }
+      targetShelf = { y: nextY, h: s.h, curX: pad };
+      shelves.push(targetShelf);
+      nextY += s.h + pad;
     }
-    placed.push({ s, x: curX, y: curY });
-    curX += s.w + pad;
-    if (curX > usedW) usedW = curX;
-    if (s.h > rowH) rowH = s.h;
+    placed.push({ s, x: targetShelf.curX, y: targetShelf.y });
+    targetShelf.curX += s.w + pad;
+    if (targetShelf.curX > usedW) usedW = targetShelf.curX;
   }
 
   const atlasW = Math.min(maxW, Math.ceil(usedW / 8) * 8);
-  const atlasH = Math.min(maxH, Math.ceil((curY + rowH + pad) / 8) * 8);
+  const atlasH = Math.min(maxH, Math.ceil(nextY / 8) * 8);
 
   const webpBuf = await sharp({
     create: { width: atlasW, height: atlasH, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
@@ -1447,15 +1452,19 @@ const level5PropSpecs: ExtractSpec[] = [
 atlases["charlie"] = await packAtlas("charlie", charlieSpecs);
 atlases["level2-actors"] = await packAtlas("level2-actors", level2ActorSpecs);
 atlases["level2-props"] = await packAtlas("level2-props", level2PropSpecs);
+imgCache.clear();
 atlases["desi"] = await packAtlas("desi", desiSpecs);
 atlases["level3-actors"] = await packAtlas("level3-actors", level3ActorSpecs);
 atlases["level3-props"] = await packAtlas("level3-props", level3PropSpecs);
+imgCache.clear();
 atlases["tippi"] = await packAtlas("tippi", tippiSpecs);
 atlases["patron-actors"] = await packAtlas("patron-actors", patronActorSpecs);
 atlases["level4-props"] = await packAtlas("level4-props", level4PropSpecs);
+imgCache.clear();
 atlases["bessie"] = await packAtlas("bessie", bessieSpecs);
 atlases["level5-actors"] = await packAtlas("level5-actors", level5ActorSpecs);
 atlases["level5-props"] = await packAtlas("level5-props", level5PropSpecs);
+imgCache.clear();
 
 // Pack Levels 2-5 painted room walls, baked seamless floors/brick & boss arenas
 async function packWallCropped(key: string, file: string, leftFrac: number, topFrac: number, widthFrac: number, heightFrac: number) {
@@ -1498,6 +1507,475 @@ atlases["level5-bg-room-wall"] = await packWallCropped("level5-bg-room-wall", "l
 atlases["level5-bg-room-floor"] = await packOpaqueImage("level5-bg-room-floor", await bakeLevel5BallroomFloor());
 atlases["level5-bg-boss"] = await packBossArena("level5-bg-boss", "level5_bg_boss_arena.png");
 
+/* ================================================================ STAGE 6 (CHASE) & LEVELS 7-9 ATLASES */
+
+/** Stage 6: seamless 1920x540 overhead midnight wet asphalt avenue, Art Deco stone sidewalks & yellow lane dashes. */
+async function bakeChaseRoadTile(): Promise<Buffer> {
+  const W = 1920;
+  const H = 540;
+  const { hash2, noise } = makePeriodicNoise(W, H);
+  const raw = Buffer.alloc(W * H * 3);
+  const ROAD_L = 400;
+  const ROAD_R = 1520;
+  const SW_L = 328;
+  const SW_R = 1592;
+  const DIVIDERS = [680, 960, 1240];
+
+  for (let y = 0; y < H; y++) {
+    const swRow = Math.floor(y / 90);
+    const swLy = y % 90;
+    const dashY = y % 108;
+    const isDash = dashY < 50;
+    for (let x = 0; x < W; x++) {
+      const brush = noise(x, y, 36, 18, 601) * 16 + noise(x, y, 120, 48, 607) * 8 + noise(x, y, 320, 108, 613) * 4;
+      let r = 21;
+      let g = 25;
+      let b = 38;
+
+      if (x < SW_L || x >= SW_R) {
+        // Midnight alley/rooftop void margins under scrolling painted Art Deco rooftops
+        r = 20 + brush * 0.25;
+        g = 24 + brush * 0.25;
+        b = 38 + brush * 0.35;
+      } else if (x < ROAD_L || x >= ROAD_R) {
+        // Art Deco concrete sidewalks (328..400 & 1520..1592) with crisp curb ink border
+        const curbInk = x <= SW_L + 3 || x >= SW_R - 4 || x >= ROAD_L - 4 && x < ROAD_L || x >= ROAD_R && x < ROAD_R + 4;
+        const curbLip = (x >= ROAD_L - 10 && x < ROAD_L - 4) || (x >= ROAD_R + 4 && x < ROAD_R + 10);
+        const slabSeam = swLy <= 2;
+        if (curbInk) {
+          r = 16;
+          g = 14;
+          b = 14;
+        } else if (slabSeam) {
+          r = 76;
+          g = 73;
+          b = 68;
+        } else {
+          const slabTint = hash2(x < 960 ? 0 : 1, swRow, 617) * 14;
+          const lift = curbLip ? 24 : 0;
+          r = 136 + slabTint + lift + brush * 0.65;
+          g = 132 + slabTint + lift + brush * 0.62;
+          b = 122 + slabTint + lift + brush * 0.58;
+        }
+      } else {
+        // Wet midnight asphalt avenue (400..1520)
+        const onDivider = isDash && DIVIDERS.some((dx) => Math.abs(x - dx) <= 3);
+        const onDividerInk = isDash && DIVIDERS.some((dx) => Math.abs(x - dx) === 4 || (Math.abs(x - dx) <= 4 && (dashY === 0 || dashY === 49)));
+        const curbShadow = Math.min(x - ROAD_L, ROAD_R - 1 - x) < 18 ? -10 : 0;
+        // Subtle darker worn tire tracks in each of the 4 lanes (540, 820, 1100, 1380)
+        const laneWear = [540, 820, 1100, 1380].some((lx) => Math.abs(Math.abs(x - lx) - 24) < 10) ? -6 : 0;
+        const sheen = Math.max(0, 1 - Math.pow((x - 960) / 560, 2)) * 10;
+        if (onDivider) {
+          r = 242 + brush * 0.25;
+          g = 194 + brush * 0.2;
+          b = 76 + brush * 0.15;
+        } else if (onDividerInk) {
+          r = 18;
+          g = 15;
+          b = 14;
+        } else {
+          r = 46 + curbShadow + laneWear + sheen + brush * 0.55;
+          g = 50 + curbShadow + laneWear + sheen + brush * 0.55;
+          b = 60 + curbShadow + laneWear + sheen * 1.15 + brush * 0.65;
+        }
+      }
+      const idx = (y * W + x) * 3;
+      raw[idx] = Math.max(10, Math.min(248, Math.round(r)));
+      raw[idx + 1] = Math.max(10, Math.min(238, Math.round(g)));
+      raw[idx + 2] = Math.max(10, Math.min(240, Math.round(b)));
+    }
+  }
+  return sharp(raw, { raw: { width: W, height: H, channels: 3 } }).png().toBuffer();
+}
+
+/** Level 7: seamless 1920x480 painted gouache industrial chop-shop concrete hangar slabs with oil wear & moonlight pool. */
+async function bakeLevel7HangarFloor(): Promise<Buffer> {
+  const W = 1920;
+  const H = 480;
+  const { hash2, noise } = makePeriodicNoise(W, H);
+  const raw = Buffer.alloc(W * H * 3);
+  const slabW = 240;
+  const slabH = 120;
+  for (let y = 0; y < H; y++) {
+    const sy = Math.floor(y / slabH);
+    const ly = y % slabH;
+    for (let x = 0; x < W; x++) {
+      const sx = Math.floor(x / slabW);
+      const lx = x % slabW;
+      const brush = noise(x, y, 24, 12, 701) * 18 + noise(x, y, 80, 32, 709) * 10 + noise(x, y, 240, 80, 719) * 5;
+      const wob = Math.round(noise(x, y, 96, 48, 727) * 1.4);
+      const seam = lx + wob <= 2 || ly + wob <= 2;
+      const slabTint = hash2(sx, sy, 733) * 14;
+      const cd = Math.abs(x - 960) / 960;
+      const moon = Math.max(0, 1 - cd * cd * 1.35) * 20;
+      const safetyStripe = Math.abs(x - 240) < 10 || Math.abs(x - 1680) < 10;
+      let r: number;
+      let g: number;
+      let b: number;
+      if (seam) {
+        r = 46 + brush * 0.2;
+        g = 49 + brush * 0.2;
+        b = 53 + brush * 0.22;
+      } else if (safetyStripe) {
+        r = 186 + brush * 0.5;
+        g = 148 + brush * 0.45;
+        b = 62 + brush * 0.35;
+      } else {
+        const base = 104 + slabTint + brush * 0.65;
+        r = base * 0.98 + moon * 0.9;
+        g = base * 1.0 + moon * 0.95;
+        b = base * 1.04 + moon * 1.15;
+      }
+      const idx = (y * W + x) * 3;
+      raw[idx] = Math.max(18, Math.min(220, Math.round(r)));
+      raw[idx + 1] = Math.max(18, Math.min(220, Math.round(g)));
+      raw[idx + 2] = Math.max(20, Math.min(228, Math.round(b)));
+    }
+  }
+  return sharp(raw, { raw: { width: W, height: H, channels: 3 } }).png().toBuffer();
+}
+
+/** Level 8: seamless 1920x480 weathered dark harbor timber wharf planks with rusty iron bolt heads & salty sheen. */
+async function bakeLevel8WharfFloor(): Promise<Buffer> {
+  const W = 1920;
+  const H = 480;
+  const { hash2, noise } = makePeriodicNoise(W, H);
+  const raw = Buffer.alloc(W * H * 3);
+  const plankH = 40;
+  const plankW = 320;
+  for (let y = 0; y < H; y++) {
+    const row = Math.floor(y / plankH);
+    const ly = y % plankH;
+    const xOff = (row % 2) * 160;
+    for (let x = 0; x < W; x++) {
+      const sx = (x + xOff) % W;
+      const col = Math.floor(sx / plankW);
+      const lx = sx % plankW;
+      const grain = noise(x, y, 14, 56, 809) * 18 + noise(x, y, 48, 120, 811) * 10;
+      const seam = ly <= 2 || lx <= 2;
+      const nail = (lx > 10 && lx < 16 || lx > plankW - 16 && lx < plankW - 10) && (ly > 9 && ly < 15 || ly > plankH - 15 && ly < plankH - 9);
+      const pVar = hash2(col, row, 821) * 20;
+      const cd = Math.abs(x - 960) / 960;
+      const lamp = 1 - cd * cd * 0.34;
+      let r: number;
+      let g: number;
+      let b: number;
+      if (seam) {
+        r = 22;
+        g = 18;
+        b = 16;
+      } else if (nail) {
+        r = 38;
+        g = 36;
+        b = 38;
+      } else {
+        r = (98 + pVar + grain) * (0.82 + lamp * 0.3);
+        g = (78 + pVar * 0.8 + grain * 0.8) * (0.82 + lamp * 0.28);
+        b = (60 + pVar * 0.65 + grain * 0.65) * (0.85 + lamp * 0.28);
+      }
+      const idx = (y * W + x) * 3;
+      raw[idx] = Math.max(12, Math.min(198, Math.round(r)));
+      raw[idx + 1] = Math.max(10, Math.min(176, Math.round(g)));
+      raw[idx + 2] = Math.max(10, Math.min(164, Math.round(b)));
+    }
+  }
+  return sharp(raw, { raw: { width: W, height: H, channels: 3 } }).png().toBuffer();
+}
+
+/** Level 9: seamless 1920x480 ten-lane polished maple bowling yacht deck (x=140..1762) with teak gutters & port/starboard brass-and-mahogany rails (x=0..120 & 1800..1920). */
+async function bakeLevel9YachtFloor(): Promise<Buffer> {
+  const W = 1920;
+  const H = 480;
+  const { hash2, noise } = makePeriodicNoise(W, H);
+  const raw = Buffer.alloc(W * H * 3);
+  for (let y = 0; y < H; y++) {
+    const postY = y % 120;
+    const isStanchion = postY >= 50 && postY <= 68;
+    const arrowY = y % 240;
+    for (let x = 0; x < W; x++) {
+      const grain = noise(x, y, 96, 12, 907) * 14 + noise(x, y, 240, 32, 911) * 7;
+      let r = 82;
+      let g = 46;
+      let b = 26;
+
+      if (x < 120 || x >= 1800) {
+        // Varnished mahogany & brass yacht deck railing flanking the 10-lane bowling floor
+        const distIn = x < 120 ? x : 1919 - x;
+        const ink = distIn <= 4 || distIn >= 115 || distIn === 28 || distIn === 86;
+        const brassRail = distIn > 28 && distIn < 44 || (isStanchion && distIn >= 22 && distIn <= 54);
+        if (ink) {
+          r = 16;
+          g = 11;
+          b = 8;
+        } else if (brassRail) {
+          r = 216 + grain * 0.5;
+          g = 166 + grain * 0.4;
+          b = 72 + grain * 0.3;
+        } else if (distIn < 28) {
+          // Midnight ocean sliver outside gunwale
+          r = 22 + grain * 0.25;
+          g = 34 + grain * 0.3;
+          b = 58 + grain * 0.4;
+        } else {
+          // Polished teak gunwale rail
+          r = 104 + grain * 0.65;
+          g = 56 + grain * 0.45;
+          b = 30 + grain * 0.35;
+        }
+      } else if (x >= 140 && x < 1762) {
+        const rel = x - 140;
+        const lane = Math.floor(rel / 164);
+        const lx = rel % 164;
+        if (lane < 10 && lx < 146) {
+          const strip = Math.floor(lx / 14.6);
+          const stripTint = hash2(lane * 13 + strip, 1, 919) * 14;
+          const border = lx <= 1 || lx >= 144;
+          // Classic dark bowling lane triangle arrow centered at lx = 73, arrowY = 110..136
+          const dy = arrowY - 110;
+          const inArrow = dy >= 0 && dy <= 24 && Math.abs(lx - 73) <= dy * 0.48;
+          const sheen = 1 - Math.pow((x - 960) / 860, 2) * 0.22;
+          if (border) {
+            r = 118;
+            g = 82;
+            b = 42;
+          } else if (inArrow) {
+            r = 74;
+            g = 40;
+            b = 22;
+          } else {
+            const alt = lane % 2 === 0 ? 6 : -6;
+            r = (224 + alt + stripTint + grain * 0.8) * sheen;
+            g = (186 + alt + stripTint * 0.85 + grain * 0.68) * sheen;
+            b = (118 + alt * 0.6 + stripTint * 0.6 + grain * 0.5) * sheen;
+          }
+        } else {
+          // Recessed dark teak gutter between lanes
+          const gutterCenter = Math.abs(lx - 155) < 5 ? -10 : 0;
+          r = 68 + gutterCenter + grain * 0.35;
+          g = 38 + gutterCenter + grain * 0.25;
+          b = 22 + gutterCenter + grain * 0.2;
+        }
+      } else {
+        // Teak apron transition between gunwale and outer lane
+        r = 88 + grain * 0.5;
+        g = 52 + grain * 0.38;
+        b = 28 + grain * 0.28;
+      }
+      const idx = (y * W + x) * 3;
+      raw[idx] = Math.max(10, Math.min(246, Math.round(r)));
+      raw[idx + 1] = Math.max(8, Math.min(224, Math.round(g)));
+      raw[idx + 2] = Math.max(6, Math.min(182, Math.round(b)));
+    }
+  }
+  return sharp(raw, { raw: { width: W, height: H, channels: 3 } }).png().toBuffer();
+}
+
+// --- STAGE 6: THE MIDNIGHT CHASE (green chroma protects pink limo fins; magenta chroma protects rooftops/props!) ---
+const chaseActorSpecs: ExtractSpec[] = [
+  { id: "chase_taxi_0", src: "chase_vehicles_props.png", box: gridBox(4, 2, 0, 0), chroma: "green", targetH: 184, pivot: "center" },
+  { id: "chase_taxi_ram", src: "chase_vehicles_props.png", box: gridBox(4, 2, 1, 0), chroma: "green", targetH: 210, refH: 184, pivot: "center", keepSmall: true },
+  { id: "chase_limo_0", src: "chase_vehicles_props.png", box: gridBox(4, 2, 2, 0), chroma: "green", targetH: 236, pivot: "center" },
+  { id: "chase_tow_truck", src: "chase_vehicles_props.png", box: gridBox(4, 2, 3, 0), chroma: "green", targetH: 164, pivot: "center", keepSmall: true },
+  { id: "chase_car_0", src: "chase_vehicles_props.png", box: gridBox(4, 2, 0, 1), chroma: "green", targetH: 176, pivot: "center" },
+  { id: "chase_car_1", src: "chase_vehicles_props.png", box: gridBox(4, 2, 1, 1), chroma: "green", targetH: 176, pivot: "center" },
+  { id: "chase_car_2", src: "chase_vehicles_props.png", box: gridBox(4, 2, 2, 1), chroma: "green", targetH: 176, pivot: "center" },
+  { id: "chase_car_3", src: "chase_vehicles_props.png", box: gridBox(4, 2, 3, 1), chroma: "green", targetH: 176, pivot: "center" },
+  { id: "chase_roof_0", src: "chase_rooftops_and_fg.png", box: gridBox(4, 2, 0, 0), chroma: "magenta", targetH: 235, pivot: "center" },
+  { id: "chase_roof_1", src: "chase_rooftops_and_fg.png", box: gridBox(4, 2, 1, 0), chroma: "magenta", targetH: 235, pivot: "center" },
+  { id: "chase_pickup_shield", src: "chase_rooftops_and_fg.png", box: gridBox(4, 2, 2, 0), chroma: "magenta", targetH: 96, pivot: "center", keepSmall: true },
+  { id: "chase_pickup_nitro", src: "chase_rooftops_and_fg.png", box: gridBox(4, 2, 3, 0), chroma: "magenta", targetH: 96, pivot: "center", keepSmall: true },
+  { id: "chase_hydrant", src: "chase_rooftops_and_fg.png", box: gridBox(4, 2, 0, 1), chroma: "magenta", targetH: 52, pivot: "center" },
+  { id: "chase_streetlamp", src: "chase_rooftops_and_fg.png", box: gridBox(4, 2, 1, 1), chroma: "magenta", targetH: 88, pivot: "center" },
+  { id: "chase_fg_left", src: "chase_rooftops_and_fg.png", box: gridBox(4, 2, 2, 1), chroma: "magenta", targetH: 280, pivot: "bottomLeft" },
+  { id: "chase_fg_right", src: "chase_rooftops_and_fg.png", box: gridBox(4, 2, 3, 1), chroma: "magenta", targetH: 280, pivot: "bottomRight" },
+];
+
+// --- LEVEL 7: HARRY'S HOLY HAULERS (TEXT GUARD: ALL Harry poses carry forward "HARRY" -> ZERO flipX, allowMirror: false!) ---
+const HARRY_H = 365;
+const harrySpecs: ExtractSpec[] = [
+  { id: "harry_idle_0", src: "harry_boss_idle_windup.png", box: gridBox(4, 2, 0, 0), chroma: "magenta", targetH: HARRY_H, maxW: 520, pivot: "sole" },
+  { id: "harry_idle_1", src: "harry_boss_idle_windup.png", box: gridBox(4, 2, 1, 0), chroma: "magenta", targetH: Math.round(HARRY_H * 0.92), refH: HARRY_H, maxW: 520, pivot: "sole" },
+  { id: "harry_idle_2", src: "harry_boss_idle_windup.png", box: gridBox(4, 2, 2, 0), chroma: "magenta", targetH: HARRY_H, maxW: 540, pivot: "sole" },
+  { id: "harry_idle_3", src: "harry_boss_idle_windup.png", box: gridBox(4, 2, 3, 0), chroma: "magenta", targetH: HARRY_H, maxW: 520, pivot: "sole" },
+  { id: "harry_juggle_wind_0", src: "harry_boss_idle_windup.png", box: gridBox(4, 2, 0, 1), chroma: "magenta", targetH: Math.round(HARRY_H * 1.04), refH: HARRY_H, maxW: 540, pivot: "sole", keepSmall: true },
+  { id: "harry_juggle_wind_1", src: "harry_boss_idle_windup.png", box: gridBox(4, 2, 1, 1), chroma: "magenta", targetH: Math.round(HARRY_H * 1.06), refH: HARRY_H, maxW: 540, pivot: "sole", keepSmall: true },
+  { id: "harry_hook_wind", src: "harry_boss_idle_windup.png", box: gridBox(4, 2, 2, 1), chroma: "magenta", targetH: Math.round(HARRY_H * 1.12), refH: HARRY_H, maxW: 520, pivot: "sole", keepSmall: true },
+  // Patched charge windup & distinct opposite-leg lunge stride with crystal-clear "HARRY" chest patch!
+  { id: "harry_charge_wind", src: "harry_charge_patch.png", box: [0.01, 0.02, 0.49, 0.98], chroma: "magenta", targetH: Math.round(HARRY_H * 0.90), refH: HARRY_H, maxW: 540, pivot: "sole" },
+  { id: "harry_throw", src: "harry_boss_attacks_reactions.png", box: gridBox(4, 2, 0, 0), chroma: "magenta", targetH: HARRY_H, maxW: 540, pivot: "sole", keepSmall: true },
+  { id: "harry_hook_pull", src: "harry_boss_attacks_reactions.png", box: gridBox(4, 2, 1, 0), chroma: "magenta", targetH: Math.round(HARRY_H * 1.10), refH: HARRY_H, maxW: 520, pivot: "sole", keepSmall: true },
+  { id: "harry_charge_0", src: "harry_boss_attacks_reactions.png", box: gridBox(4, 2, 2, 0), chroma: "magenta", targetH: Math.round(HARRY_H * 0.90), refH: HARRY_H, maxW: 550, pivot: "sole" },
+  { id: "harry_charge_1", src: "harry_charge_patch.png", box: [0.49, 0.02, 0.99, 0.98], chroma: "magenta", targetH: Math.round(HARRY_H * 0.88), refH: HARRY_H, maxW: 550, pivot: "sole" },
+  { id: "harry_hurt", src: "harry_boss_attacks_reactions.png", box: gridBox(4, 2, 0, 1), chroma: "magenta", targetH: HARRY_H, maxW: 540, pivot: "sole", keepSmall: true },
+  { id: "harry_enrage", src: "harry_boss_attacks_reactions.png", box: gridBox(4, 2, 1, 1), chroma: "magenta", targetH: HARRY_H, maxW: 540, pivot: "sole", keepSmall: true },
+  { id: "harry_ko", src: "harry_boss_attacks_reactions.png", box: gridBox(4, 2, 2, 1), chroma: "magenta", targetH: Math.round(HARRY_H * 0.88), refH: HARRY_H, maxW: 540, pivot: "sole", keepSmall: true },
+  { id: "harry_winch_wrapped", src: "harry_boss_attacks_reactions.png", box: gridBox(4, 2, 3, 1), chroma: "magenta", targetH: HARRY_H, maxW: 480, pivot: "sole" },
+  // Dedicated RIGHT-FACING Boss Card portrait with forward "HARRY" + Fatality #7 Panel 3 comic deli-chip stack!
+  { id: "harry_card_right", src: "harry_extras.png", box: gridBox(2, 2, 0, 0), chroma: "magenta", targetH: HARRY_H, maxW: 540, pivot: "sole" },
+  { id: "harry_chop_stack", src: "harry_extras.png", box: gridBox(2, 2, 1, 0), chroma: "magenta", targetH: 310, maxW: 420, pivot: "sole", keepSmall: true },
+];
+
+const MECHANIC_H = 250;
+const level7ActorSpecs: ExtractSpec[] = [
+  { id: "mechanic_idle", src: "mechanic_sheet.png", box: gridBox(4, 2, 0, 0), chroma: "magenta", targetH: MECHANIC_H, maxW: 440, pivot: "sole" },
+  { id: "mechanic_walk_0", src: "mechanic_sheet.png", box: gridBox(4, 2, 1, 0), chroma: "magenta", targetH: MECHANIC_H, maxW: 440, pivot: "sole" },
+  { id: "mechanic_walk_1", src: "mechanic_sheet.png", box: gridBox(4, 2, 2, 0), chroma: "magenta", targetH: MECHANIC_H, maxW: 440, pivot: "sole" },
+  { id: "mechanic_walk_front", src: "mechanic_sheet.png", box: gridBox(4, 2, 3, 0), chroma: "magenta", targetH: MECHANIC_H, maxW: 440, pivot: "sole" },
+  { id: "mechanic_windup", src: "mechanic_sheet.png", box: gridBox(4, 2, 0, 1), chroma: "magenta", targetH: Math.round(MECHANIC_H * 1.06), refH: MECHANIC_H, maxW: 480, pivot: "sole" },
+  { id: "mechanic_swing", src: "mechanic_sheet.png", box: gridBox(4, 2, 1, 1), chroma: "magenta", targetH: Math.round(MECHANIC_H * 0.94), refH: MECHANIC_H, maxW: 520, pivot: "sole", keepSmall: true },
+  { id: "mechanic_throw_wind", src: "mechanic_sheet.png", box: gridBox(4, 2, 2, 1), chroma: "magenta", targetH: MECHANIC_H, maxW: 480, pivot: "sole" },
+  { id: "mechanic_hurt", src: "mechanic_sheet.png", box: gridBox(4, 2, 3, 1), chroma: "magenta", targetH: MECHANIC_H, maxW: 480, pivot: "sole", keepSmall: true },
+];
+
+const level7PropSpecs: ExtractSpec[] = [
+  { id: "prop_car_wreck", src: "level7_props_and_fg.png", box: gridBox(4, 2, 0, 0), chroma: "magenta", targetH: 185, pivot: "sole" },
+  { id: "prop_tire_stack", src: "level7_props_and_fg.png", box: gridBox(4, 2, 1, 0), chroma: "magenta", targetH: 165, pivot: "sole" },
+  { id: "prop_oil_slick", src: "level7_props_and_fg.png", box: gridBox(4, 2, 2, 0), chroma: "magenta", targetH: 96, pivot: "center", keepSmall: true },
+  { id: "prop_spark_wire_0", src: "level7_props_and_fg.png", box: gridBox(4, 2, 3, 0), chroma: "magenta", targetH: 112, pivot: "center", keepSmall: true },
+  { id: "prop_spark_wire_1", src: "level7_props_and_fg.png", box: gridBox(4, 2, 0, 1), chroma: "magenta", targetH: 142, refH: 112, pivot: "center", keepSmall: true },
+  { id: "proj_muffler", src: "level7_props_and_fg.png", box: gridBox(4, 2, 1, 1), chroma: "magenta", targetH: 110, pivot: "center" },
+  { id: "l7_fg_left", src: "level7_props_and_fg.png", box: gridBox(4, 2, 2, 1), chroma: "magenta", targetH: 295, pivot: "bottomLeft", keepSmall: true },
+  { id: "l7_fg_right", src: "level7_props_and_fg.png", box: gridBox(4, 2, 3, 1), chroma: "magenta", targetH: 295, pivot: "bottomRight", keepSmall: true },
+  { id: "prop_winch_hook", src: "harry_extras.png", box: gridBox(2, 2, 0, 1), chroma: "magenta", targetH: 132, pivot: "sole" },
+  { id: "proj_wrench", src: "harry_extras.png", box: gridBox(2, 2, 1, 1), chroma: "magenta", targetH: 102, pivot: "center" },
+];
+
+// --- LEVEL 8: IVY'S ILLUMINATING IMPORTS (TEXT GUARD: prop_container carries "IMPORTS" -> NEVER mirrored!) ---
+const IVY_H = 380;
+const ivySpecs: ExtractSpec[] = [
+  { id: "ivy_idle_0", src: "ivy_boss_idle_windup.png", box: gridBox(4, 2, 0, 0), chroma: "magenta", targetH: IVY_H, maxW: 500, pivot: "sole" },
+  { id: "ivy_idle_1", src: "ivy_boss_idle_windup.png", box: gridBox(4, 2, 1, 0), chroma: "magenta", targetH: Math.round(IVY_H * 0.97), refH: IVY_H, maxW: 500, pivot: "sole" },
+  { id: "ivy_idle_2", src: "ivy_boss_idle_windup.png", box: gridBox(4, 2, 2, 0), chroma: "magenta", targetH: IVY_H, maxW: 520, pivot: "sole" },
+  { id: "ivy_rain_wind", src: "ivy_boss_idle_windup.png", box: gridBox(4, 2, 3, 0), chroma: "magenta", targetH: Math.round(IVY_H * 1.04), refH: IVY_H, maxW: 560, pivot: "sole" },
+  { id: "ivy_fan_wind", src: "ivy_boss_idle_windup.png", box: gridBox(4, 2, 0, 1), chroma: "magenta", targetH: IVY_H, maxW: 540, pivot: "sole" },
+  { id: "ivy_swoop_wind", src: "ivy_boss_idle_windup.png", box: gridBox(4, 2, 1, 1), chroma: "magenta", targetH: Math.round(IVY_H * 0.96), refH: IVY_H, maxW: 560, pivot: "sole" },
+  { id: "ivy_cast_follow", src: "ivy_boss_idle_windup.png", box: gridBox(4, 2, 2, 1), chroma: "magenta", targetH: IVY_H, maxW: 560, pivot: "sole" },
+  { id: "ivy_tower_lob", src: "ivy_boss_idle_windup.png", box: gridBox(4, 2, 3, 1), chroma: "magenta", targetH: Math.round(IVY_H * 1.04), refH: IVY_H, maxW: 540, pivot: "sole" },
+  { id: "ivy_cast", src: "ivy_boss_attacks_reactions.png", box: gridBox(4, 2, 0, 0), chroma: "magenta", targetH: IVY_H, maxW: 560, pivot: "sole" },
+  { id: "ivy_swoop_0", src: "ivy_boss_attacks_reactions.png", box: gridBox(4, 2, 1, 0), chroma: "magenta", targetH: Math.round(IVY_H * 0.88), refH: IVY_H, maxW: 560, pivot: "sole" },
+  { id: "ivy_swoop_1", src: "ivy_boss_attacks_reactions.png", box: gridBox(4, 2, 2, 0), chroma: "magenta", targetH: Math.round(IVY_H * 0.86), refH: IVY_H, maxW: 560, pivot: "sole" },
+  { id: "ivy_hurt", src: "ivy_boss_attacks_reactions.png", box: gridBox(4, 2, 3, 0), chroma: "magenta", targetH: IVY_H, maxW: 560, pivot: "sole", keepSmall: true },
+  { id: "ivy_enrage", src: "ivy_boss_attacks_reactions.png", box: gridBox(4, 2, 0, 1), chroma: "magenta", targetH: Math.round(IVY_H * 1.04), refH: IVY_H, maxW: 560, pivot: "sole" },
+  { id: "ivy_ko", src: "ivy_boss_attacks_reactions.png", box: gridBox(4, 2, 1, 1), chroma: "magenta", targetH: Math.round(IVY_H * 0.82), refH: IVY_H, maxW: 520, pivot: "sole", keepSmall: true },
+  { id: "ivy_lamp_head", src: "ivy_boss_attacks_reactions.png", box: gridBox(4, 2, 2, 1), chroma: "magenta", targetH: IVY_H, maxW: 480, pivot: "sole" },
+  { id: "ivy_lamp_glow", src: "ivy_boss_attacks_reactions.png", box: gridBox(4, 2, 3, 1), chroma: "magenta", targetH: Math.round(IVY_H * 1.06), refH: IVY_H, maxW: 520, pivot: "sole", keepSmall: true, stripHalo: true },
+];
+
+const DOCKER_H = 270;
+const level8ActorSpecs: ExtractSpec[] = [
+  { id: "docker_idle", src: "docker_sheet.png", box: gridBox(4, 2, 0, 0), chroma: "magenta", targetH: DOCKER_H, maxW: 440, pivot: "sole" },
+  { id: "docker_walk_0", src: "docker_sheet.png", box: gridBox(4, 2, 1, 0), chroma: "magenta", targetH: DOCKER_H, maxW: 440, pivot: "sole" },
+  { id: "docker_walk_1", src: "docker_sheet.png", box: gridBox(4, 2, 2, 0), chroma: "magenta", targetH: DOCKER_H, maxW: 440, pivot: "sole" },
+  { id: "docker_walk_front", src: "docker_sheet.png", box: gridBox(4, 2, 3, 0), chroma: "magenta", targetH: DOCKER_H, maxW: 440, pivot: "sole" },
+  { id: "docker_windup", src: "docker_sheet.png", box: gridBox(4, 2, 0, 1), chroma: "magenta", targetH: DOCKER_H, maxW: 460, pivot: "sole" },
+  { id: "docker_swing", src: "docker_sheet.png", box: gridBox(4, 2, 1, 1), chroma: "magenta", targetH: DOCKER_H, maxW: 520, pivot: "sole" },
+  { id: "docker_throw_wind", src: "docker_sheet.png", box: gridBox(4, 2, 2, 1), chroma: "magenta", targetH: Math.round(DOCKER_H * 1.06), refH: DOCKER_H, maxW: 480, pivot: "sole" },
+  { id: "docker_hurt", src: "docker_sheet.png", box: gridBox(4, 2, 3, 1), chroma: "magenta", targetH: DOCKER_H, maxW: 480, pivot: "sole", flipX: true, keepSmall: true },
+  // Ensemble #7 Variant 1: Slate-grey overalls Walrus with dual iron cargo hooks!
+  { id: "docker2_idle", src: "docker_variant_sheet.png", box: gridBox(2, 2, 0, 0), chroma: "magenta", targetH: DOCKER_H, maxW: 440, pivot: "sole" },
+  { id: "docker2_walk", src: "docker_variant_sheet.png", box: gridBox(2, 2, 1, 0), chroma: "magenta", targetH: DOCKER_H, maxW: 460, pivot: "sole" },
+  { id: "docker2_swing", src: "docker_variant_sheet.png", box: gridBox(2, 2, 0, 1), chroma: "magenta", targetH: DOCKER_H, maxW: 520, pivot: "sole", keepSmall: true },
+  { id: "docker2_hurt", src: "docker_variant_sheet.png", box: gridBox(2, 2, 1, 1), chroma: "magenta", targetH: DOCKER_H, maxW: 480, pivot: "sole", keepSmall: true },
+];
+
+const level8PropSpecs: ExtractSpec[] = [
+  { id: "prop_container", src: "level8_props_and_fg.png", box: gridBox(4, 2, 0, 0), chroma: "magenta", targetH: 225, pivot: "sole" },
+  { id: "prop_luxury_car", src: "level8_props_and_fg.png", box: gridBox(4, 2, 1, 0), chroma: "magenta", targetH: 180, pivot: "sole" },
+  { id: "proj_lamp", src: "level8_props_and_fg.png", box: gridBox(4, 2, 2, 0), chroma: "magenta", targetH: 120, pivot: "center", keepSmall: true },
+  { id: "proj_pearl", src: "level8_props_and_fg.png", box: gridBox(4, 2, 3, 0), chroma: "magenta", targetH: 88, pivot: "center" },
+  { id: "proj_gold_heirloom", src: "level8_props_and_fg.png", box: gridBox(4, 2, 0, 1), chroma: "magenta", targetH: 112, pivot: "center", keepSmall: true },
+  { id: "prop_wharf_lamp", src: "level8_props_and_fg.png", box: gridBox(4, 2, 1, 1), chroma: "magenta", targetH: 255, pivot: "sole" },
+  { id: "l8_fg_left", src: "level8_props_and_fg.png", box: gridBox(4, 2, 2, 1), chroma: "magenta", targetH: 280, pivot: "bottomLeft" },
+  { id: "l8_fg_right", src: "level8_props_and_fg.png", box: gridBox(4, 2, 3, 1), chroma: "magenta", targetH: 295, pivot: "bottomRight" },
+];
+
+// --- LEVEL 9: KEWPIE'S KICKING KLIPPER (green chroma protects pink pig & cummerbund; split into kewpie F1+Transform + kewpie-f2 F2+Fatality!) ---
+const KEWPIE_H = 360;
+const kewpieF1Specs: ExtractSpec[] = [
+  { id: "kewpie_f1_idle_0", src: "kewpie_f1_sheet.png", box: gridBox(4, 2, 0, 0), chroma: "green", targetH: KEWPIE_H, maxW: 520, pivot: "sole" },
+  { id: "kewpie_f1_idle_1", src: "kewpie_f1_sheet.png", box: gridBox(4, 2, 1, 0), chroma: "green", targetH: Math.round(KEWPIE_H * 0.96), refH: KEWPIE_H, maxW: 520, pivot: "sole", keepSmall: true },
+  { id: "kewpie_f1_juggle_wind", src: "kewpie_f1_sheet.png", box: gridBox(4, 2, 2, 0), chroma: "green", targetH: Math.round(KEWPIE_H * 1.04), refH: KEWPIE_H, maxW: 520, pivot: "sole" },
+  { id: "kewpie_f1_throw", src: "kewpie_f1_sheet.png", box: gridBox(4, 2, 3, 0), chroma: "green", targetH: KEWPIE_H, maxW: 540, pivot: "sole", keepSmall: true },
+  { id: "kewpie_f1_slide_wind", src: "kewpie_f1_sheet.png", box: gridBox(4, 2, 0, 1), chroma: "green", targetH: Math.round(KEWPIE_H * 0.90), refH: KEWPIE_H, maxW: 540, pivot: "sole" },
+  { id: "kewpie_f1_slide_release", src: "kewpie_f1_sheet.png", box: gridBox(4, 2, 1, 1), chroma: "green", targetH: Math.round(KEWPIE_H * 0.92), refH: KEWPIE_H, maxW: 550, pivot: "sole", keepSmall: true },
+  { id: "kewpie_f1_fan_wind", src: "kewpie_f1_sheet.png", box: gridBox(4, 2, 2, 1), chroma: "green", targetH: KEWPIE_H, maxW: 520, pivot: "sole", keepSmall: true },
+  { id: "kewpie_f1_hurt", src: "kewpie_f1_sheet.png", box: gridBox(4, 2, 3, 1), chroma: "green", targetH: KEWPIE_H, maxW: 540, pivot: "sole", keepSmall: true },
+  // 2-frame non-looping tuxedo-rip transformation (75f total -> reveals Form 2 "KEWPIE" shirt -> allowMirror: false!)
+  { id: "kewpie_transform_0", src: "kewpie_f2_idle_transform.png", box: gridBox(4, 2, 0, 0), chroma: "green", targetH: KEWPIE_H, maxW: 540, pivot: "sole", keepSmall: true },
+  { id: "kewpie_transform_1", src: "kewpie_f2_idle_transform.png", box: gridBox(4, 2, 1, 0), chroma: "green", targetH: Math.round(KEWPIE_H * 1.04), refH: KEWPIE_H, maxW: 540, pivot: "sole", keepSmall: true },
+];
+
+const kewpieF2Specs: ExtractSpec[] = [
+  // ALL Form 2 poses natively face LEFT with forward "KEWPIE" shirt -> ZERO flipX, allowMirror: false!
+  { id: "kewpie_f2_idle_0", src: "kewpie_f2_idle_transform.png", box: gridBox(4, 2, 3, 0), chroma: "green", targetH: KEWPIE_H, maxW: 540, pivot: "sole", keepSmall: true },
+  { id: "kewpie_f2_idle_1", src: "kewpie_f2_idle_transform.png", box: gridBox(4, 2, 0, 1), chroma: "green", targetH: Math.round(KEWPIE_H * 0.96), refH: KEWPIE_H, maxW: 540, pivot: "sole" },
+  { id: "kewpie_f2_juggle_wind", src: "kewpie_f2_idle_transform.png", box: gridBox(4, 2, 1, 1), chroma: "green", targetH: Math.round(KEWPIE_H * 1.06), refH: KEWPIE_H, maxW: 540, pivot: "sole" },
+  { id: "kewpie_f2_charge_wind", src: "kewpie_f2_idle_transform.png", box: gridBox(4, 2, 2, 1), chroma: "green", targetH: Math.round(KEWPIE_H * 0.88), refH: KEWPIE_H, maxW: 550, pivot: "sole" },
+  { id: "kewpie_f2_slide_wind", src: "kewpie_f2_idle_transform.png", box: gridBox(4, 2, 3, 1), chroma: "green", targetH: Math.round(KEWPIE_H * 0.88), refH: KEWPIE_H, maxW: 550, pivot: "sole" },
+  { id: "kewpie_f2_throw", src: "kewpie_f2_attacks_reactions.png", box: gridBox(4, 2, 0, 0), chroma: "green", targetH: KEWPIE_H, maxW: 550, pivot: "sole", keepSmall: true },
+  { id: "kewpie_f2_slide_throw", src: "kewpie_f2_attacks_reactions.png", box: gridBox(4, 2, 1, 0), chroma: "green", targetH: Math.round(KEWPIE_H * 0.90), refH: KEWPIE_H, maxW: 550, pivot: "sole" },
+  { id: "kewpie_f2_charge_0", src: "kewpie_f2_attacks_reactions.png", box: gridBox(4, 2, 2, 0), chroma: "green", targetH: Math.round(KEWPIE_H * 0.88), refH: KEWPIE_H, maxW: 550, pivot: "sole" },
+  // Patched torn-sleeve opposite-leg charge stride B & crystal-clear "KEWPIE" inflated balloon Fatality #9 gag!
+  { id: "kewpie_f2_charge_1", src: "kewpie_f2_patch.png", box: [0.01, 0.02, 0.50, 0.98], chroma: "green", targetH: Math.round(KEWPIE_H * 0.88), refH: KEWPIE_H, maxW: 560, pivot: "sole" },
+  { id: "kewpie_f2_hurt", src: "kewpie_f2_attacks_reactions.png", box: gridBox(4, 2, 0, 1), chroma: "green", targetH: KEWPIE_H, maxW: 540, pivot: "sole" },
+  { id: "kewpie_f2_ko", src: "kewpie_f2_attacks_reactions.png", box: gridBox(4, 2, 1, 1), chroma: "green", targetH: Math.round(KEWPIE_H * 0.92), refH: KEWPIE_H, maxW: 520, pivot: "sole", keepSmall: true },
+  { id: "kewpie_inflate_0", src: "kewpie_f2_patch.png", box: [0.51, 0.02, 0.99, 0.98], chroma: "green", targetH: Math.round(KEWPIE_H * 1.08), refH: KEWPIE_H, maxW: 560, pivot: "sole" },
+  { id: "kewpie_pop_burst", src: "kewpie_f2_attacks_reactions.png", box: gridBox(4, 2, 3, 1), chroma: "green", targetH: 340, maxW: 480, pivot: "center", keepSmall: true },
+];
+
+const SAILOR_H = 240;
+const level9ActorSpecs: ExtractSpec[] = [
+  { id: "sailor_idle", src: "sailor_sheet.png", box: gridBox(4, 2, 0, 0), chroma: "magenta", targetH: SAILOR_H, maxW: 420, pivot: "sole" },
+  { id: "sailor_walk_0", src: "sailor_sheet.png", box: gridBox(4, 2, 1, 0), chroma: "magenta", targetH: SAILOR_H, maxW: 420, pivot: "sole" },
+  { id: "sailor_walk_1", src: "sailor_sheet.png", box: gridBox(4, 2, 2, 0), chroma: "magenta", targetH: SAILOR_H, maxW: 420, pivot: "sole" },
+  { id: "sailor_walk_front", src: "sailor_sheet.png", box: gridBox(4, 2, 3, 0), chroma: "magenta", targetH: SAILOR_H, maxW: 420, pivot: "sole" },
+  { id: "sailor_windup", src: "sailor_sheet.png", box: gridBox(4, 2, 0, 1), chroma: "magenta", targetH: Math.round(SAILOR_H * 1.06), refH: SAILOR_H, maxW: 440, pivot: "sole" },
+  { id: "sailor_swing", src: "sailor_sheet.png", box: gridBox(4, 2, 1, 1), chroma: "magenta", targetH: Math.round(SAILOR_H * 0.94), refH: SAILOR_H, maxW: 480, pivot: "sole", keepSmall: true },
+  { id: "sailor_throw_wind", src: "sailor_sheet.png", box: gridBox(4, 2, 2, 1), chroma: "magenta", targetH: SAILOR_H, maxW: 440, pivot: "sole" },
+  { id: "sailor_hurt", src: "sailor_sheet.png", box: gridBox(4, 2, 3, 1), chroma: "magenta", targetH: SAILOR_H, maxW: 460, pivot: "sole", keepSmall: true },
+];
+
+const level9PropSpecs: ExtractSpec[] = [
+  { id: "prop_pin_rack", src: "level9_props_and_fg.png", box: gridBox(4, 2, 0, 0), chroma: "magenta", targetH: 175, pivot: "sole" },
+  { id: "prop_fountain", src: "level9_props_and_fg.png", box: gridBox(4, 2, 1, 0), chroma: "magenta", targetH: 205, pivot: "sole", keepSmall: true },
+  { id: "proj_pin", src: "level9_props_and_fg.png", box: gridBox(4, 2, 2, 0), chroma: "magenta", targetH: 108, pivot: "center" },
+  { id: "proj_gold_pin", src: "level9_props_and_fg.png", box: gridBox(4, 2, 3, 0), chroma: "magenta", targetH: 112, pivot: "center", keepSmall: true },
+  { id: "proj_spiked_ball", src: "level9_props_and_fg.png", box: gridBox(4, 2, 0, 1), chroma: "magenta", targetH: 112, pivot: "center" },
+  { id: "proj_smoke", src: "level9_props_and_fg.png", box: gridBox(4, 2, 1, 1), chroma: "magenta", targetH: 116, pivot: "center", keepSmall: true },
+  { id: "l9_fg_left", src: "level9_props_and_fg.png", box: gridBox(4, 2, 2, 1), chroma: "magenta", targetH: 295, pivot: "bottomLeft" },
+  { id: "l9_fg_right", src: "level9_props_and_fg.png", box: gridBox(4, 2, 3, 1), chroma: "magenta", targetH: 295, pivot: "bottomRight" },
+];
+
+// Pack Stage 6 & Levels 7-9 sprite atlases + painted backdrops
+atlases["chase-actors"] = await packAtlas("chase-actors", chaseActorSpecs);
+atlases["chase-bg-road"] = await packOpaqueImage("chase-bg-road", await bakeChaseRoadTile());
+imgCache.clear();
+
+atlases["harry"] = await packAtlas("harry", harrySpecs);
+atlases["level7-actors"] = await packAtlas("level7-actors", level7ActorSpecs);
+atlases["level7-props"] = await packAtlas("level7-props", level7PropSpecs);
+atlases["level7-bg-room-wall"] = await packWallCropped("level7-bg-room-wall", "level7_bg_room_wall.png", 0, 0, 1, 0.945);
+atlases["level7-bg-room-floor"] = await packOpaqueImage("level7-bg-room-floor", await bakeLevel7HangarFloor());
+atlases["level7-bg-boss"] = await packBossArena("level7-bg-boss", "level7_bg_boss_arena.png");
+imgCache.clear();
+
+atlases["ivy"] = await packAtlas("ivy", ivySpecs);
+atlases["level8-actors"] = await packAtlas("level8-actors", level8ActorSpecs);
+atlases["level8-props"] = await packAtlas("level8-props", level8PropSpecs);
+atlases["level8-bg-room-wall"] = await packWallCropped("level8-bg-room-wall", "level8_bg_room_wall.png", 0, 0, 1, 0.86);
+atlases["level8-bg-room-floor"] = await packOpaqueImage("level8-bg-room-floor", await bakeLevel8WharfFloor());
+atlases["level8-bg-boss"] = await packBossArena("level8-bg-boss", "level8_bg_boss_arena.png");
+imgCache.clear();
+
+atlases["kewpie"] = await packAtlas("kewpie", kewpieF1Specs);
+atlases["kewpie-f2"] = await packAtlas("kewpie-f2", kewpieF2Specs);
+atlases["level9-actors"] = await packAtlas("level9-actors", level9ActorSpecs);
+atlases["level9-props"] = await packAtlas("level9-props", level9PropSpecs);
+atlases["level9-bg-room-wall"] = await packWallCropped("level9-bg-room-wall", "level9_bg_room_wall.png", 0, 0, 1, 0.895);
+atlases["level9-bg-room-floor"] = await packOpaqueImage("level9-bg-room-floor", await bakeLevel9YachtFloor());
+atlases["level9-bg-boss"] = await packBossArena("level9-bg-boss", "level9_bg_boss_arena.png");
+imgCache.clear();
+
 const SHARED_KEYS = ["sonny-a", "sonny-b", "fx-shared", "hud-cards", "post-grain"] as const;
 const STAGE_MAP: Record<string, readonly string[]> = {
   bertie: ["bertie", "level1-actors", "level1-props", "level1-bg-room-wall", "level1-bg-room-floor", "level1-bg-boss"],
@@ -1505,6 +1983,10 @@ const STAGE_MAP: Record<string, readonly string[]> = {
   desi: ["desi", "level3-actors", "level3-props", "level3-bg-room-wall", "level3-bg-room-floor", "level3-bg-brick", "level3-bg-boss"],
   tippi: ["tippi", "patron-actors", "level4-props", "level4-bg-room-wall", "level4-bg-room-floor", "level4-bg-boss"],
   bessie: ["bessie", "patron-actors", "level5-actors", "level5-props", "level5-bg-room-wall", "level5-bg-room-floor", "level5-bg-boss"],
+  chase: ["chase-actors", "chase-bg-road"],
+  harry: ["harry", "level7-actors", "level7-props", "level7-bg-room-wall", "level7-bg-room-floor", "level7-bg-boss"],
+  ivy: ["ivy", "level8-actors", "level8-props", "level8-bg-room-wall", "level8-bg-room-floor", "level8-bg-boss"],
+  kewpie: ["kewpie", "kewpie-f2", "level9-actors", "level9-props", "level9-bg-room-wall", "level9-bg-room-floor", "level9-bg-boss"],
 };
 
 // Budget & Mobile RAM report (hard per-atlas cap <= 2048x2048, per-stage disk < 5.2 MB, every 2-stage LRU pair RGBA < 128 MB!)
@@ -1545,7 +2027,7 @@ for (let i = 0; i < stageIds.length; i++) {
   }
 }
 console.log(
-  `\nALL 5 STAGES CDN TOTAL: ${(grandBytes / 1024 / 1024).toFixed(2)} MB across ${Object.keys(atlases).length} WebPs | WORST 2-STAGE LRU PAIR (${worstPairName}): ${(worstPairRgba / 1024 / 1024).toFixed(1)} MB / 128 MB RGBA`,
+  `\nALL ${stageIds.length} STAGES CDN TOTAL: ${(grandBytes / 1024 / 1024).toFixed(2)} MB across ${Object.keys(atlases).length} WebPs | WORST 2-STAGE LRU PAIR (${worstPairName}): ${(worstPairRgba / 1024 / 1024).toFixed(1)} MB / 128 MB RGBA`,
 );
 
 // Emit strongly-typed web/game/render/atlasData.ts
@@ -1573,58 +2055,9 @@ export type OverhaulAtlasKey = keyof typeof OVERHAUL_FILES;
 
 export const OVERHAUL_DIMS: Record<OverhaulAtlasKey, { w: number; h: number }> = ${JSON.stringify(dimsObj, null, 2)};
 
-export const SHARED_OVERHAUL_KEYS: readonly OverhaulAtlasKey[] = [
-  "sonny-a",
-  "sonny-b",
-  "fx-shared",
-  "hud-cards",
-  "post-grain",
-];
+export const SHARED_OVERHAUL_KEYS: readonly OverhaulAtlasKey[] = ${JSON.stringify(SHARED_KEYS, null, 2)};
 
-export const STAGE_OVERHAUL_KEYS: Partial<Record<StageId, readonly OverhaulAtlasKey[]>> = {
-  bertie: [
-    "bertie",
-    "level1-actors",
-    "level1-props",
-    "level1-bg-room-wall",
-    "level1-bg-room-floor",
-    "level1-bg-boss",
-  ],
-  charlie: [
-    "charlie",
-    "level2-actors",
-    "level2-props",
-    "level2-bg-room-wall",
-    "level2-bg-room-floor",
-    "level2-bg-boss",
-  ],
-  desi: [
-    "desi",
-    "level3-actors",
-    "level3-props",
-    "level3-bg-room-wall",
-    "level3-bg-room-floor",
-    "level3-bg-brick",
-    "level3-bg-boss",
-  ],
-  tippi: [
-    "tippi",
-    "patron-actors",
-    "level4-props",
-    "level4-bg-room-wall",
-    "level4-bg-room-floor",
-    "level4-bg-boss",
-  ],
-  bessie: [
-    "bessie",
-    "patron-actors",
-    "level5-actors",
-    "level5-props",
-    "level5-bg-room-wall",
-    "level5-bg-room-floor",
-    "level5-bg-boss",
-  ],
-};
+export const STAGE_OVERHAUL_KEYS: Partial<Record<StageId, readonly OverhaulAtlasKey[]>> = ${JSON.stringify(STAGE_MAP, null, 2)};
 
 export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>> = ${JSON.stringify(framesObj, null, 2)};
 
@@ -2368,6 +2801,312 @@ export const CLIPS: Record<string, ClipDef> = {
   bouncer_swing: { id: "bouncer_swing", atlas: "level5-actors", frames: ["bouncer_swing", "bouncer_guard"], hold: [8, 6], loop: false, allowMirror: true },
   bouncer_hurt: { id: "bouncer_hurt", atlas: "level5-actors", frames: ["bouncer_hurt"], hold: 4, loop: true, allowMirror: true },
   bessie_crowd_dancer: { id: "bessie_crowd_dancer", atlas: "level5-actors", frames: ["bessie_dancer_0", "bessie_dancer_1"], hold: 14, loop: true, allowMirror: false },
+
+  // --- STAGE 6: THE MIDNIGHT CHASE (text-bearing TAXI & HARRY'S strictly allowMirror: false!) ---
+  chase_taxi_drive: { id: "chase_taxi_drive", atlas: "chase-actors", frames: ["chase_taxi_0"], hold: 4, loop: true, allowMirror: false },
+  chase_taxi_ram: { id: "chase_taxi_ram", atlas: "chase-actors", frames: ["chase_taxi_ram", "chase_taxi_0"], hold: [4, 2], loop: true, allowMirror: false },
+  chase_limo: { id: "chase_limo", atlas: "chase-actors", frames: ["chase_limo_0"], hold: 4, loop: true, allowMirror: false },
+  chase_tow_truck: { id: "chase_tow_truck", atlas: "chase-actors", frames: ["chase_tow_truck"], hold: 4, loop: true, allowMirror: false },
+
+  // --- BOSS HARRY & LEVEL 7 CAST (CRITICAL TEXT GUARD: ALL harry_* carry forward "HARRY" -> allowMirror: false!) ---
+  harry_idle: {
+    id: "harry_idle",
+    atlas: "harry",
+    frames: ["harry_idle_0", "harry_idle_1", "harry_idle_2", "harry_idle_3", "harry_idle_2", "harry_idle_1"],
+    hold: 4,
+    loop: true,
+    allowMirror: false,
+  },
+  harry_card_right: {
+    id: "harry_card_right",
+    atlas: "harry",
+    frames: ["harry_card_right"],
+    hold: 10,
+    loop: true,
+    allowMirror: false,
+  },
+  harry_juggle_windup: {
+    id: "harry_juggle_windup",
+    atlas: "harry",
+    frames: ["harry_juggle_wind_0", "harry_juggle_wind_1", "harry_juggle_wind_0", "harry_juggle_wind_1"],
+    hold: [8, 10, 8, 18],
+    loop: false,
+    allowMirror: false,
+  },
+  harry_juggle_throw: {
+    id: "harry_juggle_throw",
+    atlas: "harry",
+    // Duration = 12f exact match to post-volley idle guard (localTick >= 12) & hook wrench-release window!
+    frames: ["harry_throw", "harry_juggle_wind_0", "harry_idle_2"],
+    hold: [5, 4, 3],
+    loop: false,
+    allowMirror: false,
+    events: { 0: "hit" },
+  },
+  harry_hook_windup: {
+    id: "harry_hook_windup",
+    atlas: "harry",
+    frames: ["harry_hook_wind", "harry_hook_pull", "harry_hook_wind"],
+    hold: [14, 10, 18],
+    loop: false,
+    allowMirror: false,
+  },
+  harry_hook_pull: {
+    id: "harry_hook_pull",
+    atlas: "harry",
+    frames: ["harry_hook_pull", "harry_hook_wind"],
+    hold: [8, 6],
+    loop: true,
+    allowMirror: false,
+  },
+  harry_charge_windup: {
+    id: "harry_charge_windup",
+    atlas: "harry",
+    frames: ["harry_charge_wind", "harry_idle_1", "harry_charge_wind"],
+    hold: [12, 8, 24],
+    loop: false,
+    allowMirror: false,
+  },
+  harry_charge_run: {
+    id: "harry_charge_run",
+    atlas: "harry",
+    frames: ["harry_charge_0", "harry_charge_1"],
+    hold: 3,
+    loop: true,
+    allowMirror: false,
+  },
+  harry_hurt: { id: "harry_hurt", atlas: "harry", frames: ["harry_hurt"], hold: 4, loop: false, allowMirror: false },
+  harry_enrage: {
+    id: "harry_enrage",
+    atlas: "harry",
+    frames: ["harry_enrage", "harry_idle_2", "harry_enrage"],
+    hold: [4, 2, 4],
+    loop: false,
+    allowMirror: false,
+    events: { 0: "steam" },
+  },
+  harry_ko: { id: "harry_ko", atlas: "harry", frames: ["harry_ko", "harry_hurt"], hold: [10, 6], loop: true, allowMirror: false },
+  mechanic_idle: { id: "mechanic_idle", atlas: "level7-actors", frames: ["mechanic_idle", "mechanic_walk_front"], hold: [14, 6], loop: true, allowMirror: true },
+  mechanic_walk_side: { id: "mechanic_walk_side", atlas: "level7-actors", frames: ["mechanic_walk_0", "mechanic_walk_1", "mechanic_walk_front", "mechanic_walk_1"], hold: 3, loop: true, allowMirror: true },
+  mechanic_walk_front: { id: "mechanic_walk_front", atlas: "level7-actors", frames: ["mechanic_walk_front", "mechanic_idle", "mechanic_walk_0", "mechanic_idle"], hold: 3, loop: true, allowMirror: true },
+  mechanic_windup: { id: "mechanic_windup", atlas: "level7-actors", frames: ["mechanic_windup"], hold: 4, loop: true, allowMirror: true },
+  mechanic_swing: { id: "mechanic_swing", atlas: "level7-actors", frames: ["mechanic_swing", "mechanic_walk_0"], hold: [6, 6], loop: false, allowMirror: true },
+  mechanic_throw_wind: { id: "mechanic_throw_wind", atlas: "level7-actors", frames: ["mechanic_throw_wind"], hold: 4, loop: true, allowMirror: true },
+  mechanic_hurt: { id: "mechanic_hurt", atlas: "level7-actors", frames: ["mechanic_hurt"], hold: 4, loop: true, allowMirror: true },
+  // 24f period = 2.5 Hz (< 3 Hz accessibility cap; forced to static frame 0 when reducedFlashing ON!)
+  prop_wire_spark: { id: "prop_wire_spark", atlas: "level7-props", frames: ["prop_spark_wire_0", "prop_spark_wire_1"], hold: 12, loop: true, allowMirror: false },
+
+  // --- BOSS IVY & LEVEL 8 CAST (zero text on Ivy; prop_container "IMPORTS" enforced un-mirrored in level8Layer.ts!) ---
+  ivy_idle: {
+    id: "ivy_idle",
+    atlas: "ivy",
+    frames: ["ivy_idle_0", "ivy_idle_1", "ivy_idle_2", "ivy_idle_1"],
+    hold: [10, 6, 8, 6],
+    loop: true,
+    allowMirror: true,
+  },
+  ivy_rain_windup: {
+    id: "ivy_rain_windup",
+    atlas: "ivy",
+    frames: ["ivy_idle_2", "ivy_rain_wind"],
+    hold: [10, 36],
+    loop: false,
+    allowMirror: true,
+  },
+  ivy_fan_windup: {
+    id: "ivy_fan_windup",
+    atlas: "ivy",
+    frames: ["ivy_fan_wind", "ivy_idle_2", "ivy_fan_wind"],
+    hold: [12, 8, 22],
+    loop: false,
+    allowMirror: true,
+  },
+  ivy_swoop_windup: {
+    id: "ivy_swoop_windup",
+    atlas: "ivy",
+    frames: ["ivy_swoop_wind", "ivy_rain_wind", "ivy_swoop_wind"],
+    hold: [12, 8, 24],
+    loop: false,
+    allowMirror: true,
+  },
+  ivy_cast: {
+    id: "ivy_cast",
+    atlas: "ivy",
+    frames: ["ivy_cast", "ivy_cast_follow", "ivy_idle_2"],
+    hold: [6, 6, 6],
+    loop: false,
+    allowMirror: true,
+    events: { 0: "hit" },
+  },
+  ivy_swoop_fly: {
+    id: "ivy_swoop_fly",
+    atlas: "ivy",
+    frames: ["ivy_swoop_0", "ivy_swoop_1"],
+    hold: 4,
+    loop: true,
+    allowMirror: true,
+  },
+  ivy_tower_wind: {
+    id: "ivy_tower_wind",
+    atlas: "ivy",
+    frames: ["ivy_tower_lob"],
+    hold: 6,
+    loop: true,
+    allowMirror: true,
+  },
+  ivy_hurt: { id: "ivy_hurt", atlas: "ivy", frames: ["ivy_hurt"], hold: 4, loop: false, allowMirror: true },
+  ivy_enrage: {
+    id: "ivy_enrage",
+    atlas: "ivy",
+    frames: ["ivy_enrage", "ivy_rain_wind", "ivy_enrage"],
+    hold: [4, 2, 4],
+    loop: false,
+    allowMirror: true,
+    events: { 0: "steam" },
+  },
+  ivy_ko: { id: "ivy_ko", atlas: "ivy", frames: ["ivy_ko", "ivy_hurt"], hold: [10, 6], loop: true, allowMirror: true },
+  docker_idle: { id: "docker_idle", atlas: "level8-actors", frames: ["docker_idle", "docker_walk_front"], hold: [14, 6], loop: true, allowMirror: true },
+  docker_walk_side: { id: "docker_walk_side", atlas: "level8-actors", frames: ["docker_walk_0", "docker_walk_1", "docker_walk_front", "docker_walk_1"], hold: 4, loop: true, allowMirror: true },
+  docker_walk_front: { id: "docker_walk_front", atlas: "level8-actors", frames: ["docker_walk_front", "docker_idle", "docker_walk_0", "docker_idle"], hold: 4, loop: true, allowMirror: true },
+  docker_windup: { id: "docker_windup", atlas: "level8-actors", frames: ["docker_windup"], hold: 4, loop: true, allowMirror: true },
+  docker_swing: { id: "docker_swing", atlas: "level8-actors", frames: ["docker_swing", "docker_walk_0"], hold: [8, 6], loop: false, allowMirror: true },
+  docker_throw_wind: { id: "docker_throw_wind", atlas: "level8-actors", frames: ["docker_throw_wind"], hold: 4, loop: true, allowMirror: true },
+  docker_hurt: { id: "docker_hurt", atlas: "level8-actors", frames: ["docker_hurt"], hold: 4, loop: true, allowMirror: true },
+  docker2_idle: { id: "docker2_idle", atlas: "level8-actors", frames: ["docker2_idle"], hold: 12, loop: true, allowMirror: true },
+  docker2_walk: { id: "docker2_walk", atlas: "level8-actors", frames: ["docker2_walk", "docker2_idle"], hold: 5, loop: true, allowMirror: true },
+  docker2_swing: { id: "docker2_swing", atlas: "level8-actors", frames: ["docker2_swing", "docker2_idle"], hold: [8, 6], loop: false, allowMirror: true },
+  docker2_hurt: { id: "docker2_hurt", atlas: "level8-actors", frames: ["docker2_hurt"], hold: 4, loop: true, allowMirror: true },
+
+  // --- BOSS KEWPIE (FORM 1 TUXEDO + 75f NON-LOOPING TRANSFORM + FORM 2 "KEWPIE" SHIRT) & LEVEL 9 CAST ---
+  kewpie_f1_idle: {
+    id: "kewpie_f1_idle",
+    atlas: "kewpie",
+    frames: ["kewpie_f1_idle_0", "kewpie_f1_idle_1"],
+    hold: [10, 8],
+    loop: true,
+    allowMirror: true,
+  },
+  kewpie_f1_juggle_windup: {
+    id: "kewpie_f1_juggle_windup",
+    atlas: "kewpie",
+    frames: ["kewpie_f1_idle_1", "kewpie_f1_juggle_wind"],
+    hold: [10, 32],
+    loop: false,
+    allowMirror: true,
+  },
+  kewpie_f1_throw: {
+    id: "kewpie_f1_throw",
+    atlas: "kewpie",
+    frames: ["kewpie_f1_throw", "kewpie_f1_juggle_wind", "kewpie_f1_idle_0"],
+    hold: [6, 5, 5],
+    loop: false,
+    allowMirror: true,
+    events: { 0: "hit" },
+  },
+  kewpie_f1_slide_windup: {
+    id: "kewpie_f1_slide_windup",
+    atlas: "kewpie",
+    frames: ["kewpie_f1_slide_wind"],
+    hold: 38,
+    loop: false,
+    allowMirror: true,
+  },
+  kewpie_f1_slide_release: {
+    id: "kewpie_f1_slide_release",
+    atlas: "kewpie",
+    frames: ["kewpie_f1_slide_release", "kewpie_f1_slide_wind"],
+    hold: [14, 16],
+    loop: false,
+    allowMirror: true,
+    events: { 0: "dust" },
+  },
+  kewpie_f1_fan_windup: {
+    id: "kewpie_f1_fan_windup",
+    atlas: "kewpie",
+    frames: ["kewpie_f1_fan_wind"],
+    hold: 40,
+    loop: false,
+    allowMirror: true,
+  },
+  kewpie_f1_hurt: { id: "kewpie_f1_hurt", atlas: "kewpie", frames: ["kewpie_f1_hurt"], hold: 4, loop: false, allowMirror: true },
+  // Exact 75f non-looping transformation (TRANSFORM_FRAMES = 75); frame 2 reveals "KEWPIE" -> allowMirror: false!
+  kewpie_transform: {
+    id: "kewpie_transform",
+    atlas: "kewpie",
+    frames: ["kewpie_transform_0", "kewpie_transform_1"],
+    hold: [34, 41],
+    loop: false,
+    allowMirror: false,
+    events: { 0: "steam" },
+  },
+  // CRITICAL TEXT GUARD: ALL kewpie_f2_* carry forward "KEWPIE" shirt lettering -> allowMirror: false!
+  kewpie_f2_idle: {
+    id: "kewpie_f2_idle",
+    atlas: "kewpie-f2",
+    frames: ["kewpie_f2_idle_0", "kewpie_f2_idle_1"],
+    hold: [8, 8],
+    loop: true,
+    allowMirror: false,
+  },
+  kewpie_f2_juggle_windup: {
+    id: "kewpie_f2_juggle_windup",
+    atlas: "kewpie-f2",
+    frames: ["kewpie_f2_idle_1", "kewpie_f2_juggle_wind"],
+    hold: [8, 28],
+    loop: false,
+    allowMirror: false,
+  },
+  kewpie_f2_throw: {
+    id: "kewpie_f2_throw",
+    atlas: "kewpie-f2",
+    frames: ["kewpie_f2_throw", "kewpie_f2_juggle_wind", "kewpie_f2_idle_0"],
+    hold: [5, 4, 4],
+    loop: false,
+    allowMirror: false,
+    events: { 0: "hit" },
+  },
+  kewpie_f2_slide_windup: {
+    id: "kewpie_f2_slide_windup",
+    atlas: "kewpie-f2",
+    frames: ["kewpie_f2_slide_wind"],
+    hold: 34,
+    loop: false,
+    allowMirror: false,
+  },
+  kewpie_f2_slide_release: {
+    id: "kewpie_f2_slide_release",
+    atlas: "kewpie-f2",
+    frames: ["kewpie_f2_slide_throw", "kewpie_f2_slide_wind"],
+    hold: [14, 16],
+    loop: false,
+    allowMirror: false,
+    events: { 0: "dust" },
+  },
+  kewpie_f2_charge_windup: {
+    id: "kewpie_f2_charge_windup",
+    atlas: "kewpie-f2",
+    frames: ["kewpie_f2_charge_wind", "kewpie_f2_idle_1", "kewpie_f2_charge_wind"],
+    hold: [10, 6, 20],
+    loop: false,
+    allowMirror: false,
+  },
+  kewpie_f2_charge_run: {
+    id: "kewpie_f2_charge_run",
+    atlas: "kewpie-f2",
+    frames: ["kewpie_f2_charge_0", "kewpie_f2_charge_1"],
+    hold: 3,
+    loop: true,
+    allowMirror: false,
+  },
+  kewpie_f2_hurt: { id: "kewpie_f2_hurt", atlas: "kewpie-f2", frames: ["kewpie_f2_hurt"], hold: 4, loop: false, allowMirror: false },
+  kewpie_f2_ko: { id: "kewpie_f2_ko", atlas: "kewpie-f2", frames: ["kewpie_f2_ko", "kewpie_f2_hurt"], hold: [10, 6], loop: true, allowMirror: false },
+  sailor_idle: { id: "sailor_idle", atlas: "level9-actors", frames: ["sailor_idle", "sailor_walk_front"], hold: [14, 6], loop: true, allowMirror: true },
+  sailor_walk_side: { id: "sailor_walk_side", atlas: "level9-actors", frames: ["sailor_walk_0", "sailor_walk_1", "sailor_walk_front", "sailor_walk_1"], hold: 3, loop: true, allowMirror: true },
+  sailor_walk_front: { id: "sailor_walk_front", atlas: "level9-actors", frames: ["sailor_walk_front", "sailor_idle", "sailor_walk_0", "sailor_idle"], hold: 3, loop: true, allowMirror: true },
+  sailor_windup: { id: "sailor_windup", atlas: "level9-actors", frames: ["sailor_windup"], hold: 4, loop: true, allowMirror: true },
+  sailor_swing: { id: "sailor_swing", atlas: "level9-actors", frames: ["sailor_swing", "sailor_walk_0"], hold: [6, 6], loop: false, allowMirror: true },
+  sailor_throw_wind: { id: "sailor_throw_wind", atlas: "level9-actors", frames: ["sailor_throw_wind"], hold: 4, loop: true, allowMirror: true },
+  sailor_hurt: { id: "sailor_hurt", atlas: "level9-actors", frames: ["sailor_hurt"], hold: 4, loop: true, allowMirror: true },
 };
 `;
 

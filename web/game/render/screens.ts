@@ -16,8 +16,11 @@ import { drawBertieCard } from "./bertie";
 import { drawBessieCard } from "./bessie";
 import { drawCharlieCard } from "./charlie";
 import { drawDesiCard } from "./desi";
+import { drawHarryCard } from "./harry";
 import { inputHint, label, lettering, panel, text, type Fonts, type LetterId } from "./hud";
 import { contactShadow, ellipsePath, flat, inked, type Ctx } from "./ink";
+import { drawIvyCard } from "./ivy";
+import { drawKewpieCard } from "./kewpie";
 import { INK, PARCHMENT } from "./palette";
 import { drawBossCutout } from "./roomView";
 import { drawSonnyOverhaul } from "./sonnySprite";
@@ -345,13 +348,16 @@ export function drawBossCard(
   const slide = reduced ? tSlide : easeOutBackCapped(tSlide);
   const x = Math.min(544, 520 + (1 - slide) * -420);
   contactShadow(ctx, x, 990, 150, 20);
-  // Animated overhaul boss portrait on Boss Cards 1-5 (legacy static cutouts removed from play!)
+  // Animated overhaul boss portrait on Boss Cards 1-5 & 7-9 (legacy static cutouts removed from play!)
   const drewCard =
     (bossId === "bertie" && drawBertieCard(ctx, overhaul, x, 990, Math.min(500, def.heightB), g.sf)) ||
     (bossId === "charlie" && drawCharlieCard(ctx, overhaul, x, 990, Math.min(440, def.heightB), g.sf)) ||
     (bossId === "desi" && drawDesiCard(ctx, overhaul, x, 990, Math.min(470, def.heightB), g.sf)) ||
     (bossId === "tippi" && drawTippiCard(ctx, overhaul, x, 990, Math.min(460, def.heightB), g.sf)) ||
-    (bossId === "bessie" && drawBessieCard(ctx, overhaul, x, 990, Math.min(460, def.heightB), g.sf));
+    (bossId === "bessie" && drawBessieCard(ctx, overhaul, x, 990, Math.min(460, def.heightB), g.sf)) ||
+    (bossId === "harry" && drawHarryCard(ctx, overhaul, x, 990, Math.min(460, def.heightB), g.sf)) ||
+    (bossId === "ivy" && drawIvyCard(ctx, overhaul, x, 990, Math.min(465, def.heightB), g.sf)) ||
+    (bossId === "kewpie" && drawKewpieCard(ctx, overhaul, x, 990, Math.min(460, def.heightB), g.sf));
   if (!drewCard) {
     drawBossCutout(ctx, A, bossId, "b", x, 990, Math.min(500, def.heightB), 0, Math.sin(time * 0.06) * 0.01);
   }

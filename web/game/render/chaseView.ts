@@ -4,8 +4,16 @@
  */
 import { CHASE } from "../data/difficulty";
 import type { Assets } from "../engine/assets";
+import type { OverhaulImages } from "../engine/overhaulAssets";
 import type { ChaseState } from "../logic/chase";
 import type { GameState } from "../logic/game";
+import {
+  drawChaseForegroundOverlay,
+  drawChasePickupsOverhaul,
+  drawChaseRoadAndRooftops,
+  drawChaseVehiclesOverhaul,
+  hasChaseOverhaul,
+} from "./chaseLayer";
 import { drawFx, type Fx } from "./fx";
 import { label, panel, playerHud, text, type Fonts } from "./hud";
 import { blobPath, ellipsePath, flat, inked, line, type Ctx } from "./ink";
@@ -95,115 +103,137 @@ function drawTowTruck(ctx: Ctx, x: number, y: number, font: string) {
   text(ctx, "HARRY'S", x + 30, y + 6, 26, font, { align: "center", color: "#f3e6c8", outline: 5 });
 }
 
-export function drawChase(ctx: Ctx, g: GameState, s: ChaseState, A: Assets, fx: Fx, F: Fonts, time: number) {
-  // Night city avenue rooftops on left/right margins
-  ctx.fillStyle = "#191c28";
-  ctx.fillRect(0, 0, 1920, 1080);
+export function drawChase(
+  ctx: Ctx,
+  g: GameState,
+  s: ChaseState,
+  A: Assets,
+  fx: Fx,
+  F: Fonts,
+  time: number,
+  overhaul?: OverhaulImages,
+) {
+  const animTick = fx.track.animTick;
+  const reduced = g.save.settings.reducedFlashing;
 
-  // Sidewalks
-  ctx.fillStyle = "#8a857a";
-  ctx.fillRect(CHASE.roadLeft - 72, 0, 72, 1080);
-  ctx.fillRect(CHASE.roadRight, 0, 72, 1080);
-  // Asphalt avenue
-  ctx.fillStyle = "#2d3038";
-  ctx.fillRect(CHASE.roadLeft, 0, CHASE.roadRight - CHASE.roadLeft, 1080);
+  if (hasChaseOverhaul(overhaul)) {
+    drawChaseRoadAndRooftops(ctx, overhaul, s, animTick, reduced);
+    drawChasePickupsOverhaul(ctx, overhaul, s, animTick, reduced);
+    drawChaseVehiclesOverhaul(ctx, overhaul, s, animTick, reduced, (warnX) => {
+      text(ctx, "!", warnX, 76, 56, F.display, { align: "center", color: "#f2c14e", outline: 8 });
+    });
+    drawChaseForegroundOverlay(ctx, overhaul, s);
+  } else {
+    // Night city avenue rooftops on left/right margins (procedural fallback when overhaul atlases unavailable)
+    ctx.fillStyle = "#191c28";
+    ctx.fillRect(0, 0, 1920, 1080);
 
-  // Scrolling Art Deco building roofs & fire hydrants along sidewalks
-  const scroll = s.dist % 220;
-  for (let y = -220 + scroll; y < 1200; y += 220) {
-    inked(ctx, (c) => c.rect(24, y, CHASE.roadLeft - 112, 180), "#252938", 4);
-    inked(ctx, (c) => c.rect(CHASE.roadRight + 88, y + 40, 1920 - CHASE.roadRight - 112, 180), "#252938", 4);
-    // Warm rooftop skylights
-    flat(ctx, (c) => c.rect(90, y + 52, 140, 68), "#3a3644");
-    flat(ctx, (c) => c.rect(CHASE.roadRight + 140, y + 92, 140, 68), "#3a3644");
-    // Fire hydrants on curbs
-    inked(ctx, (c) => ellipsePath(c, CHASE.roadLeft - 30, y + 90, 12, 12), "#b8323a", 3);
-    inked(ctx, (c) => ellipsePath(c, CHASE.roadRight + 30, y + 170, 12, 12), "#b8323a", 3);
-  }
-
-  // Curb ink borders & scrolling lane dashes
-  line(ctx, (c) => {
-    c.moveTo(CHASE.roadLeft, 0);
-    c.lineTo(CHASE.roadLeft, 1080);
-    c.moveTo(CHASE.roadRight, 0);
-    c.lineTo(CHASE.roadRight, 1080);
-  }, 5, INK);
-
-  const dashScroll = s.dist % 110;
-  ctx.save();
-  ctx.strokeStyle = "#f2c14e";
-  ctx.lineWidth = 6;
-  ctx.setLineDash([48, 62]);
-  ctx.lineDashOffset = -dashScroll;
-  for (let i = 1; i < CHASE.lanes.length; i++) {
-    const lx = (CHASE.lanes[i - 1] + CHASE.lanes[i]) / 2;
-    ctx.beginPath();
-    ctx.moveTo(lx, -110);
-    ctx.lineTo(lx, 1190);
-    ctx.stroke();
-  }
-  ctx.restore();
-
-  // Cross-street intersection visible during scripted Tow Truck crash
-  if (s.phase === "crash") {
+    // Sidewalks
+    ctx.fillStyle = "#8a857a";
+    ctx.fillRect(CHASE.roadLeft - 72, 0, 72, 1080);
+    ctx.fillRect(CHASE.roadRight, 0, 72, 1080);
+    // Asphalt avenue
     ctx.fillStyle = "#2d3038";
-    ctx.fillRect(0, s.playerY - 110, 1920, 220);
-    line(ctx, (c) => {
-      c.moveTo(0, s.playerY - 110);
-      c.lineTo(1920, s.playerY - 110);
-      c.moveTo(0, s.playerY + 110);
-      c.lineTo(1920, s.playerY + 110);
-    }, 5, INK);
-  }
+    ctx.fillRect(CHASE.roadLeft, 0, CHASE.roadRight - CHASE.roadLeft, 1080);
 
-  // Pickups
-  for (const pk of s.pickups) {
-    inked(ctx, (c) => ellipsePath(c, pk.x, pk.y, 32, 32), pk.kind === "shield" ? "#86e4e0" : "#f2c14e", 4);
-    text(ctx, pk.kind === "shield" ? "S" : "⚡", pk.x, pk.y + 12, 34, F.display, { align: "center", color: INK });
-  }
-
-  // Oncoming traffic + top-edge headlight telegraph beams!
-  for (const c of s.cars) {
-    if (c.telegraph > 0) {
-      ctx.save();
-      ctx.fillStyle = "rgba(247,227,156,0.34)";
-      ctx.beginPath();
-      ctx.moveTo(c.x - 32, 0);
-      ctx.lineTo(c.x + 32, 0);
-      ctx.lineTo(c.x + 76, 220);
-      ctx.lineTo(c.x - 76, 220);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-      text(ctx, "!", c.x, 76, 56, F.display, { align: "center", color: "#f2c14e", outline: 8 });
-      continue;
+    // Scrolling Art Deco building roofs & fire hydrants along sidewalks
+    const scroll = s.dist % 220;
+    for (let y = -220 + scroll; y < 1200; y += 220) {
+      inked(ctx, (c) => c.rect(24, y, CHASE.roadLeft - 112, 180), "#252938", 4);
+      inked(ctx, (c) => c.rect(CHASE.roadRight + 88, y + 40, 1920 - CHASE.roadRight - 112, 180), "#252938", 4);
+      // Warm rooftop skylights
+      flat(ctx, (c) => c.rect(90, y + 52, 140, 68), "#3a3644");
+      flat(ctx, (c) => c.rect(CHASE.roadRight + 140, y + 92, 140, 68), "#3a3644");
+      // Fire hydrants on curbs
+      inked(ctx, (c) => ellipsePath(c, CHASE.roadLeft - 30, y + 90, 12, 12), "#b8323a", 3);
+      inked(ctx, (c) => ellipsePath(c, CHASE.roadRight + 30, y + 170, 12, 12), "#b8323a", 3);
     }
-    drawSedan(ctx, c.x, c.y, CAR_COLORS[c.color % CAR_COLORS.length]);
+
+    // Curb ink borders & scrolling lane dashes
+    line(ctx, (c) => {
+      c.moveTo(CHASE.roadLeft, 0);
+      c.lineTo(CHASE.roadLeft, 1080);
+      c.moveTo(CHASE.roadRight, 0);
+      c.lineTo(CHASE.roadRight, 1080);
+    }, 5, INK);
+
+    const dashScroll = s.dist % 110;
+    ctx.save();
+    ctx.strokeStyle = "#f2c14e";
+    ctx.lineWidth = 6;
+    ctx.setLineDash([48, 62]);
+    ctx.lineDashOffset = -dashScroll;
+    for (let i = 1; i < CHASE.lanes.length; i++) {
+      const lx = (CHASE.lanes[i - 1] + CHASE.lanes[i]) / 2;
+      ctx.beginPath();
+      ctx.moveTo(lx, -110);
+      ctx.lineTo(lx, 1190);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Cross-street intersection visible during scripted Tow Truck crash
+    if (s.phase === "crash") {
+      ctx.fillStyle = "#2d3038";
+      ctx.fillRect(0, s.playerY - 110, 1920, 220);
+      line(ctx, (c) => {
+        c.moveTo(0, s.playerY - 110);
+        c.lineTo(1920, s.playerY - 110);
+        c.moveTo(0, s.playerY + 110);
+        c.lineTo(1920, s.playerY + 110);
+      }, 5, INK);
+    }
+
+    // Pickups
+    for (const pk of s.pickups) {
+      inked(ctx, (c) => ellipsePath(c, pk.x, pk.y, 32, 32), pk.kind === "shield" ? "#86e4e0" : "#f2c14e", 4);
+      text(ctx, pk.kind === "shield" ? "S" : "⚡", pk.x, pk.y + 12, 34, F.display, { align: "center", color: INK });
+    }
+
+    // Oncoming traffic + top-edge headlight telegraph beams!
+    for (const c of s.cars) {
+      if (c.telegraph > 0) {
+        ctx.save();
+        ctx.fillStyle = "rgba(247,227,156,0.34)";
+        ctx.beginPath();
+        ctx.moveTo(c.x - 32, 0);
+        ctx.lineTo(c.x + 32, 0);
+        ctx.lineTo(c.x + 76, 220);
+        ctx.lineTo(c.x - 76, 220);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+        text(ctx, "!", c.x, 76, 56, F.display, { align: "center", color: "#f2c14e", outline: 8 });
+        continue;
+      }
+      drawSedan(ctx, c.x, c.y, CAR_COLORS[c.color % CAR_COLORS.length]);
+    }
+
+    // Kewpie's limo ahead
+    drawPinLimo(ctx, s.limoX, s.limoY);
+
+    // Sonny's cab
+    ctx.save();
+    if (s.invuln > 0 && s.phase === "drive") {
+      if (reduced) ctx.globalAlpha = 0.65;
+      else if (Math.floor(animTick / 12) % 2 === 0) ctx.globalAlpha = 0.5;
+    }
+    drawTaxi(ctx, s.playerX, s.playerY, s.ramFrames > 0, s.shield, animTick);
+    ctx.restore();
+
+    // Harry's Tow Truck during T-bone crash
+    if (s.phase === "crash") drawTowTruck(ctx, s.towX, s.towY, F.display);
   }
+  void time;
 
-  // Kewpie's limo ahead
-  drawPinLimo(ctx, s.limoX, s.limoY);
-
-  // Sonny's cab
-  ctx.save();
-  if (s.invuln > 0 && s.phase === "drive") {
-    if (g.save.settings.reducedFlashing) ctx.globalAlpha = 0.65;
-    else if (Math.floor(time / 12) % 2 === 0) ctx.globalAlpha = 0.5;
-  }
-  drawTaxi(ctx, s.playerX, s.playerY, s.ramFrames > 0, s.shield, time);
-  ctx.restore();
-
-  // Harry's Tow Truck during T-bone crash
-  if (s.phase === "crash") drawTowTruck(ctx, s.towX, s.towY, F.display);
-
-  drawFx(ctx, fx, "chase", (x, y) => [x, y], F.display);
+  drawFx(ctx, fx, "chase", (x, y) => [x, y], F.display, overhaul);
 
   // HUD
-  playerHud(ctx, A, F, s.hp, g.lives, g.score, `CHECKPOINT ${s.checkpoint + 1}/3`);
+  playerHud(ctx, A, F, s.hp, g.lives, g.score, `CHECKPOINT ${s.checkpoint + 1}/3`, undefined, overhaul);
 
   // Progress bar + checkpoint pips at bottom center
   const prog = Math.min(1, s.dist / CHASE.totalDist);
-  panel(ctx, 560, 996, 800, 64);
+  panel(ctx, 560, 996, 800, 64, undefined, overhaul);
   inked(ctx, (c) => c.roundRect(600, 1018, 720, 22, 8), "#2b2420", 3);
   flat(ctx, (c) => c.roundRect(604, 1022, 712 * prog, 14, 5), "#f2c14e");
   for (const cp of CHASE.checkpoints) {
