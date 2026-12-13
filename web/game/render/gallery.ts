@@ -337,9 +337,7 @@ export function drawGallery(ctx: Ctx, st: GalleryState, O: OverhaulImages | unde
       const t = st.tick % 44;
       contactShadow(ctx, item.x, fy, 68, 14);
       if (item.frame && item.atlas) {
-        // bessie_final_spin uses a centered pivot so lift by half height to rest cleanly above its badge
-        const drawY = item.frame === "bessie_final_spin" ? fy - item.h * 0.52 : fy;
-        drawOverhaulFrame(ctx, O, item.atlas, item.frame, item.x, drawY, { height: item.h, mirror: false });
+        drawOverhaulFrame(ctx, O, item.atlas, item.frame, item.x, fy, { height: item.h, mirror: false });
       } else if (item.clip) {
         drawOverhaulClip(ctx, O, item.clip, item.clip.endsWith("_idle") ? st.tick : t, item.x, fy, {
           height: item.h,

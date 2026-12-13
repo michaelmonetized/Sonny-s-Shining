@@ -46,7 +46,7 @@ export function selectCharlieBossClip(
     const stride = Math.max(beat, 24);
     const expected = b.enraged ? 4 : 3;
     const localTick = Math.max(0, b.pf - 1) % stride;
-    if (b.spawned >= expected && localTick >= 12) {
+    if (b.spawned >= expected && (localTick >= 12 || b.pf > expected * stride)) {
       return { clipId: "charlie_idle", tick: animTick, mirror: false };
     }
     return { clipId: "charlie_wave_roar", tick: localTick, mirror: false };
@@ -54,7 +54,7 @@ export function selectCharlieBossClip(
   const stride = Math.max(1, beat);
   const expected = b.enraged ? 4 : 3;
   const localTick = Math.max(0, b.pf - 1) % stride;
-  if (b.spawned >= expected && localTick >= 12) {
+  if (b.spawned >= expected && (localTick >= 12 || b.pf > expected * stride)) {
     return { clipId: "charlie_idle", tick: animTick, mirror: false };
   }
   return { clipId: "charlie_juggle_throw", tick: localTick, mirror: false };

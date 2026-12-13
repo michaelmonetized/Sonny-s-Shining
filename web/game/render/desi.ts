@@ -49,7 +49,7 @@ export function selectDesiBossClip(
   const stride = Math.max(beat, 24);
   const expected = b.enraged ? 4 : 3;
   const localTick = Math.max(0, b.pf - 1) % stride;
-  if (b.spawned >= expected && localTick >= 12) {
+  if (b.spawned >= expected && (localTick >= 12 || b.pf > expected * stride)) {
     return { clipId: "desi_idle", tick: animTick };
   }
   return { clipId: "desi_wave_roar", tick: localTick };

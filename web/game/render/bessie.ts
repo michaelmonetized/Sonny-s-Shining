@@ -44,7 +44,7 @@ export function selectBessieBossClip(
   }
   if (b.pattern === "fan") {
     const localTick = Math.max(0, b.pf - 1) % 42;
-    if (b.spawned >= 3 && localTick >= 18) {
+    if (b.spawned >= 3 && (localTick >= 18 || b.pf > 3 * 42)) {
       return { clipId: "bessie_idle", tick: animTick };
     }
     return { clipId: "bessie_record_throw", tick: localTick };
@@ -52,7 +52,7 @@ export function selectBessieBossClip(
   const stride = Math.max(beat, 24);
   const expected = b.enraged ? 4 : 3;
   const localTick = Math.max(0, b.pf - 1) % stride;
-  if (b.spawned >= expected && localTick >= 16) {
+  if (b.spawned >= expected && (localTick >= 16 || b.pf > expected * stride)) {
     return { clipId: "bessie_idle", tick: animTick };
   }
   return { clipId: "bessie_record_throw", tick: localTick };

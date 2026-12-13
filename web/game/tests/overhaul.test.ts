@@ -2,7 +2,7 @@
  * Phase 3-Overhaul verification suite:
  * - Deterministic 60 Hz animation engine (drawn on twos, variable holds, loop/once, exact hit/muzzle/dust events)
  * - Content-hashed WebP atlas manifest integrity, <= 2048px cap, disk (< 5.2 MB) & decoded RGBA (< 128 MB) budgets
- * - Legacy Bertie cutout removal from STAGE_ASSETS.bertie & render code
+ * - Legacy Levels 1-5 static cutout removal from STAGE_ASSETS & render modules
  * - Dedicated lazy OverhaulLoader isolation, max-3 concurrency, single decode(), non-deadlock failure recovery
  * - settings.filmGrain save migration & 0 Hz reducedFlashing post-layer / title-card accessibility invariants
  * - Fixed-60 Hz syncFxFromState(fx, g) hitstop freeze, Sonny muzzle flash vs boss throw separation, sprite FX cap
@@ -31,7 +31,11 @@ import {
   STAGE_OVERHAUL_KEYS,
   type OverhaulAtlasKey,
 } from "../render/atlasData";
+import { selectBessieBossClip } from "../render/bessie";
+import { selectCharlieBossClip } from "../render/charlie";
+import { selectDesiBossClip } from "../render/desi";
 import { drawGame } from "../render/draw";
+import { selectTippiBossClip } from "../render/tippi";
 import { createFx, MAX_FX_SPRITES, spawnSpriteFx, syncFxFromState } from "../render/fx";
 import { createGalleryState, drawGallery, GALLERY_PAGES, galleryStagesForPage, stepGallery } from "../render/gallery";
 import type { Fonts } from "../render/hud";
@@ -640,6 +644,61 @@ describe("Fixed-60Hz FX Trackers (syncFxFromState) & Sprite FX Cap", () => {
       spawnSpriteFx(fx, "fx_hit_spark", "boss", 500 + i, 500, 120);
     }
     expect(fx.sprites.length).toBe(MAX_FX_SPRITES);
+  });
+
+  test("Levels 2-5 boss clip selectors never snap back into phantom extra throw/roar after final volley shot", () => {
+    const checkNoPhantom = (
+      label: string,
+      pattern: "juggle" | "wave" | "fan",
+      enraged: boolean,
+      beat: number,
+      stride: number,
+      count: number,
+      idleClip: string,
+      select: (b: ReturnType<typeof createBoss>["boss"]) => { clipId: string },
+    ) => {
+      const b = createBoss(getBoss("charlie"), createHealth()).boss;
+      b.phase = "active";
+      b.pattern = pattern;
+      b.enraged = enraged;
+      b.spawned = count;
+      b.flash = 0;
+      let enteredIdle = false;
+      const startPf = (count - 1) * stride + 1;
+      const endPf = count * stride + 14;
+      for (let pf = startPf; pf <= endPf; pf++) {
+        b.pf = pf;
+        const { clipId } = select(b);
+        if (clipId === idleClip) {
+          enteredIdle = true;
+        } else if (enteredIdle) {
+          throw new Error(`${label} snapped out of ${idleClip} back to ${clipId} at pf=${pf}`);
+        }
+      }
+      expect(enteredIdle, `${label} never transitioned to ${idleClip}`).toBe(true);
+    };
+
+    checkNoPhantom("charlie wave", "wave", false, 24, 24, 3, "charlie_idle", (b) =>
+      selectCharlieBossClip(b, 24, 100, 0, false),
+    );
+    checkNoPhantom("charlie juggle enraged", "juggle", true, 18, 18, 4, "charlie_idle", (b) =>
+      selectCharlieBossClip(b, 18, 100, 0, false),
+    );
+    checkNoPhantom("desi wave enraged", "wave", true, 18, 24, 4, "desi_idle", (b) =>
+      selectDesiBossClip(b, 18, 100, 0, false),
+    );
+    checkNoPhantom("tippi fan", "fan", false, 24, 42, 3, "tippi_idle", (b) =>
+      selectTippiBossClip(b, 24, 100, 0, false),
+    );
+    checkNoPhantom("tippi juggle", "juggle", false, 24, 24, 3, "tippi_idle", (b) =>
+      selectTippiBossClip(b, 24, 100, 0, false),
+    );
+    checkNoPhantom("bessie fan", "fan", false, 24, 42, 3, "bessie_idle", (b) =>
+      selectBessieBossClip(b, 24, 100, 0, false),
+    );
+    checkNoPhantom("bessie wave enraged", "wave", true, 18, 24, 4, "bessie_idle", (b) =>
+      selectBessieBossClip(b, 18, 100, 0, false),
+    );
   });
 });
 

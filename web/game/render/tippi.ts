@@ -40,7 +40,7 @@ export function selectTippiBossClip(
   }
   if (b.pattern === "fan") {
     const localTick = Math.max(0, b.pf - 1) % 42;
-    if (b.spawned >= 3 && localTick >= 18) {
+    if (b.spawned >= 3 && (localTick >= 18 || b.pf > 3 * 42)) {
       return { clipId: "tippi_idle", tick: animTick, mirror: false };
     }
     return { clipId: "tippi_throw", tick: localTick, mirror: false };
@@ -48,7 +48,7 @@ export function selectTippiBossClip(
   const stride = Math.max(1, beat);
   const expected = b.enraged ? 4 : 3;
   const localTick = Math.max(0, b.pf - 1) % stride;
-  if (b.spawned >= expected && localTick >= 14) {
+  if (b.spawned >= expected && (localTick >= 14 || b.pf > expected * stride)) {
     return { clipId: "tippi_idle", tick: animTick, mirror: false };
   }
   return { clipId: "tippi_throw", tick: localTick, mirror: false };
