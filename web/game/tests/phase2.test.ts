@@ -223,7 +223,7 @@ describe("lazy AssetLoader (isolation, dedup, partial failure, timeout, dispose)
     const requested: string[] = [];
     const created: Array<ImageLike & { _src: string }> = [];
     let erroredImg: (ImageLike & { _src: string }) | undefined;
-    let hungImg: (ImageLike & { _src: string }) | undefined;
+    const hungImgs: Array<ImageLike & { _src: string }> = [];
 
     const loader = createAssetLoader({
       timeoutMs: 25,
@@ -241,12 +241,12 @@ describe("lazy AssetLoader (isolation, dedup, partial failure, timeout, dispose)
             this._src = v;
             if (!v) return;
             requested.push(v);
-            // Simulate: "ens-mechanics.png" errors immediately; "ens-dockers.png" hangs until timeout; others succeed
-            if (v.endsWith("ens-mechanics.png")) {
+            // Simulate: "prop-bottle.png" errors & "prop-shaker.png" hangs inside multi-asset bertie (sibling survival!); "letter-ivy.png" hangs on single-asset ivy
+            if (v.endsWith("prop-bottle.png")) {
               erroredImg = img;
               queueMicrotask(() => img.onerror?.());
-            } else if (v.endsWith("ens-dockers.png")) {
-              hungImg = img;
+            } else if (v.endsWith("prop-shaker.png") || v.endsWith("letter-ivy.png")) {
+              hungImgs.push(img);
               // Hang intentionally -> should be aborted by 25ms timeout
             } else {
               queueMicrotask(() => {
@@ -266,27 +266,28 @@ describe("lazy AssetLoader (isolation, dedup, partial failure, timeout, dispose)
     expect(requested.every((u) => CORE_ASSETS.some((id) => u.endsWith(id)))).toBe(true);
     expect(loader.isStageSettled("kewpie")).toBe(false);
 
-    // Concurrent ensureStage("bertie") deduplicates every Bertie request
+    // Concurrent ensureStage("bertie") deduplicates every Bertie request, survives partial error + timeout & preserves siblings!
     const beforeBertie = requested.length;
     await Promise.all([loader.ensureStage("bertie"), loader.ensureStage("bertie")]);
     expect(requested.length - beforeBertie).toBe(STAGE_ASSETS.bertie.length);
     expect(loader.isStageSettled("bertie")).toBe(true);
-    expect(loader.isStageSettled("harry")).toBe(false);
-
-    // Partial error (harry) + timeout (ivy) never deadlock and clear src on BOTH failed and timed-out images
-    await loader.ensureStage("harry");
-    expect(loader.isStageSettled("harry")).toBe(true);
-    expect(loader.assets["ens-mechanics.png"]).toBeUndefined();
-    expect(loader.assets["letter-harry.png"]).toBeDefined();
+    expect(loader.assets["prop-bottle.png"]).toBeUndefined();
+    expect(loader.assets["prop-shaker.png"]).toBeUndefined();
+    expect(loader.assets["prop-martini.png"]).toBeDefined();
+    expect(loader.assets["letter-bertie.png"]).toBeDefined();
+    expect(loader.assets["letter-berties.png"]).toBeDefined();
     expect(erroredImg).toBeDefined();
     expect(erroredImg?._src).toBe("");
+    expect(hungImgs.length).toBe(1);
+    expect(hungImgs[0]._src).toBe("");
+    expect(loader.isStageSettled("ivy")).toBe(false);
 
+    // Single-asset stage timeout (ivy) never deadlocks and clears src on timed-out image
     await loader.ensureStage("ivy");
     expect(loader.isStageSettled("ivy")).toBe(true);
-    expect(loader.assets["ens-dockers.png"]).toBeUndefined();
-    expect(loader.assets["letter-ivy.png"]).toBeDefined();
-    expect(hungImg).toBeDefined();
-    expect(hungImg?._src).toBe("");
+    expect(loader.assets["letter-ivy.png"]).toBeUndefined();
+    expect(hungImgs.length).toBe(2);
+    expect(hungImgs[1]._src).toBe("");
 
     // Empty stage bundles settle immediately
     expect(loader.isStageSettled("chase")).toBe(true);

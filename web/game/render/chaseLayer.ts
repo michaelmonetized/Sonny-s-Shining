@@ -50,13 +50,17 @@ export function drawChaseRoadAndRooftops(
     const cy = Math.round(row * ROOF_STRIDE + roofScroll);
     if (cy < -180 || cy > 1260) continue;
     const tileIdx = row - baseIdx;
-    const inCrossStreet = inCrash && cy + 120 > crashTop && cy - 120 < crashBot;
+    const leftInCross = inCrash && cy + 120 > crashTop && cy - 120 < crashBot;
+    const rightCy = cy + 44;
+    const rightInCross = inCrash && rightCy + 120 > crashTop && rightCy - 120 < crashBot;
 
-    if (!inCrossStreet) {
+    if (!leftInCross) {
       const leftRoof = (Math.abs(tileIdx) % 2 === 0) ? "chase_roof_0" : "chase_roof_1";
-      const rightRoof = (Math.abs(tileIdx + 1) % 2 === 0) ? "chase_roof_0" : "chase_roof_1";
       drawOverhaulFrame(ctx, O, "chase-actors", leftRoof, 158, cy, { height: 240, allowMirror: false });
-      drawOverhaulFrame(ctx, O, "chase-actors", rightRoof, 1762, cy + 44, { height: 240, allowMirror: false });
+    }
+    if (!rightInCross) {
+      const rightRoof = (Math.abs(tileIdx + 1) % 2 === 0) ? "chase_roof_0" : "chase_roof_1";
+      drawOverhaulFrame(ctx, O, "chase-actors", rightRoof, 1762, rightCy, { height: 240, allowMirror: false });
     }
 
     // Curb fire hydrants & Art Deco streetlamps along sidewalks (strictly outside cross-street!)
@@ -309,27 +313,34 @@ export function drawChaseForegroundOverlay(ctx: Ctx, O: OverhaulImages | undefin
 
   for (let y = fgScroll - fgStride; y < 1260; y += fgStride) {
     const bottomY = y + 320;
-    if (inCrash && bottomY > crashTop && bottomY - 260 < crashBot) continue;
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, 0, 290, 1080);
-    ctx.clip();
-    drawOverhaulFrame(ctx, O, "chase-actors", "chase_fg_left", -12, bottomY, {
-      height: 270,
-      alpha: 0.72,
-      allowMirror: false,
-    });
-    ctx.restore();
+    const rightBottomY = bottomY + 160;
+    const leftInCross = inCrash && bottomY > crashTop && bottomY - 270 < crashBot;
+    const rightInCross = inCrash && rightBottomY > crashTop && rightBottomY - 270 < crashBot;
 
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(1630, 0, 290, 1080);
-    ctx.clip();
-    drawOverhaulFrame(ctx, O, "chase-actors", "chase_fg_right", 1932, bottomY + 160, {
-      height: 270,
-      alpha: 0.72,
-      allowMirror: false,
-    });
-    ctx.restore();
+    if (!leftInCross) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, 290, 1080);
+      ctx.clip();
+      drawOverhaulFrame(ctx, O, "chase-actors", "chase_fg_left", -12, bottomY, {
+        height: 270,
+        alpha: 0.72,
+        allowMirror: false,
+      });
+      ctx.restore();
+    }
+
+    if (!rightInCross) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(1630, 0, 290, 1080);
+      ctx.clip();
+      drawOverhaulFrame(ctx, O, "chase-actors", "chase_fg_right", 1932, rightBottomY, {
+        height: 270,
+        alpha: 0.72,
+        allowMirror: false,
+      });
+      ctx.restore();
+    }
   }
 }

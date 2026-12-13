@@ -43,6 +43,8 @@ interface ExtractSpec {
   stripHalo?: boolean;
   /** Optional max width cap (px) keeping wide combat sprites <= 620px for 640x640 hit-flash scratch while preserving apparent scale via refH */
   maxW?: number;
+  /** Flood-fill chroma strictly from sheet borders (protects interior colors inside closed circular medallions!) */
+  borderFlood?: boolean;
 }
 
 function gridBox(cols: number, rows: number, col: number, row: number, padX = 0.004, padY = 0.004): [number, number, number, number] {
@@ -144,7 +146,7 @@ interface SheetCacheEntry {
   data: Buffer;
   width: number;
   height: number;
-  chromaMasks: Map<ChromaMode, { bg: Uint8Array; labels: Int32Array; comps: Array<{ id: number; x0: number; y0: number; x1: number; y1: number; size: number; cx: number; cy: number }> }>;
+  chromaMasks: Map<string, { bg: Uint8Array; labels: Int32Array; comps: Array<{ id: number; x0: number; y0: number; x1: number; y1: number; size: number; cx: number; cy: number }> }>;
 }
 
 const imgCache = new Map<string, SheetCacheEntry>();
@@ -160,8 +162,9 @@ async function loadRawSrc(file: string): Promise<SheetCacheEntry> {
 }
 
 /** Run connected-component labeling ONCE per source sheet so wide outstretched poses NEVER clip across grid lines! */
-function getSheetComponents(src: SheetCacheEntry, chroma: ChromaMode) {
-  let hit = src.chromaMasks.get(chroma);
+function getSheetComponents(src: SheetCacheEntry, chroma: ChromaMode, borderFlood = false) {
+  const cacheKey = `${chroma}:${borderFlood ? "flood" : "global"}`;
+  let hit = src.chromaMasks.get(cacheKey);
   if (hit) return hit;
   const w = src.width;
   const h = src.height;
@@ -184,6 +187,13 @@ function getSheetComponents(src: SheetCacheEntry, chroma: ChromaMode) {
     const outer = floodBorder(pass, w, h);
     const nearOuter = dilateMask(outer, w, h, 2);
     for (let i = 0; i < n; i++) if (outer[i] || (nearOuter[i] && !ink[i] && white[i])) bg[i] = 1;
+  } else if (borderFlood) {
+    const pass = new Uint8Array(n);
+    for (let i = 0; i < n; i++) {
+      if (isChromaPixel(src.data[i * 4], src.data[i * 4 + 1], src.data[i * 4 + 2], chroma)) pass[i] = 1;
+    }
+    const outer = floodBorder(pass, w, h);
+    for (let i = 0; i < n; i++) bg[i] = outer[i];
   } else {
     for (let i = 0; i < n; i++) {
       if (isChromaPixel(src.data[i * 4], src.data[i * 4 + 1], src.data[i * 4 + 2], chroma)) bg[i] = 1;
@@ -234,13 +244,13 @@ function getSheetComponents(src: SheetCacheEntry, chroma: ChromaMode) {
     next++;
   }
   hit = { bg, labels, comps };
-  src.chromaMasks.set(chroma, hit);
+  src.chromaMasks.set(cacheKey, hit);
   return hit;
 }
 
 async function extractSprite(spec: ExtractSpec): Promise<CutSprite> {
   const src = await loadRawSrc(spec.src);
-  const seg = getSheetComponents(src, spec.chroma);
+  const seg = getSheetComponents(src, spec.chroma, spec.borderFlood ?? false);
   const bx0 = Math.round(spec.box[0] * src.width);
   const by0 = Math.round(spec.box[1] * src.height);
   const bx1 = Math.round(spec.box[2] * src.width);
@@ -1976,7 +1986,210 @@ atlases["level9-bg-room-floor"] = await packOpaqueImage("level9-bg-room-floor", 
 atlases["level9-bg-boss"] = await packBossArena("level9-bg-boss", "level9_bg_boss_arena.png");
 imgCache.clear();
 
-const SHARED_KEYS = ["sonny-a", "sonny-b", "fx-shared", "hud-cards", "post-grain"] as const;
+/* ================================================================ STAGE 10 (LABYRINTH & DAWN) + SHELL HERO / WORLD MAP / MEDALLIONS */
+
+/** Bake seamless 1920x480 below-deck inlaid dark walnut parquet floor + central crimson-and-gold Art Deco runner (x=806..1114). */
+async function bakeLabyrinthFloor(): Promise<Buffer> {
+  const W = 1920;
+  const H = 480;
+  const { hash2, noise } = makePeriodicNoise(W, H);
+  const raw = Buffer.alloc(W * H * 3);
+  const plankH = 40;
+  const plankW = 240;
+  for (let y = 0; y < H; y++) {
+    const row = Math.floor(y / plankH);
+    const ly = y % plankH;
+    const xOff = (row % 2) * 120;
+    const dy = (y % 60) - 30;
+    for (let x = 0; x < W; x++) {
+      const grain = noise(x, y, 22, 72, 1009) * 14 + noise(x, y, 64, 160, 1013) * 8;
+      let r: number;
+      let g: number;
+      let b: number;
+      if (x >= 806 && x < 1114) {
+        // Royal crimson velvet carpet runner leading straight to the far-wall doorway (x=816..1104)
+        const distEdge = Math.min(x - 806, 1113 - x);
+        const isInk = distEdge < 4 || distEdge === 16 || distEdge === 28;
+        const isGoldTrim = distEdge >= 10 && distEdge <= 22 && !isInk;
+        const dx = Math.abs(x - 960);
+        const diamond = Math.abs((dx % 60) - 30) + Math.abs(dy);
+        const isDiamond = distEdge > 34 && Math.abs(diamond - 24) < 3.2;
+        if (isInk) {
+          r = 16;
+          g = 11;
+          b = 10;
+        } else if (isGoldTrim) {
+          r = 212 + grain * 0.45;
+          g = 164 + grain * 0.4;
+          b = 68 + grain * 0.25;
+        } else if (isDiamond) {
+          r = 168 + grain * 0.4;
+          g = 118 + grain * 0.35;
+          b = 58 + grain * 0.25;
+        } else {
+          const weave = ((x + y) % 4 === 0 ? 5 : -3) + grain * 0.45;
+          r = 118 + weave;
+          g = 28 + weave * 0.35;
+          b = 42 + weave * 0.45;
+        }
+      } else {
+        // Polished dark mahogany/walnut parquet deck planks with brass side inlay accent strip
+        const sx = (x + xOff) % W;
+        const col = Math.floor(sx / plankW);
+        const lx = sx % plankW;
+        const seam = ly <= 2 || lx <= 2;
+        const brassInlay = Math.abs(x - 165) <= 4 || Math.abs(x - 1755) <= 4;
+        const pVar = hash2(col, row, 1021) * 16;
+        const cd = Math.abs(x - 960) / 960;
+        const lamp = 1 - cd * cd * 0.32;
+        if (seam) {
+          r = 22;
+          g = 16;
+          b = 14;
+        } else if (brassInlay) {
+          r = 194 + grain * 0.35;
+          g = 148 + grain * 0.3;
+          b = 64 + grain * 0.2;
+        } else {
+          r = (92 + pVar + grain) * (0.82 + lamp * 0.28);
+          g = (66 + pVar * 0.78 + grain * 0.75) * (0.8 + lamp * 0.26);
+          b = (52 + pVar * 0.65 + grain * 0.65) * (0.82 + lamp * 0.26);
+        }
+      }
+      const idx = (y * W + x) * 3;
+      raw[idx] = Math.max(10, Math.min(238, Math.round(r)));
+      raw[idx + 1] = Math.max(8, Math.min(212, Math.round(g)));
+      raw[idx + 2] = Math.max(8, Math.min(188, Math.round(b)));
+    }
+  }
+  return sharp(raw, { raw: { width: W, height: H, channels: 3 } }).png().toBuffer();
+}
+
+/** Pack straight-on 1920x480 Labyrinth wall cropped cleanly at the baseboard (optional dark ceiling trim pad). */
+async function packWall480(key: string, file: string, topFrac: number, heightFrac: number, padTopPx = 0) {
+  const srcPath = join(GEN, file);
+  const m = await sharp(srcPath).metadata();
+  const cropped = await sharp(srcPath)
+    .extract({
+      left: 0,
+      top: Math.round(m.height! * topFrac),
+      width: m.width!,
+      height: Math.round(m.height! * heightFrac),
+    })
+    .png()
+    .toBuffer();
+  const padded =
+    padTopPx > 0
+      ? await sharp(cropped)
+          .extend({ top: padTopPx, bottom: 0, left: 0, right: 0, background: { r: 44, g: 28, b: 20, alpha: 1 } })
+          .png()
+          .toBuffer()
+      : cropped;
+  const buf = await sharp(padded).resize({ width: 1920, height: 480, fit: "fill", kernel: "lanczos3" }).png().toBuffer();
+  return packOpaqueImage(key, buf);
+}
+
+/** Pack full-bleed 1440x810 (exact 16:9) Shell Hero / World Map painting (trims 4px painterly outer margin). */
+async function packShellPlate(key: string, file: string, trimPx = 4) {
+  const srcPath = join(GEN, file);
+  const m = await sharp(srcPath).metadata();
+  const buf = await sharp(srcPath)
+    .extract({ left: trimPx, top: trimPx, width: m.width! - trimPx * 2, height: m.height! - trimPx * 2 })
+    .resize({ width: 1440, height: 810, fit: "fill", kernel: "lanczos3" })
+    .png()
+    .toBuffer();
+  return packOpaqueImage(key, buf);
+}
+
+/** Pack full-HD 1920x1080 New Year's Day Dawn Ending painting (trims 4px outer margin). */
+async function packDawnPlate(key: string, file: string, trimPx = 4) {
+  const srcPath = join(GEN, file);
+  const m = await sharp(srcPath).metadata();
+  const buf = await sharp(srcPath)
+    .extract({ left: trimPx, top: trimPx, width: m.width! - trimPx * 2, height: m.height! - trimPx * 2 })
+    .resize({ width: 1920, height: 1080, fit: "fill", kernel: "lanczos3" })
+    .png()
+    .toBuffer();
+  return packOpaqueImage(key, buf);
+}
+
+// Animated Lucy sprites (8 canonical poses on #00FF00 green chroma, ref art/reference/lucy-turnaround.jpeg)
+const LUCY_H = 265;
+const lucySpecs: ExtractSpec[] = [
+  { id: "lucy_idle_0", src: "lucy_sheet.png", box: gridBox(4, 2, 0, 0), chroma: "green", targetH: LUCY_H, maxW: 420, pivot: "sole" },
+  { id: "lucy_idle_1", src: "lucy_sheet.png", box: gridBox(4, 2, 1, 0), chroma: "green", targetH: LUCY_H, maxW: 420, pivot: "sole" },
+  { id: "lucy_giggle_0", src: "lucy_sheet.png", box: gridBox(4, 2, 2, 0), chroma: "green", targetH: LUCY_H, maxW: 420, pivot: "sole" },
+  { id: "lucy_wave", src: "lucy_sheet.png", box: gridBox(4, 2, 3, 0), chroma: "green", targetH: LUCY_H, maxW: 420, pivot: "sole" },
+  { id: "lucy_flee_0", src: "lucy_sheet.png", box: gridBox(4, 2, 0, 1), chroma: "green", targetH: LUCY_H, maxW: 420, pivot: "sole" },
+  { id: "lucy_flee_1", src: "lucy_sheet.png", box: gridBox(4, 2, 1, 1), chroma: "green", targetH: LUCY_H, maxW: 420, pivot: "sole" },
+  { id: "lucy_gasp", src: "lucy_sheet.png", box: gridBox(4, 2, 2, 1), chroma: "green", targetH: LUCY_H, maxW: 420, pivot: "sole", keepSmall: true },
+  { id: "lucy_boat_helm", src: "lucy_sheet.png", box: gridBox(4, 2, 3, 1), chroma: "green", targetH: 230, maxW: 340, pivot: "sole" },
+];
+
+// 10 Text-Free Art Deco Stage Medallions (borderFlood: true protects interior palette!) + 6 1935 Shell/Map UI Ornaments
+const MED_H = 148;
+const shellUiSpecs: ExtractSpec[] = [
+  { id: "med_bertie", src: "shell_medallions_a.png", box: gridBox(4, 2, 0, 0), chroma: "magenta", borderFlood: true, targetH: MED_H, pivot: "center" },
+  { id: "med_charlie", src: "shell_medallions_a.png", box: gridBox(4, 2, 1, 0), chroma: "magenta", borderFlood: true, targetH: MED_H, pivot: "center" },
+  { id: "med_desi", src: "shell_medallions_a.png", box: gridBox(4, 2, 2, 0), chroma: "magenta", borderFlood: true, targetH: MED_H, pivot: "center" },
+  { id: "med_harry", src: "shell_medallions_a.png", box: gridBox(4, 2, 3, 0), chroma: "magenta", borderFlood: true, targetH: MED_H, pivot: "center" },
+  { id: "med_ivy", src: "shell_medallions_a.png", box: gridBox(4, 2, 0, 1), chroma: "magenta", borderFlood: true, targetH: MED_H, pivot: "center" },
+  { id: "ui_map_pin_active", src: "shell_medallions_a.png", box: gridBox(4, 2, 1, 1), chroma: "magenta", targetH: 112, pivot: "center" },
+  { id: "ui_padlock", src: "shell_medallions_a.png", box: gridBox(4, 2, 2, 1), chroma: "magenta", targetH: 108, pivot: "center" },
+  { id: "ui_bubble_gold", src: "shell_medallions_a.png", box: gridBox(4, 2, 3, 1), chroma: "magenta", targetH: 116, pivot: "center" },
+  { id: "med_tippi", src: "shell_medallions_b.png", box: gridBox(4, 2, 0, 0), chroma: "green", borderFlood: true, targetH: MED_H, pivot: "center" },
+  { id: "med_bessie", src: "shell_medallions_b.png", box: gridBox(4, 2, 1, 0), chroma: "green", borderFlood: true, targetH: MED_H, pivot: "center" },
+  { id: "med_chase", src: "shell_medallions_b.png", box: gridBox(4, 2, 2, 0), chroma: "green", borderFlood: true, targetH: MED_H, pivot: "center" },
+  { id: "med_kewpie", src: "shell_medallions_b.png", box: gridBox(4, 2, 3, 0), chroma: "green", borderFlood: true, targetH: MED_H, pivot: "center" },
+  { id: "med_labyrinth", src: "shell_medallions_b.png", box: gridBox(4, 2, 0, 1), chroma: "green", borderFlood: true, targetH: MED_H, pivot: "center" },
+  { id: "ui_map_wreck", src: "shell_medallions_b.png", box: gridBox(4, 2, 1, 1), chroma: "green", targetH: 108, pivot: "center", keepSmall: true },
+  { id: "ui_music_note", src: "shell_medallions_b.png", box: gridBox(4, 2, 2, 1), chroma: "green", targetH: 104, pivot: "center", keepSmall: true },
+  { id: "ui_playbill_crest", src: "shell_medallions_b.png", box: gridBox(4, 2, 3, 1), chroma: "green", targetH: 112, maxW: 340, pivot: "center" },
+];
+
+// Stage 10 Labyrinth obstacles, solid-sclera tracking masks, opera glove, fishing boat, L2 corners & stern railing (maxW: 1280!)
+const labyrinthPropSpecs: ExtractSpec[] = [
+  { id: "lab_prop_pillar", src: "labyrinth_props_and_fg.png", box: gridBox(4, 2, 0, 0), chroma: "green", targetH: 248, pivot: "sole" },
+  { id: "lab_prop_table", src: "labyrinth_props_and_fg.png", box: gridBox(4, 2, 1, 0), chroma: "green", targetH: 175, pivot: "sole" },
+  { id: "lab_prop_booth", src: "labyrinth_props_and_fg.png", box: gridBox(4, 2, 2, 0), chroma: "green", targetH: 205, pivot: "sole" },
+  { id: "lab_prop_pinrack", src: "labyrinth_props_and_fg.png", box: gridBox(4, 2, 3, 0), chroma: "green", targetH: 185, pivot: "sole" },
+  { id: "lab_mask_comedy", src: "labyrinth_props_and_fg.png", box: gridBox(4, 2, 0, 1), chroma: "green", targetH: 148, pivot: "center" },
+  { id: "lab_mask_tragedy", src: "labyrinth_props_and_fg.png", box: gridBox(4, 2, 1, 1), chroma: "green", targetH: 148, pivot: "center" },
+  { id: "lab_prop_glove", src: "labyrinth_props_and_fg.png", box: gridBox(4, 2, 2, 1), chroma: "green", targetH: 105, pivot: "center" },
+  { id: "lab_fishing_boat", src: "labyrinth_props_and_fg.png", box: gridBox(4, 2, 3, 1), chroma: "green", targetH: 175, maxW: 340, pivot: "center" },
+  { id: "lab_fg_left", src: "labyrinth_fg_railing.png", box: [0.01, 0.02, 0.48, 0.56], chroma: "green", targetH: 265, maxW: 440, pivot: "bottomLeft" },
+  { id: "lab_fg_right", src: "labyrinth_fg_railing.png", box: [0.52, 0.02, 0.99, 0.56], chroma: "green", targetH: 265, maxW: 440, pivot: "bottomRight" },
+  { id: "dawn_railing", src: "labyrinth_fg_railing.png", box: [0.01, 0.62, 0.99, 0.98], chroma: "green", targetH: 220, maxW: 1280, pivot: "bottomLeft" },
+];
+
+atlases["shell-title-bg"] = await packShellPlate("shell-title-bg", "shell_title_bg.png");
+atlases["shell-map-bg"] = await packShellPlate("shell-map-bg", "shell_map_bg.png");
+atlases["lucy-actors"] = await packAtlas("lucy-actors", lucySpecs);
+atlases["shell-ui"] = await packAtlas("shell-ui", shellUiSpecs);
+imgCache.clear();
+
+atlases["labyrinth-props"] = await packAtlas("labyrinth-props", labyrinthPropSpecs);
+atlases["labyrinth-bg-mirror"] = await packWall480("labyrinth-bg-mirror", "labyrinth_bg_mirror.png", 0, 0.736);
+atlases["labyrinth-bg-mask"] = await packWall480("labyrinth-bg-mask", "labyrinth_bg_mask.png", 0, 0.722);
+atlases["labyrinth-bg-red"] = await packWall480("labyrinth-bg-red", "labyrinth_bg_red.png", 0, 0.686);
+// +22px dark walnut top ceiling pad shifts "STERN DECK" plaque cleanly below the top Labyrinth room header plaque!
+atlases["labyrinth-bg-collection"] = await packWall480("labyrinth-bg-collection", "labyrinth_bg_collection.png", 0, 0.724, 22);
+atlases["labyrinth-bg-floor"] = await packOpaqueImage("labyrinth-bg-floor", await bakeLabyrinthFloor());
+atlases["labyrinth-bg-dawn"] = await packDawnPlate("labyrinth-bg-dawn", "labyrinth_bg_dawn.png");
+imgCache.clear();
+
+// Shell-visible atlases ordered FIRST so Title, Medallions, Lucy & World Map decode in Wave 1 right after Start Gate!
+const SHARED_KEYS = [
+  "shell-title-bg",
+  "shell-ui",
+  "lucy-actors",
+  "shell-map-bg",
+  "hud-cards",
+  "post-grain",
+  "sonny-a",
+  "sonny-b",
+  "fx-shared",
+] as const;
 const STAGE_MAP: Record<string, readonly string[]> = {
   bertie: ["bertie", "level1-actors", "level1-props", "level1-bg-room-wall", "level1-bg-room-floor", "level1-bg-boss"],
   charlie: ["charlie", "level2-actors", "level2-props", "level2-bg-room-wall", "level2-bg-room-floor", "level2-bg-boss"],
@@ -1987,6 +2200,15 @@ const STAGE_MAP: Record<string, readonly string[]> = {
   harry: ["harry", "level7-actors", "level7-props", "level7-bg-room-wall", "level7-bg-room-floor", "level7-bg-boss"],
   ivy: ["ivy", "level8-actors", "level8-props", "level8-bg-room-wall", "level8-bg-room-floor", "level8-bg-boss"],
   kewpie: ["kewpie", "kewpie-f2", "level9-actors", "level9-props", "level9-bg-room-wall", "level9-bg-room-floor", "level9-bg-boss"],
+  labyrinth: [
+    "labyrinth-props",
+    "labyrinth-bg-mirror",
+    "labyrinth-bg-mask",
+    "labyrinth-bg-red",
+    "labyrinth-bg-collection",
+    "labyrinth-bg-floor",
+    "labyrinth-bg-dawn",
+  ],
 };
 
 // Budget & Mobile RAM report (hard per-atlas cap <= 2048x2048, per-stage disk < 5.2 MB, every 2-stage LRU pair RGBA < 128 MB!)
@@ -3107,6 +3329,56 @@ export const CLIPS: Record<string, ClipDef> = {
   sailor_swing: { id: "sailor_swing", atlas: "level9-actors", frames: ["sailor_swing", "sailor_walk_0"], hold: [6, 6], loop: false, allowMirror: true },
   sailor_throw_wind: { id: "sailor_throw_wind", atlas: "level9-actors", frames: ["sailor_throw_wind"], hold: 4, loop: true, allowMirror: true },
   sailor_hurt: { id: "sailor_hurt", atlas: "level9-actors", frames: ["sailor_hurt"], hold: 4, loop: true, allowMirror: true },
+
+  // --- LUCY (ALL asymmetric/directional Lucy clips enforce allowMirror: false to preserve left-cheek beauty mark & bow-right helm!) ---
+  lucy_idle: {
+    id: "lucy_idle",
+    atlas: "lucy-actors",
+    frames: ["lucy_idle_0", "lucy_idle_1", "lucy_idle_0", "lucy_wave"],
+    hold: [14, 14, 14, 14],
+    loop: true,
+    allowMirror: false,
+  },
+  lucy_giggle: {
+    id: "lucy_giggle",
+    atlas: "lucy-actors",
+    frames: ["lucy_giggle_0", "lucy_wave", "lucy_giggle_0"],
+    hold: [18, 12, 16],
+    loop: true,
+    allowMirror: false,
+  },
+  lucy_wave: {
+    id: "lucy_wave",
+    atlas: "lucy-actors",
+    frames: ["lucy_wave", "lucy_idle_1"],
+    hold: [12, 12],
+    loop: true,
+    allowMirror: false,
+  },
+  lucy_flee: {
+    id: "lucy_flee",
+    atlas: "lucy-actors",
+    frames: ["lucy_flee_0", "lucy_flee_1"],
+    hold: 4,
+    loop: true,
+    allowMirror: false,
+  },
+  lucy_gasp: {
+    id: "lucy_gasp",
+    atlas: "lucy-actors",
+    frames: ["lucy_gasp"],
+    hold: 10,
+    loop: true,
+    allowMirror: false,
+  },
+  lucy_boat_helm: {
+    id: "lucy_boat_helm",
+    atlas: "lucy-actors",
+    frames: ["lucy_boat_helm"],
+    hold: 10,
+    loop: true,
+    allowMirror: false,
+  },
 };
 `;
 

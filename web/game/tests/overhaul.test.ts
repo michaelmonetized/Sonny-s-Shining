@@ -2,8 +2,8 @@
  * Phase 3-Overhaul verification suite:
  * - Deterministic 60 Hz animation engine (drawn on twos, variable holds, loop/once, exact hit/muzzle/dust events)
  * - Content-hashed WebP atlas manifest integrity, <= 2048px cap, disk (< 5.2 MB) & decoded RGBA (< 128 MB) budgets
- * - Legacy Levels 1-5 static cutout removal from STAGE_ASSETS & render modules
- * - Dedicated lazy OverhaulLoader isolation, max-3 concurrency, single decode(), non-deadlock failure recovery
+ * - Legacy Stages 1-10 & Shell static cutout removal from CORE/SHARED/STAGE_ASSETS & active render modules
+ * - Dedicated lazy OverhaulLoader isolation, max-3 concurrency, single decode(), prefetchShared/ensureShared retry, LRU eviction
  * - settings.filmGrain save migration & 0 Hz reducedFlashing post-layer / title-card accessibility invariants
  * - Fixed-60 Hz syncFxFromState(fx, g) hitstop freeze, Sonny muzzle flash vs boss throw separation, sprite FX cap
  * - /play?gallery=1 single-step & render smoke + build-time version.json validity
@@ -11,15 +11,17 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { CAMPAIGN } from "../data/campaign";
 import { getBoss } from "../data/bosses";
 import { getLevel } from "../data/levels";
 import type { BossId, StageId } from "../data/types";
-import { CORE_ASSETS, SHARED_ASSETS, STAGE_ASSETS, type ImageLike } from "../engine/assets";
+import { ALL_ASSET_IDS, CORE_ASSETS, SHARED_ASSETS, STAGE_ASSETS, type ImageLike } from "../engine/assets";
 import { createOverhaulLoader, type OverhaulImages } from "../engine/overhaulAssets";
 import { createBoss } from "../logic/boss";
 import { createChase } from "../logic/chase";
 import { createGame } from "../logic/game";
 import { createHealth } from "../logic/health";
+import { createLabyrinth, LABYRINTH_ROOMS } from "../logic/labyrinth";
 import { createRoom } from "../logic/room";
 import { defaultSave, loadSave, writeSave, type KV } from "../logic/save";
 import { clipDuration, createAnim, evaluateClip, playClip, stepAnim } from "../render/anim";
@@ -34,6 +36,7 @@ import {
 } from "../render/atlasData";
 import { selectBessieBossClip } from "../render/bessie";
 import { selectCharlieBossClip } from "../render/charlie";
+import { drawChaseForegroundOverlay, drawChaseRoadAndRooftops } from "../render/chaseLayer";
 import { selectDesiBossClip } from "../render/desi";
 import { drawGame } from "../render/draw";
 import { createFx, MAX_FX_SPRITES, spawnSpriteFx, syncFxFromState } from "../render/fx";
@@ -43,6 +46,7 @@ import type { Fonts } from "../render/hud";
 import type { Ctx } from "../render/ink";
 import { selectIvyBossClip } from "../render/ivy";
 import { selectKewpieBossClip } from "../render/kewpie";
+import { drawLevel7WinchHook } from "../render/level7Layer";
 import { catchableGlowAlpha, drawStageProjectile, OVERHAULED_STAGES, stageAmbientAlpha } from "../render/overhaulShared";
 import { postLayerParams, titleCardJitter } from "../render/postfx";
 import { selectTippiBossClip } from "../render/tippi";
@@ -155,18 +159,20 @@ describe("Overhaul Animation Engine (anim.ts)", () => {
   });
 });
 
-describe("Overhaul Atlas Manifest, Disk Integrity & Mobile Budgets (Stages 1-9)", () => {
-  test("OVERHAULED_STAGES and STAGE_OVERHAUL_KEYS stay 1-to-1 in sync across all 9 overhauled stages", () => {
+describe("Overhaul Atlas Manifest, Disk Integrity & Mobile Budgets (All 10 Stages + Shell)", () => {
+  test("OVERHAULED_STAGES and STAGE_OVERHAUL_KEYS stay 1-to-1 in sync across all 10 overhauled stages", () => {
     const atlasStages = (Object.keys(STAGE_OVERHAUL_KEYS) as StageId[]).filter(
       (k) => (STAGE_OVERHAUL_KEYS[k]?.length ?? 0) > 0,
     );
     expect([...OVERHAULED_STAGES].sort()).toEqual(atlasStages.sort());
-    expect(OVERHAULED_STAGES.size).toBe(9);
+    expect(OVERHAULED_STAGES.size).toBe(10);
+    // Shell-visible atlases MUST be ordered first in SHARED_OVERHAUL_KEYS so Title/Map/Lucy decode in Wave 1 post-gate
+    expect(SHARED_OVERHAUL_KEYS.slice(0, 4)).toEqual(["shell-title-bg", "shell-ui", "lucy-actors", "shell-map-bg"]);
   });
 
   test("every packed WebP exists with valid header, <= 2048px dims, zero orphan WebPs, and combat frames <= 640px", () => {
     const keys = Object.keys(OVERHAUL_FILES) as OverhaulAtlasKey[];
-    expect(keys.length).toBeGreaterThanOrEqual(55);
+    expect(keys.length).toBeGreaterThanOrEqual(68);
 
     const expectedFiles = new Set<string>(Object.values(OVERHAUL_FILES));
     const diskFiles = readdirSync(OVERHAUL_DIR).filter((f) => f.endsWith(".webp"));
@@ -215,6 +221,7 @@ describe("Overhaul Atlas Manifest, Disk Integrity & Mobile Budgets (Stages 1-9)"
       "kewpie",
       "kewpie-f2",
       "level9-actors",
+      "lucy-actors",
     ]);
     const nonFlashClips = new Set<string>(["bessie_booth", "bessie_crowd_dancer", "crowd_dancer", "kewpie_pop_burst"]);
     for (const [clipId, clip] of Object.entries(CLIPS)) {
@@ -268,7 +275,7 @@ describe("Overhaul Atlas Manifest, Disk Integrity & Mobile Budgets (Stages 1-9)"
 
   test("every clip frame exists inside its atlas bounds with valid sole-line pivot & text-bearing allowMirror=false", () => {
     const clipEntries = Object.entries(CLIPS);
-    expect(clipEntries.length).toBeGreaterThanOrEqual(80);
+    expect(clipEntries.length).toBeGreaterThanOrEqual(200);
 
     for (const [clipId, clip] of clipEntries) {
       const atlasKey = clip.atlas as OverhaulAtlasKey;
@@ -288,9 +295,10 @@ describe("Overhaul Atlas Manifest, Disk Integrity & Mobile Budgets (Stages 1-9)"
         clipId.startsWith("chase_taxi_") ||
         clipId === "chase_tow_truck" ||
         clipId === "bessie_booth" ||
-        clipId === "sonny_idle_front"
+        clipId === "sonny_idle_front" ||
+        clipId.startsWith("lucy_")
       ) {
-        expect(clip.allowMirror, `text-bearing clip ${clipId} MUST forbid horizontal mirroring`).toBe(false);
+        expect(clip.allowMirror, `text/asymmetric clip ${clipId} MUST forbid horizontal mirroring`).toBe(false);
       }
 
       for (const fid of clip.frames) {
@@ -311,28 +319,13 @@ describe("Overhaul Atlas Manifest, Disk Integrity & Mobile Budgets (Stages 1-9)"
     }
   });
 
-  test("legacy static cutouts for Levels 1-9 are 100% removed from STAGE_ASSETS and active render modules", () => {
-    const removedByStage: Record<string, readonly string[]> = {
-      bertie: ["bertie-juggle.png", "bertie-crossed.png", "bertie-ears.png", "wall-room.jpg", "wall-barfront.png"],
-      charlie: ["charlie-a.png", "charlie-b.png", "prop-pan.png"],
-      desi: ["desi-a.png", "desi-b.png"],
-      tippi: ["tippi-a.png", "tippi-b.png"],
-      bessie: ["bessie-a.png", "bessie-b.png", "bessie-booth.png", "prop-record.png", "ens-patrons.png"],
-      harry: ["harry-a.png", "harry-b.png", "prop-muffler.png"],
-      ivy: ["ivy-a.png", "ivy-b.png", "prop-lamp.png"],
-      kewpie: ["kewpie-a.png", "kewpie-b.png"],
-    };
-    for (const [st, removed] of Object.entries(removedByStage)) {
-      const list = STAGE_ASSETS[st as StageId] as readonly string[];
-      for (const name of removed) {
-        expect(list, `STAGE_ASSETS.${st} still contains removed cutout ${name}`).not.toContain(name);
-      }
-    }
-
-    const removedFromRender = [
+  test("all 35 legacy static cutouts across Stages 1-10 & Shell are 100% removed from asset manifests and active render modules", () => {
+    const allRemovedCutouts = [
       "bertie-juggle.png",
       "bertie-crossed.png",
       "bertie-ears.png",
+      "wall-room.jpg",
+      "wall-barfront.png",
       "charlie-a.png",
       "charlie-b.png",
       "prop-pan.png",
@@ -352,13 +345,41 @@ describe("Overhaul Atlas Manifest, Disk Integrity & Mobile Budgets (Stages 1-9)"
       "prop-lamp.png",
       "kewpie-a.png",
       "kewpie-b.png",
-    ];
+      "sonny-rear.png",
+      "lucy-front.png",
+      "lucy-rear.png",
+      "ens-waitresses.png",
+      "ens-kitchen.png",
+      "ens-tenants.png",
+      "ens-patrons.png",
+      "ens-bouncer.png",
+      "ens-mechanics.png",
+      "ens-dockers.png",
+      "ens-sailors.png",
+    ] as const;
+    expect(allRemovedCutouts.length).toBe(35);
+
+    const coreList = CORE_ASSETS as readonly string[];
+    const sharedList = SHARED_ASSETS as readonly string[];
+    const allIds = ALL_ASSET_IDS as readonly string[];
+    const stageFlat = Object.values(STAGE_ASSETS).flat() as readonly string[];
+
+    for (const name of allRemovedCutouts) {
+      expect(coreList, `CORE_ASSETS still contains removed cutout ${name}`).not.toContain(name);
+      expect(sharedList, `SHARED_ASSETS still contains removed cutout ${name}`).not.toContain(name);
+      expect(stageFlat, `STAGE_ASSETS still contains removed cutout ${name}`).not.toContain(name);
+      expect(allIds, `ALL_ASSET_IDS still contains removed cutout ${name}`).not.toContain(name);
+    }
+
     const renderDir = join(WEB_ROOT, "game", "render");
     for (const file of readdirSync(renderDir)) {
       if (!file.endsWith(".ts")) continue;
       const src = readFileSync(join(renderDir, file), "utf8");
-      for (const name of removedFromRender) {
+      for (const name of allRemovedCutouts) {
         expect(src, `${file} still references removed cutout ${name}`).not.toContain(name);
+      }
+      if (file === "screens.ts") {
+        expect(src, "screens.ts still looks up legacy ensembleCard").not.toContain("ensembleCard");
       }
     }
   });
@@ -442,7 +463,7 @@ describe("Overhaul Lazy Loader (overhaulAssets.ts)", () => {
     expect(peakActive).toBeLessThanOrEqual(3);
     expect(decodeCalls).toBe(SHARED_OVERHAUL_KEYS.length);
 
-    // Stage 1 loads Level 1 overhaul keys; un-overhauled Stage 10 (labyrinth) loads 0 extra files
+    // Stage 1 loads Level 1 overhaul keys; Stage 10 (labyrinth) loads its 7 painted overhaul keys cleanly!
     await loader.ensureStage("bertie");
     expect(loader.isStageSettled("bertie")).toBe(true);
     expect(requested.length).toBe(SHARED_OVERHAUL_KEYS.length + (STAGE_OVERHAUL_KEYS.bertie?.length ?? 0));
@@ -450,7 +471,7 @@ describe("Overhaul Lazy Loader (overhaulAssets.ts)", () => {
     const beforeLab = requested.length;
     await loader.ensureStage("labyrinth");
     expect(loader.isStageSettled("labyrinth")).toBe(true);
-    expect(requested.length).toBe(beforeLab);
+    expect(requested.length - beforeLab).toBe(STAGE_OVERHAUL_KEYS.labyrinth?.length ?? 0);
 
     loader.dispose();
   });
@@ -579,6 +600,22 @@ describe("Overhaul Lazy Loader (overhaulAssets.ts)", () => {
     expect(loader.images["kewpie-f2"]).toBeUndefined();
     expect((kewpieF2Img as unknown as ImageLike).src).toBe("");
 
+    // Stage 10 (labyrinth) loads & evicts cleanly under maxLoadedStages=2 while preserving SHARED_OVERHAUL_KEYS!
+    await loader.ensureStage("labyrinth");
+    expect(loader.getLoadedStages()).toEqual(["charlie", "labyrinth"]);
+    const dawnImg = loader.images["labyrinth-bg-dawn"];
+    expect(dawnImg).toBeDefined();
+    expect(loader.images["labyrinth-props"]).toBeDefined();
+    await loader.ensureStage("chase");
+    expect(loader.getLoadedStages()).toEqual(["labyrinth", "chase"]);
+    await loader.ensureStage("kewpie");
+    expect(loader.getLoadedStages()).toEqual(["chase", "kewpie"]);
+    expect(loader.isStageSettled("labyrinth")).toBe(false);
+    expect(loader.images["labyrinth-bg-dawn"]).toBeUndefined();
+    expect((dawnImg as unknown as ImageLike).src).toBe("");
+    expect(loader.images["shell-title-bg"]).toBeDefined();
+    expect(loader.images["lucy-actors"]).toBeDefined();
+
     // dispose() releases every loaded image
     const activeLoaded = Object.values(loader.images).filter(Boolean) as unknown as ImageLike[];
     expect(activeLoaded.length).toBeGreaterThan(0);
@@ -610,6 +647,76 @@ describe("Overhaul Lazy Loader (overhaulAssets.ts)", () => {
     expect(loader.isSharedSettled()).toBe(true);
     expect(Object.keys(loader.images).length).toBe(0);
     loader.dispose();
+  });
+
+  test("prefetchShared retries transient failure on explicit ensureShared and notifies mid-flight progress subscribers", async () => {
+    let failFirstLucy = true;
+    let delayMs = 2;
+    const loader = createOverhaulLoader({
+      maxConcurrency: 3,
+      createImage: () => {
+        const img: ImageLike = { src: "", decoding: "", naturalWidth: 0, onload: null, onerror: null };
+        return new Proxy(img, {
+          set(target, prop, value) {
+            (target as unknown as Record<string, unknown>)[prop as string] = value;
+            if (prop === "src" && typeof value === "string" && value.length > 0) {
+              setTimeout(() => {
+                if (failFirstLucy && value.includes("lucy-actors")) {
+                  failFirstLucy = false;
+                  target.onerror?.();
+                  return;
+                }
+                target.naturalWidth = 512;
+                target.onload?.();
+              }, delayMs);
+            }
+            return true;
+          },
+        });
+      },
+    });
+
+    // Transient failure during speculative prefetchShared must NOT lock out retry!
+    loader.prefetchShared();
+    await new Promise((r) => setTimeout(r, 40));
+    expect(loader.isSharedSettled()).toBe(false);
+    expect(loader.images["lucy-actors"]).toBeUndefined();
+
+    // Explicit ensureShared retries the missing key and settles cleanly with progress ticks
+    const ticks: number[] = [];
+    await loader.ensureShared((d) => ticks.push(d));
+    expect(loader.isSharedSettled()).toBe(true);
+    expect(loader.images["lucy-actors"]).toBeDefined();
+    expect(ticks[ticks.length - 1]).toBe(SHARED_OVERHAUL_KEYS.length);
+    loader.dispose();
+
+    // Mid-flight progress subscriber attaches cleanly to in-flight prefetchShared without stalling
+    delayMs = 12;
+    const loader2 = createOverhaulLoader({
+      maxConcurrency: 2,
+      createImage: () => {
+        const img: ImageLike = { src: "", decoding: "", naturalWidth: 0, onload: null, onerror: null };
+        return new Proxy(img, {
+          set(target, prop, value) {
+            (target as unknown as Record<string, unknown>)[prop as string] = value;
+            if (prop === "src" && typeof value === "string" && value.length > 0) {
+              setTimeout(() => {
+                target.naturalWidth = 512;
+                target.onload?.();
+              }, delayMs);
+            }
+            return true;
+          },
+        });
+      },
+    });
+    loader2.prefetchShared();
+    await new Promise((r) => setTimeout(r, 18));
+    const lateTicks: number[] = [];
+    await loader2.ensureShared((d) => lateTicks.push(d));
+    expect(lateTicks.length).toBeGreaterThan(0);
+    expect(lateTicks[lateTicks.length - 1]).toBe(SHARED_OVERHAUL_KEYS.length);
+    loader2.dispose();
   });
 });
 
@@ -869,17 +976,19 @@ describe("Fixed-60Hz FX Trackers (syncFxFromState) & Sprite FX Cap", () => {
   });
 });
 
-describe("Interactive Gallery (/play?gallery=1), Headless Stages 2-9 Smoke & version.json", () => {
-  test("gallery renders all 6 pages + strip mode cleanly, obeys <= 2 stage LRU cap, and strictly accesses only page-pinned atlases", () => {
+describe("Interactive Gallery (8 Pages), Headless Stages 1-10 & Shell Smoke, Polish Regressions & version.json", () => {
+  test("gallery renders all 8 pages + strip mode cleanly, obeys <= 2 stage LRU cap, and strictly accesses only page-pinned atlases", () => {
     const ctx = mockCtx();
     const F: Fonts = { display: "serif", hand: "sans-serif" };
 
-    expect(GALLERY_PAGES).toBe(6);
+    expect(GALLERY_PAGES).toBe(8);
     expect(galleryStagesForPage(0)).toEqual(["bertie"]);
     expect(galleryStagesForPage(2)).toEqual(["bertie"]);
     expect(galleryStagesForPage(3)).toEqual(["charlie", "desi"]);
     expect(galleryStagesForPage(4)).toEqual(["tippi", "bessie"]);
     expect(galleryStagesForPage(5)).toEqual(["harry", "ivy"]);
+    expect(galleryStagesForPage(6)).toEqual(["chase", "kewpie"]);
+    expect(galleryStagesForPage(7)).toEqual(["labyrinth"]);
     for (let p = 0; p < GALLERY_PAGES; p++) {
       expect(galleryStagesForPage(p).length).toBeLessThanOrEqual(2);
     }
@@ -887,7 +996,7 @@ describe("Interactive Gallery (/play?gallery=1), Headless Stages 2-9 Smoke & ver
     // Page clamping for malformed/out-of-bounds ?page= query values
     expect(createGalleryState(null, false, -5).page).toBe(0);
     expect(createGalleryState(null, false, Number.NaN).page).toBe(0);
-    expect(createGalleryState(null, false, 5).page).toBe(5);
+    expect(createGalleryState(null, false, 7).page).toBe(7);
     expect(createGalleryState(null, false, 99).page).toBe(GALLERY_PAGES - 1);
 
     const st = createGalleryState(null, false);
@@ -1086,6 +1195,230 @@ describe("Interactive Gallery (/play?gallery=1), Headless Stages 2-9 Smoke & ver
         g.sf = 30;
         expect(() => drawGame(ctx, g, {}, fx, F, 95, new Set(), fakeOvl, "abc1234")).not.toThrow();
       }
+    }
+  });
+
+  test("Title, Level Select, World Map, all 10 Stage Intros, Results, all 4 Labyrinth rooms & Dawn Ending actively draw overhaul atlases", () => {
+    const F: Fonts = { display: "serif", hand: "sans-serif" };
+    const fakeOvl: OverhaulImages = {};
+    const imgToKey = new Map<unknown, OverhaulAtlasKey>();
+    for (const k of Object.keys(OVERHAUL_FILES) as OverhaulAtlasKey[]) {
+      const dim = OVERHAUL_DIMS[k];
+      const fake = { naturalWidth: dim.w, naturalHeight: dim.h, width: dim.w, height: dim.h } as HTMLImageElement;
+      fakeOvl[k] = fake;
+      imgToKey.set(fake, k);
+    }
+
+    const runWithSpy = (fn: (ctx: Ctx) => void): Set<OverhaulAtlasKey> => {
+      const used = new Set<OverhaulAtlasKey>();
+      const base = mockCtx() as unknown as Record<string, unknown>;
+      const spyCtx = new Proxy(base, {
+        get(target, prop) {
+          if (prop === "drawImage") {
+            return (img: unknown) => {
+              const k = imgToKey.get(img);
+              if (k) used.add(k);
+            };
+          }
+          return target[prop as string];
+        },
+        set(target, prop, value) {
+          target[prop as string] = value;
+          return true;
+        },
+      }) as unknown as Ctx;
+      fn(spyCtx);
+      return used;
+    };
+
+    for (const reduced of [false, true]) {
+      const fx = createFx();
+      fx.track.animTick = 42;
+      const save = defaultSave();
+      save.settings.reducedFlashing = reduced;
+      save.clearedStages = ["bertie", "charlie"];
+      const g = createGame(42, save, { unlockAll: true });
+
+      // Title Screen draws shell-title-bg + hud-cards
+      g.scene = "title";
+      const titleUsed = runWithSpy((c) => drawGame(c, g, {}, fx, F, 42, new Set(), fakeOvl, "abc1234"));
+      expect(titleUsed.has("shell-title-bg")).toBe(true);
+
+      // Level Select draws shell-map-bg + shell-ui medallions
+      g.scene = "levelSelect";
+      g.menu = 3;
+      const selUsed = runWithSpy((c) => drawGame(c, g, {}, fx, F, 42, new Set(), fakeOvl, "abc1234"));
+      expect(selUsed.has("shell-map-bg")).toBe(true);
+      expect(selUsed.has("shell-ui")).toBe(true);
+
+      // World Map draws shell-map-bg + shell-ui + lucy-actors
+      g.scene = "map";
+      g.stageIndex = 2;
+      g.stageId = "desi";
+      const mapUsed = runWithSpy((c) => drawGame(c, g, {}, fx, F, 42, new Set(), fakeOvl, "abc1234"));
+      expect(mapUsed.has("shell-map-bg")).toBe(true);
+      expect(mapUsed.has("shell-ui")).toBe(true);
+      expect(mapUsed.has("lucy-actors")).toBe(true);
+
+      // All 10 Stage Intros (incl. bertie early/mid/late frames)
+      for (const st of CAMPAIGN) {
+        g.scene = "intro";
+        g.stageIndex = st.index;
+        g.stageId = st.id;
+        if (st.id === "bertie") {
+          for (const sf of [20, 160, 220]) {
+            g.sf = sf;
+            const u = runWithSpy((c) => drawGame(c, g, {}, fx, F, sf, new Set(), fakeOvl, "abc1234"));
+            expect(u.size, `bertie intro sf=${sf}`).toBeGreaterThan(0);
+          }
+        } else {
+          g.sf = 30;
+          const u = runWithSpy((c) => drawGame(c, g, {}, fx, F, 30, new Set(), fakeOvl, "abc1234"));
+          expect(u.has("shell-ui"), `intro ${st.id} uses shell-ui`).toBe(true);
+        }
+      }
+
+      // Results draws stage backdrop + sonny-a + shell-ui
+      g.scene = "results";
+      g.stageIndex = 5;
+      g.stageId = "chase";
+      g.sf = 60;
+      const resUsed = runWithSpy((c) => drawGame(c, g, {}, fx, F, 60, new Set(), fakeOvl, "abc1234"));
+      expect(resUsed.has("chase-bg-road")).toBe(true);
+      expect(resUsed.has("sonny-a")).toBe(true);
+      expect(resUsed.has("shell-ui")).toBe(true);
+
+      // All 4 Labyrinth rooms (incl. Room 3 s.roomIndex===2 Lucy giggle/flee frames!)
+      g.scene = "labyrinth";
+      g.stageIndex = 9;
+      g.stageId = "labyrinth";
+      const lab = createLabyrinth();
+      g.play = { kind: "labyrinth", state: lab };
+      const expectedWall: Record<string, OverhaulAtlasKey> = {
+        mirror: "labyrinth-bg-mirror",
+        mask: "labyrinth-bg-mask",
+        red: "labyrinth-bg-red",
+        collection: "labyrinth-bg-collection",
+      };
+      for (let r = 0; r < LABYRINTH_ROOMS.length; r++) {
+        lab.roomIndex = r;
+        lab.roomFrames = r === 2 ? 20 : 12;
+        const used = runWithSpy((c) => drawGame(c, g, {}, fx, F, 42, new Set(), fakeOvl, "abc1234"));
+        expect(used.has(expectedWall[LABYRINTH_ROOMS[r].kind]), `room ${r} wall`).toBe(true);
+        expect(used.has("labyrinth-bg-floor"), `room ${r} floor`).toBe(true);
+        expect(used.has("labyrinth-props"), `room ${r} props`).toBe(true);
+        if (r === 2) {
+          expect(used.has("lucy-actors"), "Red Room giggle cameo draws lucy-actors").toBe(true);
+          lab.roomFrames = 52;
+          const fleeUsed = runWithSpy((c) => drawGame(c, g, {}, fx, F, 74, new Set(), fakeOvl, "abc1234"));
+          expect(fleeUsed.has("lucy-actors"), "Red Room flee cameo draws lucy-actors").toBe(true);
+        }
+      }
+
+      // Dawn Ending early/mid/late draws labyrinth-bg-dawn + labyrinth-props + lucy-actors + sonny-b (static sonny_idle_back_0)
+      g.scene = "ending";
+      g.play = null;
+      for (const sf of [60, 180, 300]) {
+        g.sf = sf;
+        const endUsed = runWithSpy((c) => drawGame(c, g, {}, fx, F, sf, new Set(), fakeOvl, "abc1234"));
+        expect(endUsed.has("labyrinth-bg-dawn"), `ending sf=${sf} dawn bg`).toBe(true);
+        expect(endUsed.has("labyrinth-props"), `ending sf=${sf} boat+railing`).toBe(true);
+        expect(endUsed.has("lucy-actors"), `ending sf=${sf} lucy helm`).toBe(true);
+        expect(endUsed.has("sonny-b"), `ending sf=${sf} sonny back`).toBe(true);
+      }
+    }
+  });
+
+  test("polish regressions: independent left/right chase crash clipping and rotated Level 7 winch shackle cable endpoint", () => {
+    const fakeOvl: OverhaulImages = {};
+    for (const k of Object.keys(OVERHAUL_FILES) as OverhaulAtlasKey[]) {
+      const dim = OVERHAUL_DIMS[k];
+      fakeOvl[k] = { naturalWidth: dim.w, naturalHeight: dim.h, width: dim.w, height: dim.h } as HTMLImageElement;
+    }
+
+    // 1. Chase independent left/right rooftop & 270px cornice cross-street clipping
+    const cs = createChase(42, 0);
+    cs.phase = "crash";
+    cs.playerY = 760;
+    const crashTop = cs.playerY - 125;
+    const crashBot = cs.playerY + 125;
+    const roofDraws: Array<{ x: number; y: number; h: number }> = [];
+    const fgDraws: Array<{ x: number; y: number; h: number }> = [];
+    const makeTrackCtx = (log: Array<{ x: number; y: number; h: number }>): Ctx => {
+      let tx = 0;
+      let ty = 0;
+      const stack: Array<[number, number]> = [];
+      const base = mockCtx() as unknown as Record<string, unknown>;
+      return new Proxy(base, {
+        get(target, prop) {
+          if (prop === "save") return () => stack.push([tx, ty]);
+          if (prop === "restore")
+            return () => {
+              const p = stack.pop();
+              if (p) [tx, ty] = p;
+            };
+          if (prop === "translate")
+            return (x: number, y: number) => {
+              tx += x;
+              ty += y;
+            };
+          if (prop === "drawImage")
+            return (_img: unknown, _sx: number, _sy: number, _sw: number, sh: number) => {
+              log.push({ x: tx, y: ty, h: sh });
+            };
+          return target[prop as string];
+        },
+        set(target, prop, value) {
+          target[prop as string] = value;
+          return true;
+        },
+      }) as unknown as Ctx;
+    };
+
+    // Sweep dist across a full roof & cornice stride and verify zero left/right roof or cornice overlaps crash corridor
+    for (const d of [0, 75, 150, 225, 310, 420]) {
+      cs.dist = d;
+      roofDraws.length = 0;
+      drawChaseRoadAndRooftops(makeTrackCtx(roofDraws), fakeOvl, cs, 10, false);
+      for (const dr of roofDraws) {
+        if (dr.x === 158 || dr.x === 1762) {
+          expect(dr.y + 120 <= crashTop || dr.y - 120 >= crashBot, `roof at x=${dr.x},y=${dr.y} overlaps crash`).toBe(true);
+        }
+      }
+      fgDraws.length = 0;
+      drawChaseForegroundOverlay(makeTrackCtx(fgDraws), fakeOvl, cs);
+      for (const df of fgDraws) {
+        if (df.x === -12 || df.x === 1932) {
+          expect(df.y <= crashTop || df.y - 270 >= crashBot, `cornice at x=${df.x},y=${df.y} overlaps crash`).toBe(true);
+        }
+      }
+    }
+
+    // 2. Level 7 tilted winch hook cable connects to exact rotated shackle endpoint (hx + sin(tilt)*80, hy+18 - cos(tilt)*80)
+    const lineEnds: Array<[number, number]> = [];
+    const base = mockCtx() as unknown as Record<string, unknown>;
+    const l7Ctx = new Proxy(base, {
+      get(target, prop) {
+        if (prop === "lineTo") return (x: number, y: number) => lineEnds.push([x, y]);
+        return target[prop as string];
+      },
+      set(target, prop, value) {
+        target[prop as string] = value;
+        return true;
+      },
+    }) as unknown as Ctx;
+
+    const hx = 300;
+    const hy = 520;
+    const playerX = 960;
+    const anchorX = 760;
+    const expectedTilt = Math.max(-0.35, Math.min(0.35, (anchorX - hx) * 0.00045));
+    expect(Math.abs(expectedTilt)).toBeGreaterThan(0.15);
+    expect(drawLevel7WinchHook(l7Ctx, fakeOvl, hx, hy, playerX)).toBe(true);
+    expect(lineEnds.length).toBeGreaterThanOrEqual(2);
+    for (const [ex, ey] of lineEnds) {
+      expect(ex).toBeCloseTo(hx + Math.sin(expectedTilt) * 80, 3);
+      expect(ey).toBeCloseTo(hy + 18 - Math.cos(expectedTilt) * 80, 3);
     }
   });
 

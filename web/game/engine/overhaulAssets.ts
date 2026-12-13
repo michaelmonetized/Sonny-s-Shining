@@ -32,6 +32,8 @@ export interface OverhaulLoaderOptions {
 export interface OverhaulLoader {
   readonly images: OverhaulImages;
   ensureShared(onProgress?: (done: number, total: number) => void): Promise<void>;
+  /** Speculatively fetch shared overhaul atlases post-gate without deadlocking or suppressing explicit retry on transient failure. */
+  prefetchShared(): void;
   isSharedSettled(): boolean;
   ensureStage(stageId: StageId, onProgress?: (done: number, total: number) => void): Promise<void>;
   prefetchStage(stageId: StageId): void;
@@ -72,6 +74,9 @@ export function createOverhaulLoader(opts: OverhaulLoaderOptions = {}): Overhaul
 
   let sharedSettled = SHARED_OVERHAUL_KEYS.length === 0;
   let sharedPromise: Promise<void> | null = null;
+  let sharedExplicitRequested = false;
+  let sharedDoneCount = 0;
+  const sharedListeners = new Set<(done: number, total: number) => void>();
   let disposed = false;
 
   const activeTimers = new Set<ReturnType<typeof setTimeout>>();
@@ -234,24 +239,56 @@ export function createOverhaulLoader(opts: OverhaulLoaderOptions = {}): Overhaul
     );
   };
 
+  const startSharedLoad = (explicit: boolean, onProgress?: (done: number, total: number) => void): Promise<void> => {
+    if (disposed) return Promise.resolve();
+    const total = SHARED_OVERHAUL_KEYS.length;
+    if (total === 0) {
+      sharedSettled = true;
+      onProgress?.(0, 0);
+      return Promise.resolve();
+    }
+    if (explicit) sharedExplicitRequested = true;
+    if (SHARED_OVERHAUL_KEYS.every((k) => !!images[k])) {
+      sharedSettled = true;
+      sharedDoneCount = total;
+      onProgress?.(total, total);
+      return Promise.resolve();
+    }
+    if (onProgress) {
+      sharedListeners.add(onProgress);
+      if (sharedPromise) onProgress(sharedDoneCount, total);
+    }
+    if (!sharedPromise) {
+      sharedDoneCount = 0;
+      const notify = (done: number, tot: number) => {
+        sharedDoneCount = done;
+        if (disposed) return;
+        for (const cb of sharedListeners) cb(done, tot);
+      };
+      sharedPromise = loadList(SHARED_OVERHAUL_KEYS, notify).finally(() => {
+        sharedListeners.clear();
+        if (!disposed) {
+          const allLoaded = SHARED_OVERHAUL_KEYS.every((k) => !!images[k]);
+          if (allLoaded || sharedExplicitRequested) {
+            sharedSettled = true;
+          }
+          if (!allLoaded) {
+            sharedPromise = null;
+            sharedExplicitRequested = false;
+          }
+        }
+      });
+    }
+    return sharedPromise;
+  };
+
   return {
     images,
     async ensureShared(onProgress) {
-      if (disposed) return;
-      if (SHARED_OVERHAUL_KEYS.length === 0) {
-        sharedSettled = true;
-        onProgress?.(0, 0);
-        return;
-      }
-      if (!sharedPromise) {
-        sharedPromise = loadList(SHARED_OVERHAUL_KEYS, onProgress).finally(() => {
-          if (!disposed) {
-            sharedSettled = true;
-            if (SHARED_OVERHAUL_KEYS.some((k) => !images[k])) sharedPromise = null;
-          }
-        });
-      }
-      await sharedPromise;
+      await startSharedLoad(true, onProgress);
+    },
+    prefetchShared() {
+      void startSharedLoad(false);
     },
     isSharedSettled() {
       return sharedSettled || SHARED_OVERHAUL_KEYS.every((k) => !!images[k]);
@@ -345,6 +382,8 @@ export function createOverhaulLoader(opts: OverhaulLoaderOptions = {}): Overhaul
         delete images[key];
       }
       inFlight.clear();
+      sharedListeners.clear();
+      sharedPromise = null;
       stageOrder.length = 0;
       settledStages.clear();
       pinnedStages.clear();

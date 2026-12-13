@@ -3,16 +3,10 @@ import type { StageId } from "../data/types";
 /** Minimal core bundle loaded before dismissing the start gate (~278 KB total). */
 export const CORE_ASSETS = ["keyart-full.jpg", "letter-sonny.png"] as const;
 
-/** Shared hero / Lucy / narrative cutouts prefetched right after the gate opens. */
-export const SHARED_ASSETS = [
-  "sonny-bowl.png",
-  "sonny-rear.png",
-  "lucy-front.png",
-  "lucy-rear.png",
-  "letter-lucy.png",
-] as const;
+/** Shared fallback hero/lettering cutouts prefetched right after the gate opens (legacy Lucy & Sonny-rear removed!). */
+export const SHARED_ASSETS = ["sonny-bowl.png", "letter-lucy.png"] as const;
 
-/** Per-stage lazy-loaded bundles: Phase 2 cutouts only download when that stage is entered/prefetched. */
+/** Per-stage lazy-loaded bundles: canonical hand-lettered boss titles & Bertie fallback props (all legacy boss/ensemble cutouts removed!). */
 export const STAGE_ASSETS = {
   bertie: [
     "prop-bottle.png",
@@ -21,14 +15,14 @@ export const STAGE_ASSETS = {
     "letter-berties.png",
     "letter-bertie.png",
   ],
-  charlie: ["letter-charlie.png", "ens-kitchen.png"],
-  desi: ["letter-desi.png", "ens-tenants.png"],
-  tippi: ["letter-tippi.png", "ens-patrons.png"],
-  bessie: ["letter-bessie.png", "ens-bouncer.png"],
+  charlie: ["letter-charlie.png"],
+  desi: ["letter-desi.png"],
+  tippi: ["letter-tippi.png"],
+  bessie: ["letter-bessie.png"],
   chase: [],
-  harry: ["letter-harry.png", "ens-mechanics.png"],
-  ivy: ["letter-ivy.png", "ens-dockers.png"],
-  kewpie: ["letter-kewpie.png", "ens-sailors.png"],
+  harry: ["letter-harry.png"],
+  ivy: ["letter-ivy.png"],
+  kewpie: ["letter-kewpie.png"],
   labyrinth: [],
 } as const satisfies Record<StageId, readonly string[]>;
 

@@ -64,7 +64,18 @@ export const OVERHAUL_FILES = {
   "level9-props": "level9-props.ae36be09.webp",
   "level9-bg-room-wall": "level9-bg-room-wall.b710d8be.webp",
   "level9-bg-room-floor": "level9-bg-room-floor.242a584a.webp",
-  "level9-bg-boss": "level9-bg-boss.55f67fef.webp"
+  "level9-bg-boss": "level9-bg-boss.55f67fef.webp",
+  "shell-title-bg": "shell-title-bg.dea1056d.webp",
+  "shell-map-bg": "shell-map-bg.2c69eceb.webp",
+  "lucy-actors": "lucy-actors.1ba77280.webp",
+  "shell-ui": "shell-ui.30ded797.webp",
+  "labyrinth-props": "labyrinth-props.ee7b4357.webp",
+  "labyrinth-bg-mirror": "labyrinth-bg-mirror.a1ecae0d.webp",
+  "labyrinth-bg-mask": "labyrinth-bg-mask.ad231aef.webp",
+  "labyrinth-bg-red": "labyrinth-bg-red.5923a60e.webp",
+  "labyrinth-bg-collection": "labyrinth-bg-collection.712165d4.webp",
+  "labyrinth-bg-floor": "labyrinth-bg-floor.982ddff7.webp",
+  "labyrinth-bg-dawn": "labyrinth-bg-dawn.24387a92.webp"
 } as const;
 
 export type OverhaulAtlasKey = keyof typeof OVERHAUL_FILES;
@@ -297,15 +308,63 @@ export const OVERHAUL_DIMS: Record<OverhaulAtlasKey, { w: number; h: number }> =
   "level9-bg-boss": {
     "w": 1920,
     "h": 1080
+  },
+  "shell-title-bg": {
+    "w": 1440,
+    "h": 810
+  },
+  "shell-map-bg": {
+    "w": 1440,
+    "h": 810
+  },
+  "lucy-actors": {
+    "w": 1576,
+    "h": 280
+  },
+  "shell-ui": {
+    "w": 2040,
+    "h": 272
+  },
+  "labyrinth-props": {
+    "w": 1960,
+    "h": 488
+  },
+  "labyrinth-bg-mirror": {
+    "w": 1920,
+    "h": 480
+  },
+  "labyrinth-bg-mask": {
+    "w": 1920,
+    "h": 480
+  },
+  "labyrinth-bg-red": {
+    "w": 1920,
+    "h": 480
+  },
+  "labyrinth-bg-collection": {
+    "w": 1920,
+    "h": 480
+  },
+  "labyrinth-bg-floor": {
+    "w": 1920,
+    "h": 480
+  },
+  "labyrinth-bg-dawn": {
+    "w": 1920,
+    "h": 1080
   }
 };
 
 export const SHARED_OVERHAUL_KEYS: readonly OverhaulAtlasKey[] = [
+  "shell-title-bg",
+  "shell-ui",
+  "lucy-actors",
+  "shell-map-bg",
+  "hud-cards",
+  "post-grain",
   "sonny-a",
   "sonny-b",
-  "fx-shared",
-  "hud-cards",
-  "post-grain"
+  "fx-shared"
 ];
 
 export const STAGE_OVERHAUL_KEYS: Partial<Record<StageId, readonly OverhaulAtlasKey[]>> = {
@@ -379,6 +438,15 @@ export const STAGE_OVERHAUL_KEYS: Partial<Record<StageId, readonly OverhaulAtlas
     "level9-bg-room-wall",
     "level9-bg-room-floor",
     "level9-bg-boss"
+  ],
+  "labyrinth": [
+    "labyrinth-props",
+    "labyrinth-bg-mirror",
+    "labyrinth-bg-mask",
+    "labyrinth-bg-red",
+    "labyrinth-bg-collection",
+    "labyrinth-bg-floor",
+    "labyrinth-bg-dawn"
   ]
 };
 
@@ -4375,6 +4443,415 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotX": 0,
       "pivotY": 0
     }
+  },
+  "shell-title-bg": {
+    "shell-title-bg": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 810,
+      "refH": 810,
+      "pivotX": 0,
+      "pivotY": 0
+    }
+  },
+  "shell-map-bg": {
+    "shell-map-bg": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 810,
+      "refH": 810,
+      "pivotX": 0,
+      "pivotY": 0
+    }
+  },
+  "lucy-actors": {
+    "lucy_flee_1": {
+      "x": 4,
+      "y": 4,
+      "w": 252,
+      "h": 265,
+      "refH": 265,
+      "pivotX": 185,
+      "pivotY": 263
+    },
+    "lucy_flee_0": {
+      "x": 260,
+      "y": 4,
+      "w": 209,
+      "h": 265,
+      "refH": 265,
+      "pivotX": 154,
+      "pivotY": 263
+    },
+    "lucy_idle_0": {
+      "x": 473,
+      "y": 4,
+      "w": 203,
+      "h": 265,
+      "refH": 265,
+      "pivotX": 130,
+      "pivotY": 263
+    },
+    "lucy_idle_1": {
+      "x": 680,
+      "y": 4,
+      "w": 186,
+      "h": 265,
+      "refH": 265,
+      "pivotX": 80,
+      "pivotY": 263
+    },
+    "lucy_gasp": {
+      "x": 870,
+      "y": 4,
+      "w": 175,
+      "h": 265,
+      "refH": 265,
+      "pivotX": 73,
+      "pivotY": 263
+    },
+    "lucy_wave": {
+      "x": 1049,
+      "y": 4,
+      "w": 170,
+      "h": 265,
+      "refH": 265,
+      "pivotX": 91,
+      "pivotY": 263
+    },
+    "lucy_giggle_0": {
+      "x": 1223,
+      "y": 4,
+      "w": 136,
+      "h": 265,
+      "refH": 265,
+      "pivotX": 66,
+      "pivotY": 263
+    },
+    "lucy_boat_helm": {
+      "x": 1363,
+      "y": 4,
+      "w": 202,
+      "h": 230,
+      "refH": 230,
+      "pivotX": 78,
+      "pivotY": 228
+    }
+  },
+  "shell-ui": {
+    "med_tippi": {
+      "x": 4,
+      "y": 4,
+      "w": 149,
+      "h": 148,
+      "refH": 148,
+      "pivotX": 75,
+      "pivotY": 74
+    },
+    "med_kewpie": {
+      "x": 157,
+      "y": 4,
+      "w": 149,
+      "h": 148,
+      "refH": 148,
+      "pivotX": 75,
+      "pivotY": 74
+    },
+    "med_bessie": {
+      "x": 310,
+      "y": 4,
+      "w": 148,
+      "h": 148,
+      "refH": 148,
+      "pivotX": 74,
+      "pivotY": 74
+    },
+    "med_chase": {
+      "x": 462,
+      "y": 4,
+      "w": 148,
+      "h": 148,
+      "refH": 148,
+      "pivotX": 74,
+      "pivotY": 74
+    },
+    "med_labyrinth": {
+      "x": 614,
+      "y": 4,
+      "w": 148,
+      "h": 148,
+      "refH": 148,
+      "pivotX": 74,
+      "pivotY": 74
+    },
+    "med_bertie": {
+      "x": 766,
+      "y": 4,
+      "w": 140,
+      "h": 148,
+      "refH": 148,
+      "pivotX": 70,
+      "pivotY": 74
+    },
+    "med_charlie": {
+      "x": 910,
+      "y": 4,
+      "w": 140,
+      "h": 148,
+      "refH": 148,
+      "pivotX": 70,
+      "pivotY": 74
+    },
+    "med_desi": {
+      "x": 1054,
+      "y": 4,
+      "w": 140,
+      "h": 148,
+      "refH": 148,
+      "pivotX": 70,
+      "pivotY": 74
+    },
+    "med_harry": {
+      "x": 1198,
+      "y": 4,
+      "w": 140,
+      "h": 148,
+      "refH": 148,
+      "pivotX": 70,
+      "pivotY": 74
+    },
+    "med_ivy": {
+      "x": 1342,
+      "y": 4,
+      "w": 140,
+      "h": 148,
+      "refH": 148,
+      "pivotX": 70,
+      "pivotY": 74
+    },
+    "ui_bubble_gold": {
+      "x": 1486,
+      "y": 4,
+      "w": 114,
+      "h": 116,
+      "refH": 116,
+      "pivotX": 57,
+      "pivotY": 58
+    },
+    "ui_playbill_crest": {
+      "x": 1604,
+      "y": 4,
+      "w": 229,
+      "h": 112,
+      "refH": 112,
+      "pivotX": 115,
+      "pivotY": 56
+    },
+    "ui_map_pin_active": {
+      "x": 1837,
+      "y": 4,
+      "w": 112,
+      "h": 112,
+      "refH": 112,
+      "pivotX": 56,
+      "pivotY": 56
+    },
+    "ui_map_wreck": {
+      "x": 4,
+      "y": 156,
+      "w": 118,
+      "h": 108,
+      "refH": 108,
+      "pivotX": 59,
+      "pivotY": 54
+    },
+    "ui_padlock": {
+      "x": 1953,
+      "y": 4,
+      "w": 77,
+      "h": 108,
+      "refH": 108,
+      "pivotX": 39,
+      "pivotY": 54
+    },
+    "ui_music_note": {
+      "x": 126,
+      "y": 156,
+      "w": 117,
+      "h": 104,
+      "refH": 104,
+      "pivotX": 59,
+      "pivotY": 52
+    }
+  },
+  "labyrinth-props": {
+    "lab_fg_left": {
+      "x": 4,
+      "y": 4,
+      "w": 330,
+      "h": 265,
+      "refH": 265,
+      "pivotX": 0,
+      "pivotY": 265
+    },
+    "lab_fg_right": {
+      "x": 338,
+      "y": 4,
+      "w": 330,
+      "h": 265,
+      "refH": 265,
+      "pivotX": 330,
+      "pivotY": 265
+    },
+    "lab_prop_pillar": {
+      "x": 672,
+      "y": 4,
+      "w": 112,
+      "h": 248,
+      "refH": 248,
+      "pivotX": 56,
+      "pivotY": 246
+    },
+    "dawn_railing": {
+      "x": 4,
+      "y": 273,
+      "w": 1277,
+      "h": 205,
+      "refH": 205,
+      "pivotX": 0,
+      "pivotY": 205
+    },
+    "lab_prop_booth": {
+      "x": 788,
+      "y": 4,
+      "w": 308,
+      "h": 205,
+      "refH": 205,
+      "pivotX": 154,
+      "pivotY": 203
+    },
+    "lab_prop_pinrack": {
+      "x": 1100,
+      "y": 4,
+      "w": 184,
+      "h": 185,
+      "refH": 185,
+      "pivotX": 92,
+      "pivotY": 183
+    },
+    "lab_fishing_boat": {
+      "x": 1288,
+      "y": 4,
+      "w": 246,
+      "h": 175,
+      "refH": 175,
+      "pivotX": 123,
+      "pivotY": 88
+    },
+    "lab_prop_table": {
+      "x": 1538,
+      "y": 4,
+      "w": 179,
+      "h": 175,
+      "refH": 175,
+      "pivotX": 89,
+      "pivotY": 173
+    },
+    "lab_mask_comedy": {
+      "x": 1721,
+      "y": 4,
+      "w": 115,
+      "h": 148,
+      "refH": 148,
+      "pivotX": 58,
+      "pivotY": 74
+    },
+    "lab_mask_tragedy": {
+      "x": 1840,
+      "y": 4,
+      "w": 115,
+      "h": 148,
+      "refH": 148,
+      "pivotX": 58,
+      "pivotY": 74
+    },
+    "lab_prop_glove": {
+      "x": 1285,
+      "y": 273,
+      "w": 142,
+      "h": 105,
+      "refH": 105,
+      "pivotX": 71,
+      "pivotY": 53
+    }
+  },
+  "labyrinth-bg-mirror": {
+    "labyrinth-bg-mirror": {
+      "x": 0,
+      "y": 0,
+      "w": 1920,
+      "h": 480,
+      "refH": 480,
+      "pivotX": 0,
+      "pivotY": 0
+    }
+  },
+  "labyrinth-bg-mask": {
+    "labyrinth-bg-mask": {
+      "x": 0,
+      "y": 0,
+      "w": 1920,
+      "h": 480,
+      "refH": 480,
+      "pivotX": 0,
+      "pivotY": 0
+    }
+  },
+  "labyrinth-bg-red": {
+    "labyrinth-bg-red": {
+      "x": 0,
+      "y": 0,
+      "w": 1920,
+      "h": 480,
+      "refH": 480,
+      "pivotX": 0,
+      "pivotY": 0
+    }
+  },
+  "labyrinth-bg-collection": {
+    "labyrinth-bg-collection": {
+      "x": 0,
+      "y": 0,
+      "w": 1920,
+      "h": 480,
+      "refH": 480,
+      "pivotX": 0,
+      "pivotY": 0
+    }
+  },
+  "labyrinth-bg-floor": {
+    "labyrinth-bg-floor": {
+      "x": 0,
+      "y": 0,
+      "w": 1920,
+      "h": 480,
+      "refH": 480,
+      "pivotX": 0,
+      "pivotY": 0
+    }
+  },
+  "labyrinth-bg-dawn": {
+    "labyrinth-bg-dawn": {
+      "x": 0,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "refH": 1080,
+      "pivotX": 0,
+      "pivotY": 0
+    }
   }
 };
 
@@ -5424,4 +5901,54 @@ export const CLIPS: Record<string, ClipDef> = {
   sailor_swing: { id: "sailor_swing", atlas: "level9-actors", frames: ["sailor_swing", "sailor_walk_0"], hold: [6, 6], loop: false, allowMirror: true },
   sailor_throw_wind: { id: "sailor_throw_wind", atlas: "level9-actors", frames: ["sailor_throw_wind"], hold: 4, loop: true, allowMirror: true },
   sailor_hurt: { id: "sailor_hurt", atlas: "level9-actors", frames: ["sailor_hurt"], hold: 4, loop: true, allowMirror: true },
+
+  // --- LUCY (ALL asymmetric/directional Lucy clips enforce allowMirror: false to preserve left-cheek beauty mark & bow-right helm!) ---
+  lucy_idle: {
+    id: "lucy_idle",
+    atlas: "lucy-actors",
+    frames: ["lucy_idle_0", "lucy_idle_1", "lucy_idle_0", "lucy_wave"],
+    hold: [14, 14, 14, 14],
+    loop: true,
+    allowMirror: false,
+  },
+  lucy_giggle: {
+    id: "lucy_giggle",
+    atlas: "lucy-actors",
+    frames: ["lucy_giggle_0", "lucy_wave", "lucy_giggle_0"],
+    hold: [18, 12, 16],
+    loop: true,
+    allowMirror: false,
+  },
+  lucy_wave: {
+    id: "lucy_wave",
+    atlas: "lucy-actors",
+    frames: ["lucy_wave", "lucy_idle_1"],
+    hold: [12, 12],
+    loop: true,
+    allowMirror: false,
+  },
+  lucy_flee: {
+    id: "lucy_flee",
+    atlas: "lucy-actors",
+    frames: ["lucy_flee_0", "lucy_flee_1"],
+    hold: 4,
+    loop: true,
+    allowMirror: false,
+  },
+  lucy_gasp: {
+    id: "lucy_gasp",
+    atlas: "lucy-actors",
+    frames: ["lucy_gasp"],
+    hold: 10,
+    loop: true,
+    allowMirror: false,
+  },
+  lucy_boat_helm: {
+    id: "lucy_boat_helm",
+    atlas: "lucy-actors",
+    frames: ["lucy_boat_helm"],
+    hold: 10,
+    loop: true,
+    allowMirror: false,
+  },
 };

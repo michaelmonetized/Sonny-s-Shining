@@ -1,26 +1,29 @@
 /**
  * Interactive runtime-only Art & Animation Gallery (/play?gallery=1).
  * - NEVER reads or writes localStorage / sessionStorage.
- * - Loops EVERY Sonny, Bertie, Level 1-5 & 7-8 Boss, Enemy, Crowd, Prop, Shared FX, and 1935 Title Card
- *   animation over stage-owned painted backdrops with the live film grain + vignette post layer.
+ * - Loops EVERY Sonny, Bertie, Level 1-9 Boss, Stage 6 Chase, Stage 10 Labyrinth, Lucy, Dawn Ending, Title, Map,
+ *   Enemy, Crowd, Prop, Shared FX, Stage Medallion, and 1935 Title Card over stage-owned painted backdrops
+ *   with the live film grain + vignette post layer.
  * - Supports interactive keyboard navigation:
- *     ← / → : switch gallery pages (1: Sonny, 2: Bertie & L1, 3: FX & Cards, 4: L2-3 Charlie & Desi, 5: L4-5 Tippi & Bessie, 6: L7-8 Harry & Ivy)
+ *     ← / → : switch gallery pages (1: Sonny, 2: Bertie & L1, 3: FX & Cards, 4: L2-3 Charlie & Desi, 5: L4-5 Tippi & Bessie, 6: L7-8 Harry & Ivy, 7: Stage 6 Chase & L9 Kewpie, 8: Stage 10 Labyrinth, Lucy, Dawn, Title & Map)
  *     SPACE : pause / resume playback
  *     .     : advance exactly 1 fixed 60 Hz frame (ideal for inspecting drawn-on-twos timing!)
  *     G     : toggle film grain post layer
- * - Supports `?gallery=1&page=1..6` (1-indexed, clamped safely) and `?gallery=1&strip=run|dash`.
+ * - Supports `?gallery=1&page=1..8` (1-indexed, clamped safely) and `?gallery=1&strip=run|dash`.
  */
 import type { StageId } from "../data/types";
 import type { OverhaulImages } from "../engine/overhaulAssets";
 import { evaluateClip } from "./anim";
 import { drawOverhaulClip, drawOverhaulFrame } from "./atlas";
-import { CLIPS } from "./atlasData";
+import { CLIPS, OVERHAUL_FRAMES } from "./atlasData";
 import { text, type Fonts } from "./hud";
 import { contactShadow, type Ctx } from "./ink";
 import { drawLevel1BossBackdrop } from "./level1Layer";
 import { drawLevel2BossBackdrop } from "./level2Layer";
 import { drawLevel5BossBackdrop } from "./level5Layer";
 import { drawLevel7BossBackdrop } from "./level7Layer";
+import { drawLevel9BossBackdrop } from "./level9Layer";
+import { stageAmbientAlpha } from "./overhaulShared";
 import { drawPostLayer, drawTitleCard } from "./postfx";
 
 export type GalleryStripMode = null | "run" | "dash";
@@ -34,13 +37,15 @@ export interface GalleryState {
   stripMode: GalleryStripMode;
 }
 
-export const GALLERY_PAGES = 6;
+export const GALLERY_PAGES = 8;
 
-/** Which overhaul stage atlases each gallery page owns & pins (max 2 stages simultaneously). */
+/** Which overhaul stage atlases each gallery page owns & pins (strictly <= 2 stages simultaneously). */
 export function galleryStagesForPage(page: number): readonly StageId[] {
   if (page === 3) return ["charlie", "desi"];
   if (page === 4) return ["tippi", "bessie"];
   if (page === 5) return ["harry", "ivy"];
+  if (page === 6) return ["chase", "kewpie"];
+  if (page === 7) return ["labyrinth"];
   return ["bertie"];
 }
 
@@ -87,7 +92,7 @@ export function drawGallery(ctx: Ctx, st: GalleryState, O: OverhaulImages | unde
   ctx.fillStyle = "#18110c";
   ctx.fillRect(0, 0, 1920, 1080);
 
-  // Paint a stage-owned Boss Arena backdrop so Pages 4-6 never depend on evicted Level 1 atlases
+  // Paint a stage-owned backdrop so Pages 4-8 never depend on evicted atlases from other stages!
   const scrollX = st.stripMode ? 960 - st.tick * 12 : 960 + Math.sin(st.tick * 0.015) * 160;
   if (st.stripMode || st.page <= 2) {
     drawLevel1BossBackdrop(ctx, O, scrollX, 58 + st.tick / 120, st.tick, st.reducedFlashing);
@@ -95,8 +100,21 @@ export function drawGallery(ctx: Ctx, st: GalleryState, O: OverhaulImages | unde
     drawLevel2BossBackdrop(ctx, O, scrollX, st.tick, st.reducedFlashing);
   } else if (st.page === 4) {
     drawLevel5BossBackdrop(ctx, O, scrollX, st.tick, st.reducedFlashing);
-  } else {
+  } else if (st.page === 5) {
     drawLevel7BossBackdrop(ctx, O, scrollX, st.tick, st.reducedFlashing);
+  } else if (st.page === 6) {
+    drawLevel9BossBackdrop(ctx, O, scrollX, st.tick, st.reducedFlashing);
+  } else {
+    const dawn = O?.["labyrinth-bg-dawn"];
+    if (dawn) {
+      ctx.drawImage(dawn, 0, 0, 1920, 1080);
+      const shimA = stageAmbientAlpha(st.tick, st.reducedFlashing, 0.1, 0.025, 0.08, 0.2);
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.fillStyle = `rgba(255, 228, 152, ${shimA.toFixed(3)})`;
+      ctx.fillRect(680, 620, 560, 12);
+      ctx.restore();
+    }
   }
 
   // Dedicated 60fps strip showcase mode (?gallery=1&strip=run | dash) — Sonny cleanly moving across painted floor!
@@ -164,6 +182,8 @@ export function drawGallery(ctx: Ctx, st: GalleryState, O: OverhaulImages | unde
     `PAGE 4/${GALLERY_PAGES} · LEVELS 2–3: BOSSES CHARLIE & DESI ("DDD.") + CAST`,
     `PAGE 5/${GALLERY_PAGES} · LEVELS 4–5: BOSSES TIPPI & BESSIE (DJ BOOTH) + CAST`,
     `PAGE 6/${GALLERY_PAGES} · LEVELS 7–8: BOSSES HARRY ("HARRY") & IVY ("IMPORTS") + CAST`,
+    `PAGE 7/${GALLERY_PAGES} · STAGE 6 CHASE & LEVEL 9 KEWPIE (FORM 1 / 75f TRANSFORM / FORM 2)`,
+    `PAGE 8/${GALLERY_PAGES} · STAGE 10 LABYRINTH, LUCY, DAWN ENDING, TITLE & 1935 WORLD MAP`,
   ];
 
   // Clean Art Deco gold-trimmed top header bar (guaranteed centered inside 1920px viewport)
@@ -463,7 +483,7 @@ export function drawGallery(ctx: Ctx, st: GalleryState, O: OverhaulImages | unde
     const l5P = l5Projs[Math.floor(st.tick / 22) % l5Projs.length];
     drawOverhaulFrame(ctx, O, "level5-props", l5P, 1805, 765, { height: 115, rot: l5P === "proj_bass" ? 0 : st.tick * 0.08 });
     drawBadge(ctx, O, 1805, 891, 186, 58, "L5 VINYL/BASS", "record & wave", F);
-  } else {
+  } else if (st.page === 5) {
     // Page 6: Levels 7 & 8 — Boss Harry (forward "HARRY" strictly un-mirrored), Boss Ivy, Hyena Mechanic, 2-Variant Walrus Dockers & Props
     const bosses: Array<{
       clip?: string;
@@ -545,6 +565,273 @@ export function drawGallery(ctx: Ctx, st: GalleryState, O: OverhaulImages | unde
       rot: l8P === "proj_pearl" ? 0 : st.tick * 0.08,
     });
     drawBadge(ctx, O, 1790, 891, 196, 58, "L8 PROJECTILES", "lamp / pearl / gold", F);
+  } else if (st.page === 6) {
+    // Page 7: Stage 6 Midnight Chase + Level 9 Kewpie (Form 1, 75f Transform, Form 2, Fatality #9, Sailor Penguins & L9 Props)
+    const row1: Array<{
+      clip?: string;
+      atlas?: "kewpie-f2";
+      frame?: string;
+      label: string;
+      sub: string;
+      x: number;
+      h: number;
+      centered?: boolean;
+      tickMod?: number;
+    }> = [
+      { clip: "chase_taxi_drive", label: "\"TAXI\" CAB", sub: "un-mirrored L6", x: 165, h: 175, centered: true },
+      { clip: "chase_taxi_ram", label: "RAM SURGE", sub: "golden cab ram", x: 385, h: 185, centered: true },
+      { clip: "chase_limo", label: "KEWPIE LIMO", sub: "bowling-pin fin", x: 615, h: 200, centered: true },
+      { clip: "chase_tow_truck", label: "\"HARRY'S\" TOW", sub: "crash T-bone", x: 855, h: 155, centered: true },
+      { clip: "kewpie_f1_idle", label: "KEWPIE F1", sub: "cream tuxedo", x: 1105, h: 250 },
+      { clip: "kewpie_transform", label: "75f TRANSFORM", sub: "jacket rip", x: 1345, h: 255, tickMod: 75 },
+      { clip: "kewpie_f2_charge_run", label: "FORM 2 KEWPIE", sub: "forward KEWPIE", x: 1585, h: 250 },
+      {
+        atlas: "kewpie-f2",
+        frame: Math.floor(st.tick / 36) % 2 === 0 ? "kewpie_inflate_0" : "kewpie_pop_burst",
+        label: "PERFECT 300",
+        sub: "fatality #9",
+        x: 1805,
+        h: 245,
+      },
+    ];
+    for (const item of row1) {
+      const fy = 475;
+      contactShadow(ctx, item.x, fy, 68, 14);
+      if (item.frame && item.atlas) {
+        const drawY = item.frame === "kewpie_pop_burst" ? fy - item.h * 0.52 : fy;
+        drawOverhaulFrame(ctx, O, item.atlas, item.frame, item.x, drawY, {
+          height: item.h,
+          allowMirror: false,
+          mirror: false,
+        });
+      } else if (item.clip) {
+        const drawY = item.centered ? fy - item.h * 0.54 : fy;
+        const t = item.tickMod ? st.tick % item.tickMod : st.tick % 44;
+        drawOverhaulClip(ctx, O, item.clip, t, item.x, drawY, {
+          height: item.h,
+          mirror: false,
+        });
+      }
+      drawBadge(ctx, O, item.x, fy + 16, 206, 58, item.label, item.sub, F);
+    }
+
+    // Row 2: Oncoming sedans, Shield/Nitro pickups, Sailor Penguins, Pin Rack, Champagne Fountain, L9 Projectiles & Kewpie KO
+    const cars = ["chase_car_0", "chase_car_1", "chase_car_2", "chase_car_3"] as const;
+    const carId = cars[Math.floor(st.tick / 22) % cars.length];
+    contactShadow(ctx, 165, 875, 48, 12);
+    drawOverhaulFrame(ctx, O, "chase-actors", carId, 165, 760, { height: 175, allowMirror: false });
+    drawBadge(ctx, O, 165, 891, 200, 58, "1935 TRAFFIC", "4 oncoming cars", F);
+
+    const pickId = Math.floor(st.tick / 26) % 2 === 0 ? "chase_pickup_shield" : "chase_pickup_nitro";
+    contactShadow(ctx, 385, 875, 42, 10);
+    drawOverhaulFrame(ctx, O, "chase-actors", pickId, 385, 780, { height: 112, allowMirror: false });
+    drawBadge(ctx, O, 385, 891, 200, 58, "CHASE PICKUPS", "shield / nitro", F);
+
+    const castRow: Array<{
+      clip?: string;
+      atlas?: "level9-props";
+      frame?: string;
+      label: string;
+      sub: string;
+      x: number;
+      h: number;
+    }> = [
+      { clip: "sailor_walk_side", label: "SAILOR PENGUIN", sub: "L9 yacht crew", x: 615, h: 215 },
+      { clip: "sailor_swing", label: "PIN SWING", sub: "sailor melee", x: 845, h: 215 },
+      { atlas: "level9-props", frame: "prop_pin_rack", label: "PIN RACK", sub: "maple lanes", x: 1080, h: 170 },
+      { atlas: "level9-props", frame: "prop_fountain", label: "CHAMPAGNE", sub: "gold fountain", x: 1320, h: 190 },
+      { clip: "kewpie_f2_ko", label: "KEWPIE K.O.", sub: "un-mirrored", x: 1790, h: 225 },
+    ];
+    for (const item of castRow) {
+      const fy = 875;
+      contactShadow(ctx, item.x, fy, 48, 11);
+      if (item.frame && item.atlas) {
+        drawOverhaulFrame(ctx, O, item.atlas, item.frame, item.x, fy, {
+          height: item.h,
+          allowMirror: false,
+          mirror: false,
+        });
+      } else if (item.clip) {
+        drawOverhaulClip(ctx, O, item.clip, st.tick % 24, item.x, fy, {
+          height: item.h,
+          mirror: false,
+        });
+      }
+      drawBadge(ctx, O, item.x, fy + 16, 202, 58, item.label, item.sub, F);
+    }
+
+    const l9Projs = ["proj_pin", "proj_gold_pin", "proj_spiked_ball", "proj_smoke"] as const;
+    const l9P = l9Projs[Math.floor(st.tick / 20) % l9Projs.length];
+    drawOverhaulFrame(ctx, O, "level9-props", l9P, 1560, 765, {
+      height: 115,
+      rot: l9P === "proj_smoke" ? 0 : st.tick * 0.08,
+      allowMirror: false,
+    });
+    drawBadge(ctx, O, 1560, 891, 204, 58, "L9 PROJECTILES", "pin / spiked / smoke", F);
+  } else {
+    // Page 8: Stage 10 Labyrinth (4 Rooms & Props), Animated Lucy, New Year's Day Dawn Ending, Title Hero Art, 1935 World Map & 10 Stage Medallions
+    const row1: Array<{
+      clip?: string;
+      atlas?: "labyrinth-props";
+      frame?: string;
+      label: string;
+      sub: string;
+      x: number;
+      h: number;
+      centered?: boolean;
+    }> = [
+      { clip: "lucy_idle", label: "LUCY IDLE", sub: "flirty sway", x: 165, h: 245 },
+      { clip: "lucy_giggle", label: "LUCY GIGGLE", sub: "map & red room", x: 390, h: 245 },
+      { clip: "lucy_flee", label: "LUCY FLEE", sub: "labyrinth escape", x: 620, h: 245 },
+      { clip: "lucy_gasp", label: "LUCY GASP", sub: "mirror doorway", x: 850, h: 245 },
+      { clip: "lucy_boat_helm", label: "DAWN HELM", sub: "boat steering", x: 1080, h: 215 },
+      { atlas: "labyrinth-props", frame: "lab_fishing_boat", label: "FISHING BOAT", sub: "3/4 rear-right", x: 1320, h: 165, centered: true },
+      {
+        atlas: "labyrinth-props",
+        frame: (["lab_prop_pillar", "lab_prop_table", "lab_prop_booth", "lab_prop_pinrack"] as const)[Math.floor(st.tick / 28) % 4],
+        label: "LABYRINTH PROPS",
+        sub: "4 room obstacles",
+        x: 1565,
+        h: 195,
+      },
+      {
+        atlas: "labyrinth-props",
+        frame: (["lab_mask_comedy", "lab_mask_tragedy", "lab_prop_glove"] as const)[Math.floor(st.tick / 26) % 3],
+        label: "MASKS & GLOVE",
+        sub: "tracking sclera",
+        x: 1790,
+        h: 145,
+        centered: true,
+      },
+    ];
+    for (const item of row1) {
+      const fy = 475;
+      contactShadow(ctx, item.x, fy, 58, 12);
+      if (item.frame && item.atlas) {
+        const drawY = item.centered ? fy - item.h * 0.56 : fy;
+        drawOverhaulFrame(ctx, O, item.atlas, item.frame, item.x, drawY, {
+          height: item.h,
+          allowMirror: false,
+          mirror: false,
+        });
+      } else if (item.clip) {
+        drawOverhaulClip(ctx, O, item.clip, st.tick % 48, item.x, fy, {
+          height: item.h,
+          mirror: false,
+        });
+      }
+      drawBadge(ctx, O, item.x, fy + 16, 206, 58, item.label, item.sub, F);
+    }
+
+    // Row 2: Framed Miniature Preview Plates (Title Hero Art, 1935 World Map, 4 Labyrinth Rooms, Dawn Ending) + Cycling 10 Stage Medallions
+    const drawMiniPlate = (
+      x: number,
+      y: number,
+      w: number,
+      h: number,
+      drawInside: () => void,
+      title: string,
+      sub: string,
+    ) => {
+      ctx.save();
+      ctx.fillStyle = "#16100d";
+      ctx.fillRect(x, y, w, h);
+      ctx.beginPath();
+      ctx.rect(x, y, w, h);
+      ctx.clip();
+      drawInside();
+      ctx.restore();
+      ctx.save();
+      ctx.strokeStyle = "#d6a13f";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(x, y, w, h);
+      ctx.restore();
+      drawBadge(ctx, O, x + w / 2, y + h + 16, Math.min(340, w), 58, title, sub, F);
+    };
+
+    const py = 656;
+    const ph = 216;
+    const pw = 368;
+    drawMiniPlate(
+      76,
+      py,
+      pw,
+      ph,
+      () => {
+        if (O?.["shell-title-bg"]) ctx.drawImage(O["shell-title-bg"], 76, py, pw, ph);
+      },
+      "TITLE HERO ART",
+      "1935 New Year's Eve",
+    );
+
+    drawMiniPlate(
+      476,
+      py,
+      pw,
+      ph,
+      () => {
+        if (O?.["shell-map-bg"]) ctx.drawImage(O["shell-map-bg"], 476, py, pw, ph);
+      },
+      "1935 WORLD MAP",
+      "all 10 city & harbor stops",
+    );
+
+    const labRooms = [
+      { key: "labyrinth-bg-mirror", label: "MIRROR HALL" },
+      { key: "labyrinth-bg-mask", label: "MASK PARLOR" },
+      { key: "labyrinth-bg-red", label: "THE RED ROOM" },
+      { key: "labyrinth-bg-collection", label: "THE COLLECTION" },
+    ] as const;
+    const curLab = labRooms[Math.floor(st.tick / 36) % labRooms.length];
+    drawMiniPlate(
+      876,
+      py,
+      pw,
+      ph,
+      () => {
+        const wImg = O?.[curLab.key];
+        const fImg = O?.["labyrinth-bg-floor"];
+        if (wImg) ctx.drawImage(wImg, 876, py, pw, Math.round(ph * 0.56));
+        if (fImg) ctx.drawImage(fImg, 876, py + Math.round(ph * 0.56), pw, Math.round(ph * 0.44));
+      },
+      "4 LABYRINTH ROOMS",
+      curLab.label,
+    );
+
+    drawMiniPlate(
+      1276,
+      py,
+      328,
+      ph,
+      () => {
+        if (O?.["labyrinth-bg-dawn"]) ctx.drawImage(O["labyrinth-bg-dawn"], 1276, py, 328, ph);
+        const railF = OVERHAUL_FRAMES["labyrinth-props"]?.dawn_railing;
+        if (O?.["labyrinth-props"] && railF) {
+          ctx.drawImage(O["labyrinth-props"], railF.x, railF.y, railF.w, railF.h, 1276, py + ph - 58, 328, 58);
+        }
+      },
+      "DAWN ENDING",
+      "1920x1080 stern finale",
+    );
+
+    const meds = [
+      "med_bertie",
+      "med_charlie",
+      "med_desi",
+      "med_tippi",
+      "med_bessie",
+      "med_chase",
+      "med_harry",
+      "med_ivy",
+      "med_kewpie",
+      "med_labyrinth",
+    ] as const;
+    const curMed = meds[Math.floor(st.tick / 20) % meds.length];
+    drawOverhaulFrame(ctx, O, "shell-ui", curMed, 1748, py + ph / 2, {
+      height: 196,
+      allowMirror: false,
+    });
+    drawBadge(ctx, O, 1748, py + ph + 16, 224, 58, "10 MEDALLIONS", curMed.replace("med_", "").toUpperCase(), F);
   }
 
   // Global Film Grain / Vignette Post Layer (no opaque corner curtain over gallery showcase cards!)

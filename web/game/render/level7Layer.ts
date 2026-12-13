@@ -101,15 +101,18 @@ export function drawLevel7WinchHook(
   // Anchors cleanly onto the painted riveted steel winch pulley carriage in level7_bg_boss_arena!
   const anchorX = 760 + px;
   const anchorY = 178;
-  const shackleY = hy - 62;
+  const pivotY = hy + 18;
+  const shackleDist = 80;
   const tilt = Math.max(-0.35, Math.min(0.35, (anchorX - hx) * 0.00045));
+  const shackleX = hx + Math.sin(tilt) * shackleDist;
+  const shackleY = pivotY - Math.cos(tilt) * shackleDist;
 
   // Crisp 1930s hand-inked steel hoist cable (thick #0d0a07 outer ink + steel core)
   line(
     ctx,
     (c) => {
       c.moveTo(anchorX, anchorY);
-      c.lineTo(hx, shackleY);
+      c.lineTo(shackleX, shackleY);
     },
     10,
     "#0d0a07",
@@ -118,13 +121,13 @@ export function drawLevel7WinchHook(
     ctx,
     (c) => {
       c.moveTo(anchorX, anchorY);
-      c.lineTo(hx, shackleY);
+      c.lineTo(shackleX, shackleY);
     },
     4.5,
     "#9da3aa",
   );
 
-  return drawOverhaulFrame(ctx, O, "level7-props", "prop_winch_hook", hx, hy + 18, {
+  return drawOverhaulFrame(ctx, O, "level7-props", "prop_winch_hook", hx, pivotY, {
     height: 92,
     rot: tilt,
     allowMirror: false,

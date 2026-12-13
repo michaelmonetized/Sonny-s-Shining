@@ -1,5 +1,5 @@
 /**
- * Shared overhaul rendering primitives for Levels 1-9 (Bertie..Kewpie + Stage 6 Chase):
+ * Shared overhaul rendering primitives for all 10 campaign stages (Levels 1-9, Stage 6 Chase, Stage 10 Labyrinth):
  * - Pure deterministic 0 Hz `reducedFlashing` ambient/catchable modulation helpers (unit-tested over 180 ticks)
  * - Shared room pickups & floor hazards (`puddle`, `glass`, `hotdog`, `pie`) from `fx-shared` (survives Stage 1 LRU eviction)
  * - Unified `drawStageProjectile` with dynamic runtime `catchable` rim halo & upright non-tumbling wave/bass/bowling orientation
@@ -21,6 +21,7 @@ export const OVERHAULED_STAGES: ReadonlySet<StageId> = new Set<StageId>([
   "harry",
   "ivy",
   "kewpie",
+  "labyrinth",
 ]);
 
 export function isOverhauledStage(stageId: StageId): boolean {

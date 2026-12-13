@@ -51,7 +51,7 @@ export interface HostOptions {
   /** Runtime-only /play?gallery=1 debug viewer (never reads or writes localStorage/save!) */
   gallery?: boolean;
   galleryStrip?: GalleryStripMode;
-  /** 0-indexed initial page for /play?gallery=1&page=1..6 */
+  /** 0-indexed initial page for /play?gallery=1&page=1..8 */
   galleryPage?: number;
   onUiState?: (ui: TouchUiState) => void;
 }
@@ -359,7 +359,7 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
       beginGalleryPageLoad(galleryState.page);
     } else {
       void loader.ensureShared();
-      void overhaul.ensureShared();
+      overhaul.prefetchShared();
       overhaul.pinStage(g.stageId);
       if (isOverhauledStage(g.stageId)) clearBackdropCache();
       if (needsStageAssets(g.scene) && !isStageBundleReady(g.stageId)) {

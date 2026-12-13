@@ -57,7 +57,7 @@ function drawActivePlay(
       drawChase(ctx, g, g.play.state, A, fx, F, time, overhaul);
       break;
     case "labyrinth":
-      drawLabyrinth(ctx, g, g.play.state, F, time, overhaul);
+      drawLabyrinth(ctx, g, g.play.state, F, fx.track.animTick, overhaul);
       break;
   }
 }
@@ -80,15 +80,16 @@ export function drawGame(
     ctx.translate((Math.random() - 0.5) * fx.shake * 2, (Math.random() - 0.5) * fx.shake * 2);
   }
 
+  const animTick = fx.track.animTick;
   switch (g.scene) {
     case "title":
-      drawTitle(ctx, g, A, F, time, overhaul, versionSha);
+      drawTitle(ctx, g, A, F, animTick, overhaul, versionSha);
       break;
     case "levelSelect":
-      drawLevelSelect(ctx, g, F);
+      drawLevelSelect(ctx, g, F, animTick, overhaul);
       break;
     case "map":
-      drawMap(ctx, g, A, F, time);
+      drawMap(ctx, g, A, F, animTick, overhaul);
       break;
     case "intro": {
       if (g.stageId === "bertie") {
@@ -97,18 +98,26 @@ export function drawGame(
         }
         const r = introCache.room;
         const lv = getLevel(r.levelId);
-        drawIntro(ctx, g, A, F, (zoom) => {
-          ctx.save();
-          const p = r.player;
-          const fy = lv.wallBase + p.y * FLOOR_SY - r.cam.y - 100;
-          ctx.translate(p.x, fy);
-          ctx.scale(zoom, zoom);
-          ctx.translate(-p.x, -fy);
-          drawRoom(ctx, g, r, A, fx, F, time, debug, overhaul);
-          ctx.restore();
-        });
+        drawIntro(
+          ctx,
+          g,
+          A,
+          F,
+          (zoom) => {
+            ctx.save();
+            const p = r.player;
+            const fy = lv.wallBase + p.y * FLOOR_SY - r.cam.y - 100;
+            ctx.translate(p.x, fy);
+            ctx.scale(zoom, zoom);
+            ctx.translate(-p.x, -fy);
+            drawRoom(ctx, g, r, A, fx, F, time, debug, overhaul);
+            ctx.restore();
+          },
+          animTick,
+          overhaul,
+        );
       } else {
-        drawIntro(ctx, g, A, F, () => undefined);
+        drawIntro(ctx, g, A, F, () => undefined, animTick, overhaul);
       }
       break;
     }
@@ -123,19 +132,19 @@ export function drawGame(
       drawDown(ctx, g, F, overhaul);
       break;
     case "gameover":
-      drawGameOver(ctx, g, F);
+      drawGameOver(ctx, g, F, overhaul);
       break;
     case "bossCard":
-      drawBossCard(ctx, g, A, F, time, overhaul);
+      drawBossCard(ctx, g, A, F, animTick, overhaul);
       break;
     case "finisher":
       drawFinisher(ctx, g, A, F, time, overhaul);
       break;
     case "results":
-      drawResults(ctx, g, A, F);
+      drawResults(ctx, g, A, F, animTick, overhaul);
       break;
     case "ending":
-      drawEnding(ctx, g, A, F, time);
+      drawEnding(ctx, g, A, F, animTick, overhaul);
       break;
   }
   ctx.restore();
@@ -150,7 +159,7 @@ export function drawGame(
   // Global 1930s film grain + vignette + subtle edge flicker post layer (settings toggle + 0 Hz reducedFlashing)
   drawPostLayer(ctx, overhaul, fx.track.animTick, g.save.settings.filmGrain, g.save.settings.reducedFlashing);
 
-  if (g.paused) drawPause(ctx, g, F);
-  if (g.panel === "controls") drawControls(ctx, F);
-  if (g.panel === "settings") drawSettings(ctx, g, F);
+  if (g.paused) drawPause(ctx, g, F, overhaul);
+  if (g.panel === "controls") drawControls(ctx, F, overhaul);
+  if (g.panel === "settings") drawSettings(ctx, g, F, overhaul);
 }

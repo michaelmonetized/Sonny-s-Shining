@@ -1,8 +1,15 @@
-/** Menus, Level Select, Stage Intros, Boss Cards, Results, and Loading screens. */
+/**
+ * Menus, Title Screen Hero Art, Level Select with Portrait Medallions, Stage Intro Playbill Cards,
+ * Boss Cards, Results, Down, Game Over, and Loading screens.
+ * - Uses 100% hand-inked overhaul hero art (`shell-title-bg`, `shell-map-bg`, `shell-ui`, `lucy-actors`,
+ *   painted stage backdrops & live animated casts) with graceful pre-decode fallbacks.
+ * - Zero legacy static ensemble, Lucy, or rear-Sonny cutouts!
+ * - Strictly pause-safe (`animTick`) and 0 Hz static under `reducedFlashing` across painted & fallback paths.
+ */
 import { getBoss } from "../data/bosses";
 import { CAMPAIGN, getStage } from "../data/campaign";
-import type { BossId } from "../data/types";
-import type { AssetId, Assets } from "../engine/assets";
+import type { BossId, StageId } from "../data/types";
+import type { Assets } from "../engine/assets";
 import type { OverhaulImages } from "../engine/overhaulAssets";
 import {
   gameoverItems,
@@ -12,6 +19,8 @@ import {
   titleItems,
   type GameState,
 } from "../logic/game";
+import { drawOverhaulClip, drawOverhaulFrame } from "./atlas";
+import type { OverhaulAtlasKey } from "./atlasData";
 import { drawBertieCard } from "./bertie";
 import { drawBessieCard } from "./bessie";
 import { drawCharlieCard } from "./charlie";
@@ -21,6 +30,7 @@ import { inputHint, label, lettering, panel, text, type Fonts, type LetterId } f
 import { contactShadow, ellipsePath, flat, inked, type Ctx } from "./ink";
 import { drawIvyCard } from "./ivy";
 import { drawKewpieCard } from "./kewpie";
+import { stageAmbientAlpha } from "./overhaulShared";
 import { INK, PARCHMENT } from "./palette";
 import { drawBossCutout } from "./roomView";
 import { drawSonnyOverhaul } from "./sonnySprite";
@@ -45,6 +55,49 @@ function cover(ctx: Ctx, img: HTMLImageElement | undefined, alpha = 1) {
   ctx.restore();
 }
 
+/** Paint a stage-owned environment plate behind Stage Intro & Results playbill cards (tiles chase-bg-road 2x vertically!). */
+function drawStageCardBackdrop(ctx: Ctx, stageId: StageId, overhaul?: OverhaulImages): boolean {
+  if (!overhaul) return false;
+  if (stageId === "chase") {
+    const road = overhaul["chase-bg-road"];
+    if (!road) return false;
+    ctx.drawImage(road, 0, 0, 1920, 540);
+    ctx.drawImage(road, 0, 540, 1920, 540);
+    return true;
+  }
+  if (stageId === "labyrinth") {
+    const wall = overhaul["labyrinth-bg-mirror"];
+    const floor = overhaul["labyrinth-bg-floor"];
+    if (wall && floor) {
+      ctx.drawImage(wall, 0, 0, 1920, 480);
+      ctx.drawImage(floor, 0, 480, 1920, 480);
+      ctx.drawImage(floor, 0, 960, 1920, 480);
+      return true;
+    }
+    const dawn = overhaul["labyrinth-bg-dawn"];
+    if (dawn) {
+      ctx.drawImage(dawn, 0, 0, 1920, 1080);
+      return true;
+    }
+    return false;
+  }
+  const bossBgKey: Partial<Record<StageId, OverhaulAtlasKey>> = {
+    bertie: "level1-bg-boss",
+    charlie: "level2-bg-boss",
+    desi: "level3-bg-boss",
+    tippi: "level4-bg-boss",
+    bessie: "level5-bg-boss",
+    harry: "level7-bg-boss",
+    ivy: "level8-bg-boss",
+    kewpie: "level9-bg-boss",
+  };
+  const key = bossBgKey[stageId];
+  const img = key ? overhaul[key] : undefined;
+  if (!img) return false;
+  ctx.drawImage(img, 0, 0, 1920, 1080);
+  return true;
+}
+
 export function logo(ctx: Ctx, F: Fonts, x: number, y: number, scale = 1) {
   ctx.save();
   ctx.translate(x, y);
@@ -67,6 +120,7 @@ function menu(ctx: Ctx, F: Fonts, items: string[], sel: number, x: number, y: nu
 }
 
 export function drawGate(ctx: Ctx, A: Assets, F: Fonts, loaded: number, total: number, time: number) {
+  // Pre-gate strictly uses CORE_ASSETS (0 KB overhaul downloaded before gate dismiss!)
   cover(ctx, A["keyart-full.jpg"], 0.55);
   if (!A["keyart-full.jpg"]) parchmentBg(ctx);
   logo(ctx, F, 960, 330);
@@ -101,19 +155,43 @@ export function drawTitle(
   g: GameState,
   A: Assets,
   F: Fonts,
-  time: number,
+  animTick: number,
   overhaul?: OverhaulImages,
   versionSha?: string,
 ) {
-  cover(ctx, A["keyart-full.jpg"]);
-  ctx.fillStyle = "rgba(20,10,4,0.28)";
-  ctx.fillRect(0, 0, 1920, 1080);
-  logo(ctx, F, 520, 220);
-  text(ctx, "A RUBBER-HOSE TRAGEDY · NEW YEAR'S EVE, 1935", 520, 434, 34, F.hand, { align: "center", color: "#f3e6c8", outline: 7 });
+  const reduced = g.save.settings.reducedFlashing;
+  const heroImg = overhaul?.["shell-title-bg"];
+  if (heroImg) {
+    ctx.drawImage(heroImg, 0, 0, 1920, 1080);
+    // Subtle 0 Hz-safe warm spotlight shimmer over the left 48% noir sky
+    const glowA = stageAmbientAlpha(animTick, reduced, 0.09, 0.025, 0.07, 0.4);
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const sp = ctx.createRadialGradient(480, 250, 40, 480, 250, 480);
+    sp.addColorStop(0, `rgba(255, 218, 128, ${glowA.toFixed(3)})`);
+    sp.addColorStop(1, "rgba(255, 218, 128, 0)");
+    ctx.fillStyle = sp;
+    ctx.fillRect(0, 0, 940, 760);
+    ctx.restore();
+  } else {
+    // Graceful instant fallback to pre-loaded CORE_ASSETS keyart during first ~200ms post-gate decode
+    cover(ctx, A["keyart-full.jpg"]);
+    ctx.fillStyle = "rgba(20,10,4,0.28)";
+    ctx.fillRect(0, 0, 1920, 1080);
+  }
+
+  // Anchored cleanly inside the left 48% safe zone (x <= 920)
+  logo(ctx, F, 480, 215);
+  text(ctx, "A RUBBER-HOSE TRAGEDY · NEW YEAR'S EVE, 1935", 480, 428, 32, F.hand, {
+    align: "center",
+    color: "#f3e6c8",
+    outline: 7,
+    maxWidth: 850,
+  });
   const items = titleItems(g);
-  menu(ctx, F, items, g.menu, 520, 550, 560, overhaul);
+  menu(ctx, F, items, g.menu, 480, 545, 560, overhaul);
   if (g.save.bestScore > 0) {
-    text(ctx, `BEST ${g.save.bestScore}`, 520, 550 + items.length * 64 + 36, 34, F.hand, {
+    text(ctx, `BEST ${g.save.bestScore}`, 480, 545 + items.length * 64 + 36, 34, F.hand, {
       align: "center",
       color: "#f3e6c8",
       outline: 6,
@@ -132,53 +210,134 @@ export function drawTitle(
       outline: 4,
     });
   }
-  void time;
 }
 
-export function drawLevelSelect(ctx: Ctx, g: GameState, F: Fonts) {
-  parchmentBg(ctx);
-  text(ctx, "SELECT STAGE", 960, 110, 82, F.display, { align: "center", color: "#6e2430", outline: 8 });
-  panel(ctx, 260, 148, 1400, 820);
+export function drawLevelSelect(
+  ctx: Ctx,
+  g: GameState,
+  F: Fonts,
+  animTick = 0,
+  overhaul?: OverhaulImages,
+) {
+  const mapImg = overhaul?.["shell-map-bg"];
+  if (mapImg) {
+    ctx.drawImage(mapImg, 0, 0, 1920, 1080);
+    ctx.fillStyle = "rgba(16, 12, 14, 0.56)";
+    ctx.fillRect(0, 0, 1920, 1080);
+  } else {
+    parchmentBg(ctx);
+  }
+
+  text(ctx, "SELECT STAGE", 960, 98, 78, F.display, {
+    align: "center",
+    color: mapImg ? "#f2c14e" : "#6e2430",
+    outline: 10,
+  });
+
+  // Left: Art Deco Stage List (x = 76..1236)
+  panel(ctx, 76, 134, 1160, 826, PARCHMENT.light, overhaul);
+  const hasUi = Boolean(overhaul?.["shell-ui"]);
+
   CAMPAIGN.forEach((st, i) => {
-    const yy = 216 + i * 74;
+    const yy = 204 + i * 74;
     const unlocked = isStageUnlocked(g, i);
     const cleared = g.save.clearedStages.includes(st.id);
     const selected = i === g.menu;
     if (selected) {
-      flat(ctx, (c) => c.roundRect(284, yy - 46, 1352, 62, 10), unlocked ? "#6e2430" : "#5e5650");
+      flat(ctx, (c) => c.roundRect(100, yy - 46, 1112, 62, 10), unlocked ? "#6e2430" : "#5e5650");
     }
     const fg = selected ? "#f3e6c8" : unlocked ? INK : "#6a6258";
     const prefix = `${String(i + 1).padStart(2, "0")}. `;
-    text(ctx, `${prefix}${st.title}`, 320, yy, 38, F.hand, { color: fg });
+    text(ctx, `${prefix}${st.title}`, 132, yy, 34, F.hand, { color: fg, maxWidth: 770 });
 
     // Explicit text + icon status (never color alone!)
     if (!unlocked) {
-      // Drawn padlock icon + explicit "LOCKED" word
-      const lx = 1420;
-      inked(ctx, (c) => c.roundRect(lx, yy - 24, 22, 18, 3), "#8e887e", 2.5);
-      ctx.save();
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(lx + 11, yy - 24, 7, Math.PI, 0);
-      ctx.stroke();
-      ctx.restore();
-      text(ctx, "LOCKED", 1605, yy, 32, F.hand, { align: "right", color: fg });
+      const lx = 1018;
+      if (hasUi) {
+        drawOverhaulFrame(ctx, overhaul, "shell-ui", "ui_padlock", lx + 10, yy - 14, {
+          height: 36,
+          allowMirror: false,
+        });
+      } else {
+        inked(ctx, (c) => c.roundRect(lx, yy - 24, 22, 18, 3), "#8e887e", 2.5);
+        ctx.save();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(lx + 11, yy - 24, 7, Math.PI, 0);
+        ctx.stroke();
+        ctx.restore();
+      }
+      text(ctx, "LOCKED", 1192, yy, 30, F.hand, { align: "right", color: fg });
     } else {
       const tag = cleared ? `CLEARED · ${st.clock}` : st.clock;
-      text(ctx, tag, 1605, yy, 32, F.hand, { align: "right", color: selected ? "#f2c14e" : "#6e2430" });
+      text(ctx, tag, 1192, yy, 30, F.hand, { align: "right", color: selected ? "#f2c14e" : "#6e2430" });
     }
   });
-  text(ctx, `[${label("confirm")}] PLAY STAGE   ·   [${label("back")}] BACK TO TITLE`, 960, 1028, 34, F.hand, {
+
+  // Right: Live Art Deco Portrait Medallion Preview Card (x = 1272..1844)
+  const selStage = getStage(g.menu);
+  const selUnlocked = isStageUnlocked(g, selStage.index);
+  const selCleared = g.save.clearedStages.includes(selStage.id);
+  panel(ctx, 1272, 134, 572, 826, PARCHMENT.light, overhaul);
+
+  if (hasUi) {
+    drawOverhaulFrame(ctx, overhaul, "shell-ui", "ui_playbill_crest", 1558, 206, {
+      height: 76,
+      allowMirror: false,
+    });
+    drawOverhaulFrame(ctx, overhaul, "shell-ui", `med_${selStage.id}`, 1558, 412, {
+      height: 256,
+      alpha: selUnlocked ? 1 : 0.45,
+      allowMirror: false,
+    });
+    if (!selUnlocked) {
+      drawOverhaulFrame(ctx, overhaul, "shell-ui", "ui_padlock", 1558, 412, {
+        height: 92,
+        allowMirror: false,
+      });
+    }
+  }
+  text(ctx, `STAGE ${selStage.index + 1} · ${selStage.clock}`, 1558, 598, 32, F.hand, {
     align: "center",
     color: "#6e2430",
   });
+  text(ctx, selStage.shortTitle, 1558, 666, 54, F.display, {
+    align: "center",
+    color: INK,
+    maxWidth: 510,
+  });
+  text(ctx, selStage.introHeadline, 1558, 722, 32, F.display, {
+    align: "center",
+    color: "#b8323a",
+    maxWidth: 510,
+  });
+
+  // Wrap introSub cleanly across 2 lines inside preview card
+  const words = selStage.introSub.split(" ");
+  const mid = Math.ceil(words.length / 2);
+  text(ctx, words.slice(0, mid).join(" "), 1558, 782, 24, F.hand, { align: "center", maxWidth: 510 });
+  text(ctx, words.slice(mid).join(" "), 1558, 818, 24, F.hand, { align: "center", maxWidth: 510 });
+
+  const statusText = !selUnlocked ? "LOCKED" : selCleared ? "CLEARED" : "READY TO PLAY";
+  flat(ctx, (c) => c.roundRect(1388, 862, 340, 56, 10), !selUnlocked ? "#5e5650" : "#6e2430");
+  text(ctx, statusText, 1558, 902, 32, F.hand, {
+    align: "center",
+    color: selCleared ? "#f2c14e" : "#f3e6c8",
+  });
+
+  text(ctx, `[${label("confirm")}] PLAY STAGE   ·   [${label("back")}] BACK TO TITLE`, 960, 1028, 34, F.hand, {
+    align: "center",
+    color: mapImg ? "#f3e6c8" : "#6e2430",
+    outline: mapImg ? 6 : 0,
+  });
+  void animTick;
 }
 
-export function drawControls(ctx: Ctx, F: Fonts) {
+export function drawControls(ctx: Ctx, F: Fonts, overhaul?: OverhaulImages) {
   ctx.fillStyle = "rgba(20,10,4,0.58)";
   ctx.fillRect(0, 0, 1920, 1080);
-  panel(ctx, 300, 74, 1320, 930);
+  panel(ctx, 300, 74, 1320, 930, PARCHMENT.light, overhaul);
   const devTitle = inputHint.kind === "pad" ? "HOW TO PLAY (GAMEPAD)" : inputHint.kind === "touch" ? "HOW TO PLAY (TOUCH)" : "HOW TO PLAY (KEYBOARD)";
   text(ctx, devTitle, 960, 152, 62, F.display, { align: "center", color: "#6e2430" });
   const moveDesc =
@@ -211,11 +370,11 @@ export function drawControls(ctx: Ctx, F: Fonts) {
   });
 }
 
-export function drawSettings(ctx: Ctx, g: GameState, F: Fonts) {
+export function drawSettings(ctx: Ctx, g: GameState, F: Fonts, overhaul?: OverhaulImages) {
   ctx.fillStyle = "rgba(20,10,4,0.55)";
   ctx.fillRect(0, 0, 1920, 1080);
   text(ctx, "SETTINGS", 960, 260, 80, F.display, { align: "center", color: "#f3e6c8", outline: 12 });
-  menu(ctx, F, settingsItems(g), g.menu, 960, 420, 720);
+  menu(ctx, F, settingsItems(g), g.menu, 960, 420, 720, overhaul);
   text(ctx, `← → to change  ·  [${label("back")}] back`, 960, 860, 30, F.hand, {
     align: "center",
     color: "#f3e6c8",
@@ -223,17 +382,128 @@ export function drawSettings(ctx: Ctx, g: GameState, F: Fonts) {
   });
 }
 
-export function drawPause(ctx: Ctx, g: GameState, F: Fonts) {
+export function drawPause(ctx: Ctx, g: GameState, F: Fonts, overhaul?: OverhaulImages) {
   ctx.fillStyle = "rgba(20,10,4,0.55)";
   ctx.fillRect(0, 0, 1920, 1080);
   text(ctx, "TIME OUT!", 960, 300, 100, F.display, { align: "center", color: "#f3e6c8", outline: 14 });
-  menu(ctx, F, pauseItems(g), g.menu, 960, 460, 640);
+  menu(ctx, F, pauseItems(g), g.menu, 960, 460, 640, overhaul);
 }
 
-/** Stage Intro cutscene (Level 1 bubbles + pull-back; Levels 2-8 & Chase parchment/ensemble intro cards). */
-export function drawIntro(ctx: Ctx, g: GameState, A: Assets, F: Fonts, drawRoomAtStart: (zoom: number) => void) {
+/** Draw animated hand-inked stage cast preview inside the Stage Intro playbill card (zero legacy ensemble cutouts!). */
+function drawIntroStageCast(
+  ctx: Ctx,
+  stageId: StageId,
+  animTick: number,
+  reduced: boolean,
+  overhaul?: OverhaulImages,
+): boolean {
+  if (!overhaul) return false;
+  const t = reduced ? 0 : animTick;
+  const fy = 746;
+
+  if (stageId === "charlie") {
+    if (!overhaul.charlie && !overhaul["level2-actors"]) return false;
+    contactShadow(ctx, 840, fy, 92, 16);
+    contactShadow(ctx, 1135, fy, 52, 11);
+    drawOverhaulClip(ctx, overhaul, "charlie_idle", t, 840, fy, { height: 290, mirror: false });
+    drawOverhaulClip(ctx, overhaul, "rat_walk_side", t, 1135, fy, { height: 205, mirror: true });
+    return true;
+  }
+  if (stageId === "desi") {
+    if (!overhaul.desi && !overhaul["level3-actors"]) return false;
+    contactShadow(ctx, 790, fy, 78, 15);
+    contactShadow(ctx, 1055, fy, 46, 10);
+    contactShadow(ctx, 1245, fy, 46, 10);
+    drawOverhaulClip(ctx, overhaul, "desi_card_right", t, 790, fy, { height: 295, mirror: false });
+    drawOverhaulClip(ctx, overhaul, "raccoon_walk_side", t, 1055, fy, { height: 205, mirror: true });
+    drawOverhaulClip(ctx, overhaul, "cat_walk", t, 1245, fy, { height: 205, mirror: true });
+    return true;
+  }
+  if (stageId === "tippi") {
+    if (!overhaul.tippi && !overhaul["patron-actors"]) return false;
+    contactShadow(ctx, 840, fy, 74, 14);
+    contactShadow(ctx, 1125, fy, 48, 11);
+    drawOverhaulClip(ctx, overhaul, "tippi_idle", t, 840, fy, { height: 300, mirror: false });
+    drawOverhaulClip(ctx, overhaul, "patron_enemy_walk_side", t, 1125, fy, { height: 215, mirror: true });
+    return true;
+  }
+  if (stageId === "bessie") {
+    if (!overhaul.bessie && !overhaul["level5-actors"]) return false;
+    contactShadow(ctx, 770, fy, 110, 16);
+    contactShadow(ctx, 1165, fy, 64, 13);
+    drawOverhaulClip(ctx, overhaul, "bessie_idle", t, 770, fy - 42, { height: 245, mirror: false });
+    drawOverhaulClip(ctx, overhaul, "bessie_booth", t, 770, fy, { height: 168, mirror: false });
+    drawOverhaulClip(ctx, overhaul, "bouncer_walk_side", t, 1165, fy, { height: 240, mirror: true });
+    return true;
+  }
+  if (stageId === "chase") {
+    if (!overhaul["chase-actors"]) return false;
+    contactShadow(ctx, 690, fy - 70, 86, 46);
+    contactShadow(ctx, 980, fy - 78, 102, 52);
+    contactShadow(ctx, 1255, fy - 70, 96, 48);
+    drawOverhaulClip(ctx, overhaul, "chase_taxi_drive", t, 690, fy - 118, { height: 175, mirror: false });
+    drawOverhaulClip(ctx, overhaul, "chase_limo", t, 980, fy - 122, { height: 210, mirror: false });
+    drawOverhaulClip(ctx, overhaul, "chase_tow_truck", t, 1255, fy - 118, { height: 162, mirror: false });
+    return true;
+  }
+  if (stageId === "harry") {
+    if (!overhaul.harry && !overhaul["level7-actors"]) return false;
+    contactShadow(ctx, 835, fy, 86, 15);
+    contactShadow(ctx, 1145, fy, 52, 11);
+    drawOverhaulClip(ctx, overhaul, "harry_card_right", t, 835, fy, { height: 295, mirror: false });
+    drawOverhaulClip(ctx, overhaul, "mechanic_walk_side", t, 1145, fy, { height: 215, mirror: true });
+    return true;
+  }
+  if (stageId === "ivy") {
+    if (!overhaul.ivy && !overhaul["level8-actors"]) return false;
+    contactShadow(ctx, 795, fy, 74, 14);
+    contactShadow(ctx, 1055, fy, 54, 11);
+    contactShadow(ctx, 1255, fy, 54, 11);
+    drawOverhaulClip(ctx, overhaul, "ivy_idle", t, 795, fy, { height: 300, mirror: false });
+    drawOverhaulClip(ctx, overhaul, "docker_walk_side", t, 1055, fy, { height: 215, mirror: true });
+    drawOverhaulClip(ctx, overhaul, "docker2_walk", t, 1255, fy, { height: 215, mirror: true });
+    return true;
+  }
+  if (stageId === "kewpie") {
+    if (!overhaul.kewpie && !overhaul["level9-actors"]) return false;
+    // Strictly Form 1 tuxedo (`kewpie_f1_idle`) on Stage 9 Intro so Form 2 stays a dramatic boss-fight surprise!
+    contactShadow(ctx, 840, fy, 86, 15);
+    contactShadow(ctx, 1145, fy, 50, 11);
+    drawOverhaulClip(ctx, overhaul, "kewpie_f1_idle", t, 840, fy, { height: 295, mirror: false });
+    drawOverhaulClip(ctx, overhaul, "sailor_walk_side", t, 1145, fy, { height: 210, mirror: true });
+    return true;
+  }
+  if (stageId === "labyrinth") {
+    if (!overhaul["lucy-actors"] && !overhaul["sonny-a"]) return false;
+    contactShadow(ctx, 825, fy, 54, 12);
+    contactShadow(ctx, 1095, fy, 54, 12);
+    drawOverhaulClip(ctx, overhaul, "sonny_idle_front", t, 825, fy, { height: 255, mirror: false });
+    drawOverhaulClip(ctx, overhaul, "lucy_giggle", t, 1095, fy, { height: 265, mirror: false });
+    if (overhaul["shell-ui"]) {
+      const nb = reduced ? 0 : Math.sin(t * 0.14) * 6;
+      drawOverhaulFrame(ctx, overhaul, "shell-ui", "ui_music_note", 1176, fy - 220 + nb, {
+        height: 54,
+        allowMirror: false,
+      });
+    }
+    return true;
+  }
+  return false;
+}
+
+/** Stage Intro cutscene (Level 1 painted bubbles + pull-back; Stages 2-10 painted Art Deco Playbill + live animated cast!). */
+export function drawIntro(
+  ctx: Ctx,
+  g: GameState,
+  A: Assets,
+  F: Fonts,
+  drawRoomAtStart: (zoom: number) => void,
+  animTick = 0,
+  overhaul?: OverhaulImages,
+) {
   const st = getStage(g.stageIndex);
   const f = g.sf;
+  const reduced = g.save.settings.reducedFlashing;
 
   if (st.id === "bertie") {
     const pull = Math.min(1, Math.max(0, (f - 110) / 110));
@@ -248,11 +518,26 @@ export function drawIntro(ctx: Ctx, g: GameState, A: Assets, F: Fonts, drawRoomA
       grd.addColorStop(1, "#d6a13f");
       ctx.fillStyle = grd;
       ctx.fillRect(0, 0, 1920, 1080);
-      for (let i = 0; i < 60; i++) {
-        const x = (i * 271) % 1920;
-        const r = 8 + ((i * 37) % 24);
-        const y = 1080 - ((f * (2 + (i % 5)) + i * 97) % 1300);
-        inked(ctx, (c) => ellipsePath(c, x + Math.sin(f * 0.05 + i) * 12, y, r, r), "rgba(255,250,230,0.85)", 2.5);
+
+      // Pause-safe & 0 Hz-safe under reducedFlashing (both painted ui_bubble_gold AND procedural bubble fallback!)
+      const bTick = reduced ? 0 : animTick;
+      const hasBubble = Boolean(overhaul?.["shell-ui"]);
+      const count = hasBubble ? 26 : 60;
+      for (let i = 0; i < count; i++) {
+        const x = (i * 271 + 74) % 1920;
+        const y = 1080 - ((bTick * (2 + (i % 4)) + i * 113) % 1260);
+        const sway = reduced ? 0 : Math.sin(bTick * 0.05 + i) * 12;
+        if (hasBubble) {
+          const bh = 44 + ((i * 29) % 58);
+          drawOverhaulFrame(ctx, overhaul, "shell-ui", "ui_bubble_gold", x + sway, y, {
+            height: bh,
+            alpha: 0.9,
+            allowMirror: false,
+          });
+        } else {
+          const r = 8 + ((i * 37) % 24);
+          inked(ctx, (c) => ellipsePath(c, x + sway, y, r, r), "rgba(255,250,230,0.85)", 2.5);
+        }
       }
       text(ctx, "11:47 PM", 960, 490, 120, F.display, { align: "center", color: "#f3e6c8", outline: 16 });
       text(ctx, st.introSub, 960, 580, 38, F.hand, { align: "center", color: INK });
@@ -261,7 +546,7 @@ export function drawIntro(ctx: Ctx, g: GameState, A: Assets, F: Fonts, drawRoomA
     if (pull > 0.35) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, (pull - 0.35) * 3);
-      panel(ctx, 700, 760, 520, 250);
+      panel(ctx, 700, 760, 520, 250, PARCHMENT.light, overhaul);
       lettering(ctx, A, "letter-berties", 740, 776, 200, undefined, 440, F.display);
       ctx.restore();
     }
@@ -269,29 +554,46 @@ export function drawIntro(ctx: Ctx, g: GameState, A: Assets, F: Fonts, drawRoomA
     return;
   }
 
-  // Levels 2-8 & Bonus Chase: canonical parchment/noir card featuring the pre-cut ens-*.png plate!
-  parchmentBg(ctx);
-  panel(ctx, 180, 110, 1560, 860);
-  text(ctx, `STAGE ${st.index + 1} · ${st.clock}`, 960, 200, 38, F.hand, { align: "center", color: "#6e2430" });
-  text(ctx, st.title, 960, 290, 74, F.display, { align: "center", color: INK });
-  text(ctx, st.introHeadline, 960, 360, 44, F.display, { align: "center", color: "#b8323a" });
-
-  // Feature canonical pre-cut ensemble plate (never mixed with code rigs in combat!)
-  const ensImg = st.ensembleCard ? A[st.ensembleCard as AssetId] : undefined;
-  if (ensImg) {
-    const h = 340;
-    const w = (ensImg.width / ensImg.height) * h;
-    ctx.drawImage(ensImg, 960 - w / 2, 410, w, h);
+  // Stages 2-10: Painted Stage Backdrop + Ornate 1935 Art Deco Playbill Card + Stage Medallion + Live Animated Cast!
+  if (drawStageCardBackdrop(ctx, st.id, overhaul)) {
+    ctx.fillStyle = "rgba(14, 10, 8, 0.56)";
+    ctx.fillRect(0, 0, 1920, 1080);
   } else {
-    const lucy = A["lucy-rear.png"];
-    if (lucy) {
-      const h = 340;
-      const w = (lucy.width / lucy.height) * h;
-      ctx.drawImage(lucy, 960 - w / 2, 410, w, h);
-    }
+    parchmentBg(ctx);
   }
-  text(ctx, st.introSub, 960, 825, 36, F.hand, { align: "center" });
-  text(ctx, `[${label("confirm")}] START`, 960, 912, 36, F.hand, { align: "center", color: "#6e2430" });
+
+  panel(ctx, 180, 96, 1560, 888, PARCHMENT.light, overhaul);
+
+  if (overhaul?.["shell-ui"]) {
+    drawOverhaulFrame(ctx, overhaul, "shell-ui", "ui_playbill_crest", 960, 146, {
+      height: 76,
+      allowMirror: false,
+    });
+    drawOverhaulFrame(ctx, overhaul, "shell-ui", `med_${st.id}`, 332, 266, {
+      height: 158,
+      allowMirror: false,
+    });
+    drawOverhaulFrame(ctx, overhaul, "shell-ui", `med_${st.id}`, 1588, 266, {
+      height: 158,
+      allowMirror: false,
+    });
+  }
+
+  text(ctx, `STAGE ${st.index + 1} · ${st.clock}`, 960, 218, 36, F.hand, { align: "center", color: "#6e2430" });
+  text(ctx, st.title, 960, 296, 68, F.display, { align: "center", color: INK, maxWidth: 1060 });
+  text(ctx, st.introHeadline, 960, 362, 42, F.display, { align: "center", color: "#b8323a" });
+
+  // Live animated hand-inked overhaul cast showcase (fallback to circular medallion if atlases still empty)
+  const drewCast = drawIntroStageCast(ctx, st.id, animTick, reduced, overhaul);
+  if (!drewCast && overhaul?.["shell-ui"]) {
+    drawOverhaulFrame(ctx, overhaul, "shell-ui", `med_${st.id}`, 960, 580, {
+      height: 290,
+      allowMirror: false,
+    });
+  }
+
+  text(ctx, st.introSub, 960, 838, 34, F.hand, { align: "center", maxWidth: 1420 });
+  text(ctx, `[${label("confirm")}] START`, 960, 922, 36, F.hand, { align: "center", color: "#6e2430" });
 }
 
 /** Elastic easeOutBack clamped to at most ~24 px overshoot so wide bosses never crowd x=920 text. */
@@ -308,7 +610,7 @@ export function drawBossCard(
   g: GameState,
   A: Assets,
   F: Fonts,
-  time: number,
+  animTick: number,
   overhaul?: OverhaulImages,
 ) {
   const bossId = g.stageId as BossId;
@@ -336,7 +638,7 @@ export function drawBossCard(
   ctx.restore();
 
   // Vintage boxing-bill corner badge (matches drawIntro stage numbering)
-  panel(ctx, 44, 38, 430, 74);
+  panel(ctx, 44, 38, 430, 74, PARCHMENT.light, overhaul);
   text(ctx, `STAGE ${st.index + 1} · MAIN EVENT`, 259, 86, 30, F.hand, {
     align: "center",
     color: "#6e2430",
@@ -359,7 +661,7 @@ export function drawBossCard(
     (bossId === "ivy" && drawIvyCard(ctx, overhaul, x, 990, Math.min(465, def.heightB), g.sf)) ||
     (bossId === "kewpie" && drawKewpieCard(ctx, overhaul, x, 990, Math.min(460, def.heightB), g.sf));
   if (!drewCard) {
-    drawBossCutout(ctx, A, bossId, "b", x, 990, Math.min(500, def.heightB), 0, Math.sin(time * 0.06) * 0.01);
+    drawBossCutout(ctx, A, bossId, "b", x, 990, Math.min(500, def.heightB), 0, reduced ? 0 : Math.sin(animTick * 0.06) * 0.01);
   }
 
   // Comic ink starburst stamp behind the boss hand-lettered name (frames 12..28)
@@ -421,16 +723,51 @@ export function drawBossCard(
   if (g.sf > 45) text(ctx, `PRESS ${label("confirm")}`, 930, 860, 40, F.hand, { color: "#6e2430" });
 }
 
-export function drawResults(ctx: Ctx, g: GameState, A: Assets, F: Fonts) {
+export function drawResults(
+  ctx: Ctx,
+  g: GameState,
+  A: Assets,
+  F: Fonts,
+  animTick = 0,
+  overhaul?: OverhaulImages,
+) {
   const st = getStage(g.stageIndex);
-  parchmentBg(ctx);
+  const reduced = g.save.settings.reducedFlashing;
+  const hasBg = drawStageCardBackdrop(ctx, st.id, overhaul);
+  if (hasBg) {
+    ctx.fillStyle = "rgba(18, 12, 9, 0.56)";
+    ctx.fillRect(0, 0, 1920, 1080);
+  } else {
+    parchmentBg(ctx);
+  }
+
   if (st.id === "bertie") lettering(ctx, A, "letter-berties", 120, 80, 200, undefined, 760, F.display);
-  else text(ctx, st.title, 140, 180, 74, F.display, { color: "#6e2430" });
+  else {
+    text(ctx, st.title, 140, 180, 74, F.display, {
+      color: hasBg ? "#f2c14e" : "#6e2430",
+      outline: hasBg ? 10 : 0,
+    });
+  }
 
-  const img = A["sonny-rear.png"];
-  if (img) ctx.drawImage(img, 1480, 420, img.width * 1.15, img.height * 1.15);
+  // Animated overhaul Sonny portrait + painted stage medallion (legacy static cutout removed!)
+  contactShadow(ctx, 1610, 915, 110, 18);
+  drawSonnyOverhaul(ctx, overhaul, 1610, 915, {
+    view: "front",
+    dir: 1,
+    action: "idle",
+    sf: 0,
+    walkT: 0,
+    animTick: reduced ? 0 : animTick,
+    height: 410,
+  });
+  if (overhaul?.["shell-ui"]) {
+    drawOverhaulFrame(ctx, overhaul, "shell-ui", `med_${st.id}`, 1610, 252, {
+      height: 196,
+      allowMirror: false,
+    });
+  }
 
-  panel(ctx, 160, 310, 1140, 610);
+  panel(ctx, 160, 310, 1140, 610, PARCHMENT.light, overhaul);
   const secs = Math.round(g.stageStats.frames / 60);
   const rows: [string, string][] = [
     ["SCORE", String(g.score.score)],
@@ -465,7 +802,13 @@ export function drawResults(ctx: Ctx, g: GameState, A: Assets, F: Fonts) {
     );
   }
 
-  if (g.sf > 40) text(ctx, `PRESS ${label("confirm")} FOR CITY MAP`, 730, 990, 42, F.hand, { align: "center", color: "#6e2430" });
+  if (g.sf > 40) {
+    text(ctx, `PRESS ${label("confirm")} FOR CITY MAP`, 730, 990, 42, F.hand, {
+      align: "center",
+      color: hasBg ? "#f3e6c8" : "#6e2430",
+      outline: hasBg ? 6 : 0,
+    });
+  }
 }
 
 export function drawDown(ctx: Ctx, g: GameState, F: Fonts, overhaul?: OverhaulImages) {
@@ -488,10 +831,10 @@ export function drawDown(ctx: Ctx, g: GameState, F: Fonts, overhaul?: OverhaulIm
   });
 }
 
-export function drawGameOver(ctx: Ctx, g: GameState, F: Fonts) {
+export function drawGameOver(ctx: Ctx, g: GameState, F: Fonts, overhaul?: OverhaulImages) {
   ctx.fillStyle = INK;
   ctx.fillRect(0, 0, 1920, 1080);
   text(ctx, "GAME OVER", 960, 330, 150, F.display, { align: "center", color: "#b8323a", outline: 16 });
   text(ctx, "The band plays on without you.", 960, 420, 44, F.hand, { align: "center", color: "#f3e6c8" });
-  menu(ctx, F, gameoverItems(), g.menu, 960, 600, 560);
+  menu(ctx, F, gameoverItems(), g.menu, 960, 600, 560, overhaul);
 }

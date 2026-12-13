@@ -1,4 +1,4 @@
-# Art Provenance — Cuphead-Sheet Style & Animation Overhaul (Stages 1–9)
+# Art Provenance — Cuphead-Sheet Style & Animation Overhaul (All 10 Stages + Shell)
 
 This document records the exact source, generation pipeline, reference plates, and packed output for every raster sprite sheet, backdrop, FX set, HUD asset, and post-processing texture shipped under `web/public/game/overhaul/`.
 
@@ -14,7 +14,8 @@ This document records the exact source, generation pipeline, reference plates, a
    - **Vertical Slice (19 sheets):** Generated via OpenRouter `google/gemini-3-pro-image-preview` passing canonical `art/reference/*.jpeg` plates directly as visual references (`web/scripts/generate-overhaul-art.ts`).
    - **Rollout #1 — Levels 2–5 (28 sheets):** Generated 26 sheets via OpenRouter `google/gemini-3-pro-image-preview` and 2 final sheets (`desi_left_b`, `level5_props_and_fg`) via Antigravity's built-in `image-generator` subagent after OpenRouter image credits hit their spending cap.
    - **Rollout #2, Part 1 — Stage 6 & Levels 7–9 (25 sheets — 23 core sheets + 2 targeted 2-pose patches):** Generated 100% via Antigravity's built-in `image-generator` subagent ($0 external spend, zero OpenRouter calls, zero purchases).
-   - **Chroma Key Color Separation:** Solid `#FF00FF` pure magenta chroma for green/teal/red/brown/grey/mustard/gold subjects; solid `#00FF00` pure green chroma for purple/violet/pink subjects (`fx_parry_green`, `tenant_variants_sheet`, Tippi & Level 4 props, Bessie & Level 5 props/crowd, `chase_vehicles_props` pink-finned limo/crimson sedans, and all Kewpie Form 1 & Form 2 sheets so pink skin/ears/snout/cummerbund/hooves never bleed or key out).
+   - **Rollout #2, Part 2 — Stage 10 Labyrinth, Dawn Ending & Shell Hero/Map/Medallions (12 sheets, 0 re-rolls needed):** Generated 100% via Antigravity's built-in `image-generator` subagent ($0 external spend, zero OpenRouter calls, zero purchases).
+   - **Chroma Key Color Separation & `borderFlood` Protection:** Solid `#FF00FF` pure magenta chroma for green/teal/red/brown/grey/mustard/gold subjects (`shell_medallions_a` Bertie/Charlie/Desi/Harry/Ivy + brass/ruby UI icons, plus earlier stages); solid `#00FF00` pure green chroma for purple/violet/pink/crimson/auburn subjects (`lucy_sheet`, `labyrinth_props_and_fg`, `labyrinth_fg_railing`, `shell_medallions_b` Tippi/Bessie/Chase/Kewpie/Lucy + crimson X / gold notes / playbill crest, plus earlier stages). Added `borderFlood?: boolean` in `pack-overhaul.ts` for all 10 closed circular Art Deco medallions so interior pixels inside the gold rim can never key out.
    - **Visual Inspection & Precision Patching:** Every generated sheet was inspected before packing:
      - `bertie_idle_windup` (1 re-roll to lock pinstripe vest + gold garters).
      - `charlie_boss_attacks_reactions` (2 re-rolls to lock BOTH Charlie's blonde wig AND canonical grey tuxedo Mouse Chef on all 8 poses).
@@ -25,9 +26,9 @@ This document records the exact source, generation pipeline, reference plates, a
 3. **Segmentation, Chroma Key, Despill, Sole-Pivot & First-Fit Shelf Atlas Packing (`web/scripts/pack-overhaul.ts`):**
    - Whole-sheet 8-connected component island segmentation (`sharp` raw pixel buffers) with proportional `maxW` clamping so every combat sprite fits inside the `640×640` hit-flash scratch buffer.
    - Flood-filled chroma removal + 2-pixel spill suppression + alpha fringe cleanup.
-   - Seamless painted gouache floor & road baking (`level1..5-bg-room-floor`, `level3-bg-brick`, `chase-bg-road` `1920×540`, `level7-bg-room-floor` oil-stained hangar concrete, `level8-bg-room-floor` moonlit timber pier, `level9-bg-room-floor` 10-lane maple bowling yacht deck with port/starboard mahogany rails).
-   - Shared room pickups/hazards (`prop_puddle`, `prop_glass`, `prop_hotdog`, `prop_pie`) in `fx-shared`, shared Noir Club Patrons + `proj_stiletto` in `patron-actors` (`tippi + bessie`), and Boss Kewpie split cleanly across `kewpie` (Form 1 + Transform) and `kewpie-f2` (Form 2 + Fatality #9) so every texture stays strictly `<= 2048×2048` px.
-   - Verified per-stage `< 5.2 MB` overhaul (`< 6 MB` total active payload) and every unordered 2-stage LRU pair `< 128 MB` decoded RGBA.
+   - Seamless painted gouache floor & road baking (`level1..5-bg-room-floor`, `level3-bg-brick`, `chase-bg-road` `1920×540`, `level7-bg-room-floor` oil-stained hangar concrete, `level8-bg-room-floor` moonlit timber pier, `level9-bg-room-floor` 10-lane maple bowling yacht deck, `labyrinth-bg-floor` inlaid below-deck walnut parquet + central crimson-gold Art Deco carpet runner).
+   - Shared room pickups/hazards (`prop_puddle`, `prop_glass`, `prop_hotdog`, `prop_pie`) in `fx-shared`, shared Noir Club Patrons + `proj_stiletto` in `patron-actors` (`tippi + bessie`), shell-first shared bundle (`shell-title-bg`, `shell-ui`, `lucy-actors`, `shell-map-bg`), and Boss Kewpie split cleanly across `kewpie` (Form 1 + Transform) and `kewpie-f2` (Form 2 + Fatality #9) so every texture stays strictly `<= 2048×2048` px.
+   - Verified all 10 stages `< 5.2 MB` overhaul (`< 6 MB` total active payload) and all 45 unordered 2-stage LRU pairs `< 128 MB` decoded RGBA.
 
 ---
 
@@ -120,11 +121,28 @@ This document records the exact source, generation pipeline, reference plates, a
 | `level9_bg_room_wall` | `art/reference/kewpie-turnaround.jpeg` + `lucy-turnaround.jpeg` | Antigravity `image-generator` | Opaque | Painted Art Deco bowling-yacht stern cabin back wall with Lucy's red curls in upper brass porthole |
 | `level9_bg_boss_arena` | `art/reference/kewpie-turnaround.jpeg` | Antigravity `image-generator` | Opaque | Painted below-deck steam Engine Room Boss Arena with brass boilers, furnace grates & steel riveted floor |
 
+### Rollout #2, Part 2 — Stage 10 Labyrinth, Dawn Ending & Shell Hero Art / World Map / Medallions
+
+| Sheet ID | Source Reference Plate(s) | Generator / Model | Chroma | Output Role |
+|---|---|---|---|---|
+| `lucy_sheet` | `art/reference/lucy-turnaround.jpeg` | Antigravity `image-generator` | `#00FF00` | 8 canonical Lucy poses (left-cheek beauty mark, backless black slit gown, white pearls, 4-fingered white opera gloves, cream-tipped tail, silver heels): `lucy_idle_0..1`, `lucy_giggle_0`, `lucy_wave`, `lucy_flee_0..1`, `lucy_gasp`, `lucy_boat_helm` (all `allowMirror: false`) |
+| `labyrinth_bg_mirror` | `berties-bustling-bubbles-keyart.jpeg` | Antigravity `image-generator` | Opaque | Straight-on `1920×480` painted Mirror Hall back wall with twin rectangular gilded Art Deco mirror frames & empty silver glass for live clipped Sonny reflections |
+| `labyrinth_bg_mask` | `berties-bustling-bubbles-keyart.jpeg` | Antigravity `image-generator` | Opaque | Straight-on `1920×480` painted Mask Parlor bulkhead with empty deep-plum velvet panels for 12 live tracking theatrical masks |
+| `labyrinth_bg_red` | `berties-bustling-bubbles-keyart.jpeg` | Antigravity `image-generator` | Opaque | Straight-on `1920×480` painted Red Room crimson quilted velvet drapes, gilded oval cameos & golden-threshold double doors |
+| `labyrinth_bg_collection` | `berties-bustling-bubbles-keyart.jpeg` | Antigravity `image-generator` | Opaque | Straight-on `1920×480` painted Collection trophy gallery wall with illuminated mahogany cases & open sunlit `"STERN DECK"` brass doorway |
+| `labyrinth_bg_dawn` | `berties-bustling-bubbles-keyart.jpeg` | Antigravity `image-generator` | Opaque | Full-HD `1920×1080` painted New Year's Day Dawn Ending sunrise over calm harbor ocean with hazy far-left 1935 skyline & distant seagulls |
+| `labyrinth_props_and_fg` | `berties-bustling-bubbles-keyart.jpeg` | Antigravity `image-generator` | `#00FF00` | Fluted marble pillar, velvet candlelit cocktail table, crimson banquette booth, mahogany pin/trophy rack, solid-`#FFFFFF`-sclera Comedy & Tragedy masks, dropped white opera glove, 3/4 rear-right wooden single-engine fishing boat |
+| `labyrinth_fg_railing` | `berties-bustling-bubbles-keyart.jpeg` | Antigravity `image-generator` | `#00FF00` | Layer 2 velvet/brass porthole & candelabrum corner frames (`lab_fg_left/right`) + full-span straight horizontal varnished teak & brass yacht stern railing (`dawn_railing`, `maxW: 1280`) |
+| `shell_title_bg` | `sonny-color-turnaround.jpeg`, `lucy-turnaround.jpeg`, `berties-bustling-bubbles-keyart.jpeg` | Antigravity `image-generator` | Opaque | `1440×810` painted 1935 New Year's Eve Title Screen Hero Art (clean moody left 48% safe zone for logo/menu; canonical Sonny + Lucy tableau on right 52%; zero baked title text; zero Alley Cats) |
+| `shell_map_bg` | `berties-bustling-bubbles-keyart.jpeg` | Antigravity `image-generator` | Opaque | `1440×810` painted 1935 New Year's Eve Noir City & Harbor World Map spatially aligned to all 10 `CAMPAIGN` stops (moon at `x≈70%, y≈12%`, wharf pier, anchored yacht, zero baked text/lines/pins) |
+| `shell_medallions_a` | `bertie`, `charlie`, `desi`, `harry`, `ivy` turnarounds | Antigravity `image-generator` | `#FF00FF` (`borderFlood`) | 5 text-free circular Art Deco portrait medallions (`med_bertie`, `med_charlie`, `med_desi`, `med_harry`, `med_ivy`) + `ui_map_pin_active`, `ui_padlock`, `ui_bubble_gold` |
+| `shell_medallions_b` | `tippi`, `bessie`, `kewpie`, `lucy` turnarounds | Antigravity `image-generator` | `#00FF00` (`borderFlood`) | 5 text-free circular Art Deco portrait medallions (`med_tippi`, `med_bessie`, `med_chase`, `med_kewpie`, `med_labyrinth`) + `ui_map_wreck`, `ui_music_note`, `ui_playbill_crest` |
+
 ---
 
 ## 3. Shipped Packed Atlases (`web/public/game/overhaul/`)
 
-All **57 shipped WebP files** are generated reproducibly by `cd web && bun run art:pack` and indexed in `web/game/render/atlasData.ts`.
+All **68 shipped WebP files** (driving **201 deterministic clips**) are generated reproducibly by `cd web && bun run art:pack` and indexed in `web/game/render/atlasData.ts`.
 
 | Atlas Key | Content-Hashed File | Dimensions (px) | Disk Weight | Decoded RGBA | Load Group |
 |---|---|---:|---:|---:|---|
@@ -185,18 +203,30 @@ All **57 shipped WebP files** are generated reproducibly by `cd web && bun run a
 | `level9-bg-room-wall` | `level9-bg-room-wall.b710d8be.webp` | `1920 × 640` | ~102 KB | 4.7 MB | `kewpie` |
 | `level9-bg-room-floor` | `level9-bg-room-floor.242a584a.webp` | `1920 × 480` | ~14 KB | 3.5 MB | `kewpie` |
 | `level9-bg-boss` | `level9-bg-boss.55f67fef.webp` | `1920 × 1080` | ~206 KB | 7.9 MB | `kewpie` |
+| `shell-title-bg` | `shell-title-bg.dea1056d.webp` | `1440 × 810` | ~66 KB | 4.4 MB | `Shared` |
+| `shell-map-bg` | `shell-map-bg.2c69eceb.webp` | `1440 × 810` | ~139 KB | 4.4 MB | `Shared` |
+| `lucy-actors` | `lucy-actors.1ba77280.webp` | `1576 × 280` | ~106 KB | 1.7 MB | `Shared` |
+| `shell-ui` | `shell-ui.30ded797.webp` | `2040 × 272` | ~106 KB | 2.1 MB | `Shared` |
+| `labyrinth-props` | `labyrinth-props.ee7b4357.webp` | `1960 × 488` | ~121 KB | 3.6 MB | `labyrinth` |
+| `labyrinth-bg-mirror` | `labyrinth-bg-mirror.a1ecae0d.webp` | `1920 × 480` | ~53 KB | 3.5 MB | `labyrinth` |
+| `labyrinth-bg-mask` | `labyrinth-bg-mask.ad231aef.webp` | `1920 × 480` | ~39 KB | 3.5 MB | `labyrinth` |
+| `labyrinth-bg-red` | `labyrinth-bg-red.5923a60e.webp` | `1920 × 480` | ~77 KB | 3.5 MB | `labyrinth` |
+| `labyrinth-bg-collection` | `labyrinth-bg-collection.712165d4.webp` | `1920 × 480` | ~67 KB | 3.5 MB | `labyrinth` |
+| `labyrinth-bg-floor` | `labyrinth-bg-floor.982ddff7.webp` | `1920 × 480` | ~28 KB | 3.5 MB | `labyrinth` |
+| `labyrinth-bg-dawn` | `labyrinth-bg-dawn.24387a92.webp` | `1920 × 1080` | ~94 KB | 7.9 MB | `labyrinth` |
 
 ### Per-Stage & LRU Budget Summary
 
 | Stage | Overhaul Disk (Shared + Stage) | Legacy Disk (Core + Shared + Stage) | Total Active Stage Disk | Single-Stage RGBA | Budget Status |
 |---|---:|---:|---:|---:|---|
-| `bertie` (Level 1) | 2.37 MB | 0.49 MB | **2.86 MB** | 60.0 MB | PASS (`< 6 MB` / `< 128 MB`) |
-| `charlie` (Level 2) | 2.41 MB | 0.52 MB | **2.94 MB** | 55.3 MB | PASS (`< 6 MB` / `< 128 MB`) |
-| `desi` (Level 3) | 2.44 MB | 0.50 MB | **2.95 MB** | 58.4 MB | PASS (`< 6 MB` / `< 128 MB`) |
-| `tippi` (Level 4) | 2.15 MB | 0.51 MB | **2.66 MB** | 54.1 MB | PASS (`< 6 MB` / `< 128 MB`) |
-| `bessie` (Level 5) | 2.38 MB | 0.50 MB | **2.88 MB** | 59.4 MB | PASS (`< 6 MB` / `< 128 MB`) |
-| `chase` (Stage 6) | 1.73 MB | 0.46 MB | **2.19 MB** | 33.1 MB | PASS (`< 6 MB` / `< 128 MB`) |
-| `harry` (Level 7) | 2.40 MB | 0.52 MB | **2.92 MB** | 54.8 MB | PASS (`< 6 MB` / `< 128 MB`) |
-| `ivy` (Level 8) | 2.46 MB | 0.52 MB | **2.98 MB** | 57.3 MB | PASS (`< 6 MB` / `< 128 MB`) |
-| `kewpie` (Level 9) | 2.55 MB | 0.51 MB | **3.05 MB** | 59.4 MB | PASS (`< 6 MB` / `< 128 MB`) |
-| **All 9 Stages CDN Total** | **7.90 MB** (57 WebPs) | — | — | **Worst 2-stage LRU pair (`bertie+bessie`): 93.2 MB** | **34.8 MB RGBA headroom** |
+| `bertie` (Level 1) | 2.78 MB | 0.36 MB | **3.14 MB** | 72.7 MB | PASS (`< 6 MB` / `< 128 MB`) |
+| `charlie` (Level 2) | 2.82 MB | 0.35 MB | **3.17 MB** | 68.0 MB | PASS (`< 6 MB` / `< 128 MB`) |
+| `desi` (Level 3) | 2.85 MB | 0.34 MB | **3.20 MB** | 71.1 MB | PASS (`< 6 MB` / `< 128 MB`) |
+| `tippi` (Level 4) | 2.56 MB | 0.34 MB | **2.91 MB** | 66.8 MB | PASS (`< 6 MB` / `< 128 MB`) |
+| `bessie` (Level 5) | 2.78 MB | 0.35 MB | **3.13 MB** | 72.1 MB | PASS (`< 6 MB` / `< 128 MB`) |
+| `chase` (Stage 6) | 2.13 MB | 0.34 MB | **2.47 MB** | 45.8 MB | PASS (`< 6 MB` / `< 128 MB`) |
+| `harry` (Level 7) | 2.81 MB | 0.34 MB | **3.15 MB** | 67.5 MB | PASS (`< 6 MB` / `< 128 MB`) |
+| `ivy` (Level 8) | 2.87 MB | 0.34 MB | **3.21 MB** | 70.0 MB | PASS (`< 6 MB` / `< 128 MB`) |
+| `kewpie` (Level 9) | 2.96 MB | 0.35 MB | **3.30 MB** | 72.1 MB | PASS (`< 6 MB` / `< 128 MB`) |
+| `labyrinth` (Stage 10) | 2.49 MB | 0.34 MB | **2.83 MB** | 68.1 MB | PASS (`< 6 MB` / `< 128 MB`) |
+| **All 10 Stages + Shell CDN Total** | **8.77 MB** (68 WebPs) | — | — | **Worst 2-stage LRU pair (`bertie+bessie`): 105.9 MB** | **22.1 MB RGBA headroom** |
