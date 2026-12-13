@@ -8,16 +8,16 @@ import type { ClipDef, FrameRect } from "./anim";
 export const OVERHAUL_BASE = "/game/overhaul/";
 
 export const OVERHAUL_FILES = {
-  "sonny-a": "sonny-a.92b55814.webp",
-  "sonny-b": "sonny-b.10ca5738.webp",
-  "fx-shared": "fx-shared.897e8e14.webp",
-  "hud-cards": "hud-cards.30c324bc.webp",
+  "sonny-a": "sonny-a.f3b67035.webp",
+  "sonny-b": "sonny-b.865d0e1b.webp",
+  "fx-shared": "fx-shared.50be226e.webp",
+  "hud-cards": "hud-cards.355e0735.webp",
   "post-grain": "post-grain.784e7af1.webp",
-  "bertie": "bertie.4bf9f760.webp",
-  "level1-actors": "level1-actors.4170e210.webp",
-  "level1-props": "level1-props.ed9fe10e.webp",
+  "bertie": "bertie.5cf03a66.webp",
+  "level1-actors": "level1-actors.ce275f36.webp",
+  "level1-props": "level1-props.5c2d7d97.webp",
   "level1-bg-room-wall": "level1-bg-room-wall.a1a0f0fb.webp",
-  "level1-bg-room-floor": "level1-bg-room-floor.28c29d11.webp",
+  "level1-bg-room-floor": "level1-bg-room-floor.c1efc67f.webp",
   "level1-bg-boss": "level1-bg-boss.3d7b5f97.webp"
 } as const;
 
@@ -29,7 +29,7 @@ export const OVERHAUL_DIMS: Record<OverhaulAtlasKey, { w: number; h: number }> =
     "h": 856
   },
   "sonny-b": {
-    "w": 1960,
+    "w": 2016,
     "h": 1152
   },
   "fx-shared": {
@@ -53,7 +53,7 @@ export const OVERHAUL_DIMS: Record<OverhaulAtlasKey, { w: number; h: number }> =
     "h": 536
   },
   "level1-props": {
-    "w": 2032,
+    "w": 2040,
     "h": 904
   },
   "level1-bg-room-wall": {
@@ -125,7 +125,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "h": 290,
       "refH": 290,
       "pivotX": 64,
-      "pivotY": 287
+      "pivotY": 288
     },
     "sonny_idle_front_3": {
       "x": 825,
@@ -148,14 +148,14 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
     "sonny_walk_back_1": {
       "x": 1139,
       "y": 4,
-      "w": 148,
+      "w": 147,
       "h": 290,
       "refH": 290,
       "pivotX": 68,
-      "pivotY": 288
+      "pivotY": 287
     },
     "sonny_idle_front_2": {
-      "x": 1291,
+      "x": 1290,
       "y": 4,
       "w": 145,
       "h": 290,
@@ -164,25 +164,25 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 288
     },
     "sonny_walk_back_2": {
-      "x": 1440,
+      "x": 1439,
       "y": 4,
       "w": 138,
       "h": 290,
       "refH": 290,
       "pivotX": 62,
-      "pivotY": 288
+      "pivotY": 287
     },
     "sonny_walk_back_0": {
-      "x": 1582,
+      "x": 1581,
       "y": 4,
       "w": 135,
       "h": 290,
       "refH": 290,
       "pivotX": 59,
-      "pivotY": 288
+      "pivotY": 287
     },
     "sonny_run_2": {
-      "x": 1721,
+      "x": 1720,
       "y": 4,
       "w": 205,
       "h": 284,
@@ -241,7 +241,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "w": 258,
       "h": 267,
       "refH": 290,
-      "pivotX": 156,
+      "pivotX": 157,
       "pivotY": 264
     },
     "sonny_sheet_run_1": {
@@ -277,8 +277,8 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "w": 270,
       "h": 255,
       "refH": 290,
-      "pivotX": 161,
-      "pivotY": 253
+      "pivotX": 160,
+      "pivotY": 252
     },
     "sonny_run_5": {
       "x": 725,
@@ -396,8 +396,8 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "w": 235,
       "h": 290,
       "refH": 290,
-      "pivotX": 112,
-      "pivotY": 287
+      "pivotX": 113,
+      "pivotY": 288
     },
     "sonny_punch_back": {
       "x": 1050,
@@ -411,14 +411,14 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
     "sonny_heavy_0": {
       "x": 1284,
       "y": 327,
-      "w": 218,
+      "w": 219,
       "h": 290,
       "refH": 290,
-      "pivotX": 97,
+      "pivotX": 98,
       "pivotY": 288
     },
     "sonny_punch_wind": {
-      "x": 1506,
+      "x": 1507,
       "y": 327,
       "w": 199,
       "h": 290,
@@ -427,7 +427,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 288
     },
     "sonny_heavy_4": {
-      "x": 1709,
+      "x": 1710,
       "y": 327,
       "w": 195,
       "h": 290,
@@ -474,14 +474,14 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
     "sonny_heavy_2": {
       "x": 671,
       "y": 621,
-      "w": 295,
+      "w": 296,
       "h": 261,
       "refH": 290,
-      "pivotX": 136,
-      "pivotY": 258
+      "pivotX": 137,
+      "pivotY": 259
     },
     "sonny_dash_3": {
-      "x": 970,
+      "x": 971,
       "y": 621,
       "w": 214,
       "h": 261,
@@ -490,7 +490,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 259
     },
     "sonny_dash_0": {
-      "x": 1188,
+      "x": 1189,
       "y": 621,
       "w": 203,
       "h": 255,
@@ -499,34 +499,34 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 253
     },
     "sonny_dash_1": {
-      "x": 1395,
+      "x": 1396,
       "y": 621,
-      "w": 314,
-      "h": 249,
+      "w": 613,
+      "h": 232,
       "refH": 290,
-      "pivotX": 191,
-      "pivotY": 247
+      "pivotX": 390,
+      "pivotY": 230
     },
     "sonny_dash_2": {
-      "x": 1713,
-      "y": 621,
-      "w": 241,
-      "h": 249,
+      "x": 4,
+      "y": 915,
+      "w": 538,
+      "h": 232,
       "refH": 290,
-      "pivotX": 75,
-      "pivotY": 247
+      "pivotX": 283,
+      "pivotY": 230
     },
     "sonny_heavy_3": {
-      "x": 4,
+      "x": 546,
       "y": 915,
       "w": 330,
       "h": 232,
       "refH": 290,
-      "pivotX": 94,
-      "pivotY": 230
+      "pivotX": 95,
+      "pivotY": 229
     },
     "sonny_land": {
-      "x": 338,
+      "x": 880,
       "y": 915,
       "w": 252,
       "h": 226,
@@ -535,7 +535,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 224
     },
     "sonny_jump_apex": {
-      "x": 594,
+      "x": 1136,
       "y": 915,
       "w": 166,
       "h": 220,
@@ -544,7 +544,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 218
     },
     "sonny_crouch_side": {
-      "x": 764,
+      "x": 1306,
       "y": 915,
       "w": 211,
       "h": 209,
@@ -553,7 +553,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 207
     },
     "sonny_ko": {
-      "x": 979,
+      "x": 1521,
       "y": 915,
       "w": 370,
       "h": 162,
@@ -662,8 +662,17 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotX": 38,
       "pivotY": 188
     },
-    "fx_smoke_0": {
+    "fx_muzzle_2": {
       "x": 505,
+      "y": 268,
+      "w": 298,
+      "h": 185,
+      "refH": 185,
+      "pivotX": 149,
+      "pivotY": 93
+    },
+    "fx_smoke_0": {
+      "x": 807,
       "y": 268,
       "w": 245,
       "h": 180,
@@ -672,7 +681,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 178
     },
     "fx_smoke_1": {
-      "x": 754,
+      "x": 1056,
       "y": 268,
       "w": 206,
       "h": 180,
@@ -681,7 +690,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 178
     },
     "fx_muzzle_1": {
-      "x": 964,
+      "x": 1266,
       "y": 268,
       "w": 205,
       "h": 180,
@@ -690,7 +699,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 90
     },
     "fx_muzzle_0": {
-      "x": 1173,
+      "x": 1475,
       "y": 268,
       "w": 190,
       "h": 180,
@@ -698,17 +707,8 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotX": 95,
       "pivotY": 90
     },
-    "fx_muzzle_2": {
-      "x": 1367,
-      "y": 268,
-      "w": 163,
-      "h": 180,
-      "refH": 180,
-      "pivotX": 82,
-      "pivotY": 90
-    },
     "fx_dust_ring": {
-      "x": 1534,
+      "x": 1669,
       "y": 268,
       "w": 174,
       "h": 170,
@@ -737,14 +737,14 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
     "proj_bottle": {
       "x": 526,
       "y": 472,
-      "w": 98,
+      "w": 99,
       "h": 120,
       "refH": 120,
-      "pivotX": 49,
+      "pivotX": 50,
       "pivotY": 60
     },
     "proj_gold_glass": {
-      "x": 628,
+      "x": 629,
       "y": 472,
       "w": 94,
       "h": 116,
@@ -753,7 +753,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 58
     },
     "proj_bowling": {
-      "x": 726,
+      "x": 727,
       "y": 472,
       "w": 189,
       "h": 112,
@@ -762,7 +762,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 56
     },
     "proj_shaker": {
-      "x": 919,
+      "x": 920,
       "y": 472,
       "w": 77,
       "h": 112,
@@ -771,7 +771,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 56
     },
     "proj_tray": {
-      "x": 1000,
+      "x": 1001,
       "y": 472,
       "w": 229,
       "h": 76,
@@ -820,10 +820,10 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
     "hud_hp_pip": {
       "x": 394,
       "y": 308,
-      "w": 70,
+      "w": 72,
       "h": 96,
       "refH": 96,
-      "pivotX": 35,
+      "pivotX": 36,
       "pivotY": 48
     }
   },
@@ -1215,14 +1215,14 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
     "prop_table": {
       "x": 1559,
       "y": 488,
-      "w": 180,
+      "w": 184,
       "h": 185,
       "refH": 185,
-      "pivotX": 89,
+      "pivotX": 91,
       "pivotY": 183
     },
     "prop_chairs": {
-      "x": 1743,
+      "x": 1747,
       "y": 488,
       "w": 219,
       "h": 180,
@@ -1231,7 +1231,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "pivotY": 178
     },
     "prop_stool": {
-      "x": 1966,
+      "x": 1970,
       "y": 488,
       "w": 62,
       "h": 120,

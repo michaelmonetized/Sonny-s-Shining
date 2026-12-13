@@ -39,6 +39,8 @@ interface ExtractSpec {
   keepSmall?: boolean;
   /** Preserve target refH separately from trimmed height (for crouch/squash frames so scale stays uniform!) */
   refH?: number;
+  /** Strip translucent outer pink/magenta glow halos up to dark ink outlines (e.g. lamp glow, dash ghosting) */
+  stripHalo?: boolean;
 }
 
 function gridBox(cols: number, rows: number, col: number, row: number, padX = 0.004, padY = 0.004): [number, number, number, number] {
@@ -310,7 +312,47 @@ async function extractSprite(spec: ExtractSpec): Promise<CutSprite> {
     }
   }
 
-  // Spill suppression on foreground pixels adjacent to chroma background!
+  // Optional outer pink/magenta halo strip (stops strictly at dark ink outlines & warm/burgundy interior colors!)
+  if (spec.stripHalo && spec.chroma === "magenta") {
+    const q = new Int32Array(n);
+    let head = 0;
+    let tail = 0;
+    const seen = new Uint8Array(n);
+    for (let i = 0; i < n; i++) {
+      if (localBg[i]) {
+        q[tail++] = i;
+        seen[i] = 1;
+      }
+    }
+    while (head < tail) {
+      const i = q[head++];
+      const x = i % cw;
+      const y = (i - x) / cw;
+      const neighbors = [
+        x > 0 ? i - 1 : -1,
+        x < cw - 1 ? i + 1 : -1,
+        y > 0 ? i - cw : -1,
+        y < ch - 1 ? i + cw : -1,
+      ];
+      for (const j of neighbors) {
+        if (j < 0 || seen[j] || !fg[j]) continue;
+        const r = rgba[j * 4];
+        const g = rgba[j * 4 + 1];
+        const b = rgba[j * 4 + 2];
+        // Pink/magenta glow/ghost over #FF00FF has high blue+red relative to green, and is clearly lighter than dark ink/burgundy
+        const isPinkHalo = r > 125 && b > 105 && b - g > 14 && r - g > 16;
+        if (isPinkHalo) {
+          seen[j] = 1;
+          fg[j] = 0;
+          localBg[j] = 1;
+          rgba[j * 4 + 3] = 0;
+          q[tail++] = j;
+        }
+      }
+    }
+  }
+
+  // Spill suppression on foreground pixels adjacent to chroma background (plus full despill when stripHalo is set!)
   const nearBg = dilateMask(localBg, cw, ch, 2);
   let x0 = cw,
     y0 = ch,
@@ -321,16 +363,20 @@ async function extractSprite(spec: ExtractSpec): Promise<CutSprite> {
     let r = rgba[i * 4];
     const g = rgba[i * 4 + 1];
     let b = rgba[i * 4 + 2];
-    if (nearBg[i]) {
+    if (nearBg[i] || (spec.stripHalo && spec.chroma === "magenta")) {
       if (spec.chroma === "magenta") {
         const excess = Math.min(r, b) - g;
-        if (excess > 35) {
+        if (excess > (spec.stripHalo ? 20 : 35)) {
           const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-          if (lum > 110) {
-            const alpha = Math.max(0, Math.min(255, Math.round(255 * (1 - (excess - 35) / 90))));
+          if (nearBg[i] && lum > 110) {
+            const alpha = Math.max(0, Math.min(255, Math.round(255 * (1 - (excess - 25) / 85))));
             rgba[i * 4 + 3] = alpha;
-            r = Math.min(r, g + 16);
-            b = Math.min(b, g + 16);
+            r = Math.min(r, g + 14);
+            b = Math.min(b, g + 12);
+          } else if (spec.stripHalo && b > g + 16 && r > 110) {
+            // Convert residual interior pink motion-ghost strokes to crisp warm parchment-tan speed streaks!
+            b = Math.min(b, Math.round(g * 0.85));
+            r = Math.min(235, Math.round(r * 0.94));
           } else {
             r = Math.min(r, g + 10);
             b = Math.min(b, g + 10);
@@ -666,10 +712,10 @@ const sonnyASpecs: ExtractSpec[] = [
 
 // 2. Sonny B (Dash smears, Punches, Heavy Bowling 5f from animation sheet, Towel, Boss Crouch/Jump/Land, Side/Back Idle, Hurt, KO)
 const sonnyBSpecs: ExtractSpec[] = [
-  // Dash 4 poses (keep crisp speed lines!)
+  // Dash 4 poses (true 2x-wide Cuphead horizontal rubber-hose smears on dash_1 & dash_2!)
   { id: "sonny_dash_0", src: "sonny_dash_combat_side.png", box: gridBox(4, 2, 0, 0), chroma: "magenta", targetH: Math.round(SONNY_H * 0.88), refH: SONNY_H, pivot: "sole" },
-  { id: "sonny_dash_1", src: "sonny_dash_combat_side.png", box: gridBox(4, 2, 1, 0), chroma: "magenta", targetH: Math.round(SONNY_H * 0.86), refH: SONNY_H, pivot: "sole", keepSmall: true },
-  { id: "sonny_dash_2", src: "sonny_dash_combat_side.png", box: gridBox(4, 2, 2, 0), chroma: "magenta", targetH: Math.round(SONNY_H * 0.86), refH: SONNY_H, pivot: "sole", keepSmall: true },
+  { id: "sonny_dash_1", src: "sonny_dash_smear_and_muzzle.png", box: gridBox(2, 2, 0, 0), chroma: "magenta", targetH: Math.round(SONNY_H * 0.80), refH: SONNY_H, pivot: "sole", keepSmall: true },
+  { id: "sonny_dash_2", src: "sonny_dash_smear_and_muzzle.png", box: gridBox(2, 2, 1, 0), chroma: "magenta", targetH: Math.round(SONNY_H * 0.80), refH: SONNY_H, pivot: "sole", keepSmall: true, stripHalo: true },
   { id: "sonny_dash_3", src: "sonny_dash_combat_side.png", box: gridBox(4, 2, 3, 0), chroma: "magenta", targetH: Math.round(SONNY_H * 0.90), refH: SONNY_H, pivot: "sole" },
   // Light punch & towel/shoot side
   { id: "sonny_punch_wind", src: "sonny_front_actions.png", box: gridBox(4, 2, 0, 0), chroma: "magenta", targetH: SONNY_H, pivot: "sole" },
@@ -747,7 +793,7 @@ const level1ActorSpecs: ExtractSpec[] = [
 
 // 5. Level 1 Painted Props, Pickups, Barfront & Layer 2 Cropped Edge Foreground Silhouettes
 const level1PropSpecs: ExtractSpec[] = [
-  { id: "prop_table", src: "level1_props_sheet.png", box: gridBox(4, 2, 0, 0), chroma: "magenta", targetH: 185, pivot: "sole" },
+  { id: "prop_table", src: "level1_props_sheet.png", box: gridBox(4, 2, 0, 0), chroma: "magenta", targetH: 185, pivot: "sole", stripHalo: true },
   { id: "prop_chairs", src: "level1_props_sheet.png", box: gridBox(4, 2, 1, 0), chroma: "magenta", targetH: 180, pivot: "sole" },
   { id: "prop_booth", src: "level1_props_sheet.png", box: gridBox(4, 2, 2, 0), chroma: "magenta", targetH: 200, pivot: "sole" },
   { id: "prop_stool", src: "level1_props_sheet.png", box: gridBox(4, 2, 3, 0), chroma: "magenta", targetH: 120, pivot: "sole" },
@@ -768,7 +814,7 @@ const fxSharedSpecs: ExtractSpec[] = [
   // 4 distinct muzzle flashes (all pointing cleanly right; col 3 flipped!)
   { id: "fx_muzzle_0", src: "fx_muzzle_hit_dust.png", box: gridBox(4, 2, 0, 0), chroma: "magenta", targetH: 180, pivot: "center" },
   { id: "fx_muzzle_1", src: "fx_muzzle_hit_dust.png", box: gridBox(4, 2, 1, 0), chroma: "magenta", targetH: 180, pivot: "center" },
-  { id: "fx_muzzle_2", src: "fx_muzzle_hit_dust.png", box: gridBox(4, 2, 2, 0), chroma: "magenta", targetH: 180, pivot: "center" },
+  { id: "fx_muzzle_2", src: "sonny_dash_smear_and_muzzle.png", box: gridBox(2, 2, 0, 1), chroma: "magenta", targetH: 185, pivot: "center" },
   { id: "fx_muzzle_3", src: "fx_muzzle_hit_dust.png", box: gridBox(4, 2, 3, 0), chroma: "magenta", targetH: 160, pivot: "center", flipX: true },
   // Hit sparks & Dust
   { id: "fx_hit_0", src: "fx_muzzle_hit_dust.png", box: gridBox(4, 2, 0, 1), chroma: "magenta", targetH: 200, pivot: "center", keepSmall: true },
@@ -803,7 +849,7 @@ const hudCardSpecs: ExtractSpec[] = [
   { id: "card_last_call", src: "hud_and_title_cards.png", box: gridBox(2, 2, 1, 0), chroma: "magenta", targetH: 300, pivot: "center", keepSmall: true },
   { id: "card_knockout", src: "hud_and_title_cards.png", box: gridBox(2, 2, 0, 1), chroma: "magenta", targetH: 300, pivot: "center", keepSmall: true },
   { id: "hud_plaque", src: "hud_and_title_cards.png", box: [0.505, 0.515, 0.905, 0.985], chroma: "magenta", targetH: 220, pivot: "topLeft" },
-  { id: "hud_hp_pip", src: "hud_and_title_cards.png", box: [0.905, 0.62, 0.995, 0.88], chroma: "magenta", targetH: 96, pivot: "center" },
+  { id: "hud_hp_pip", src: "sonny_dash_smear_and_muzzle.png", box: gridBox(2, 2, 1, 1), chroma: "magenta", targetH: 96, pivot: "center" },
 ];
 
 type PackedFrameMap = Record<string, { x: number; y: number; w: number; h: number; refH: number; pivotX: number; pivotY: number }>;
@@ -828,24 +874,94 @@ const roomWallBuf = await sharp(join(GEN, "level1_bg_room_wall.png"))
   .toBuffer();
 atlases["level1-bg-room-wall"] = await packOpaqueImage("level1-bg-room-wall", roomWallBuf);
 
-// Painted Level 1 Room Checkered Floor Tile (Layer 1) — derive seamless painterly checkered ballroom tile strip (1920x480)
-// built with genuine gouache brushstrokes sampled from level1_bg_room_wall's bottom painted floor band!
-const floorTileH = roomWallMeta.height! - roomWallH;
-const floorSampleBuf = await sharp(join(GEN, "level1_bg_room_wall.png"))
-  .extract({ left: 0, top: roomWallH, width: roomWallMeta.width!, height: floorTileH })
-  .resize({ width: 1920, height: 240, fit: "fill", kernel: "lanczos3" })
-  .png()
-  .toBuffer();
-const floorFlipBuf = await sharp(floorSampleBuf).flip().png().toBuffer();
-const roomFloorBuf = await sharp({
-  create: { width: 1920, height: 480, channels: 3, background: { r: 30, g: 24, b: 19 } },
-})
-  .composite([
-    { input: floorSampleBuf, left: 0, top: 0 },
-    { input: floorFlipBuf, left: 0, top: 240 },
-  ])
-  .png()
-  .toBuffer();
+// Painted Level 1 Room Checkered Floor Tile (Layer 1) — 100% seamless straight-on painterly 1930s gouache
+// checkerboard (1920x480 = 16x4 tiles of 120x120) with periodic multi-octave gouache brushwork & scuffs,
+// warm chandelier center glow, hand-inked tile grout — ZERO wood baseboard trim bars, ZERO mirror zig-zag!
+async function bakeSeamlessRoomFloor(): Promise<Buffer> {
+  const W = 1920;
+  const H = 480;
+  const tileW = 120;
+  const tileH = 120;
+
+  // Deterministic periodic 2D value-noise helper (strictly tileable on period px, py!)
+  const hash2 = (ix: number, iy: number, seed: number): number => {
+    let h = ((ix * 374761393 + iy * 668265263 + seed * 1442695041) | 0) >>> 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+    return ((h ^ (h >>> 16)) & 0xffff) / 65535 - 0.5;
+  };
+  const periodicNoise = (x: number, y: number, periodX: number, periodY: number, seed: number): number => {
+    const fx = (x / W) * periodX;
+    const fy = (y / H) * periodY;
+    const x0 = Math.floor(fx);
+    const y0 = Math.floor(fy);
+    const tx = fx - x0;
+    const ty = fy - y0;
+    const sx = tx * tx * (3 - 2 * tx);
+    const sy = ty * ty * (3 - 2 * ty);
+    const ix0 = ((x0 % periodX) + periodX) % periodX;
+    const ix1 = (ix0 + 1) % periodX;
+    const iy0 = ((y0 % periodY) + periodY) % periodY;
+    const iy1 = (iy0 + 1) % periodY;
+    const a = hash2(ix0, iy0, seed);
+    const b = hash2(ix1, iy0, seed);
+    const c = hash2(ix0, iy1, seed);
+    const d = hash2(ix1, iy1, seed);
+    return (a * (1 - sx) + b * sx) * (1 - sy) + (c * (1 - sx) + d * sx) * sy;
+  };
+
+  const raw = Buffer.alloc(W * H * 3);
+  for (let y = 0; y < H; y++) {
+    const ty = Math.floor(y / tileH);
+    const ly = y % tileH;
+    const poolY = Math.sin((y / H) * Math.PI * 2);
+    for (let x = 0; x < W; x++) {
+      const tx = Math.floor(x / tileW);
+      const lx = x % tileW;
+      const isCream = (tx + ty) % 2 === 0;
+
+      // Multi-octave painterly gouache brushwork + fine paper grain (100% periodic in X & Y!)
+      const brush =
+        periodicNoise(x, y, 24, 12, 11) * 26 +
+        periodicNoise(x, y, 64, 24, 29) * 14 +
+        periodicNoise(x, y, 160, 64, 47) * 8 +
+        periodicNoise(x, y, 480, 120, 71) * 4;
+
+      const centerDist = Math.abs(x - 960) / 960;
+      const warmPool = (1 - centerDist * centerDist * 0.34) * (0.95 + poolY * 0.03);
+      // Slight organic tile-edge darkening (hand-inked wobble +/- 1px)
+      const wobble = Math.round(periodicNoise(x, y, 96, 48, 83) * 1.6);
+      const seamX = lx + wobble <= 1 || lx + wobble >= tileW - 2;
+      const seamY = ly + wobble <= 1 || ly + wobble >= tileH - 2;
+      const edgeWear = Math.min(lx, tileW - 1 - lx, ly, tileH - 1 - ly) < 7 ? -8 : 0;
+      const tileTint = hash2(tx, ty, 97) * 16;
+
+      let r: number;
+      let gg: number;
+      let b: number;
+      if (seamX || seamY) {
+        r = 22 + brush * 0.15;
+        gg = 17 + brush * 0.12;
+        b = 13 + brush * 0.1;
+      } else if (isCream) {
+        const sc = brush + tileTint + edgeWear;
+        r = (232 + sc) * warmPool;
+        gg = (211 + sc * 0.92) * warmPool;
+        b = (166 + sc * 0.78) * warmPool;
+      } else {
+        const sc = brush * 0.55 + tileTint * 0.5 + edgeWear * 0.35;
+        r = (38 + sc) * (0.9 + warmPool * 0.16);
+        gg = (31 + sc * 0.9) * (0.9 + warmPool * 0.16);
+        b = (25 + sc * 0.8) * (0.9 + warmPool * 0.16);
+      }
+      const idx = (y * W + x) * 3;
+      raw[idx] = Math.max(10, Math.min(246, Math.round(r)));
+      raw[idx + 1] = Math.max(8, Math.min(236, Math.round(gg)));
+      raw[idx + 2] = Math.max(6, Math.min(208, Math.round(b)));
+    }
+  }
+  return sharp(raw, { raw: { width: W, height: H, channels: 3 } }).png().toBuffer();
+}
+const roomFloorBuf = await bakeSeamlessRoomFloor();
 atlases["level1-bg-room-floor"] = await packOpaqueImage("level1-bg-room-floor", roomFloorBuf);
 
 // Painted Level 1 Boss Arena (True Side View, 1920x1080)

@@ -41,6 +41,7 @@ export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: str
   }
 
   const [touch, setTouch] = useState(false);
+  const [isGalleryUi, setIsGalleryUi] = useState(false);
   const [ui, setUi] = useState<TouchUiState>(INITIAL_UI);
   const [pressedIds, setPressedIds] = useState<ReadonlySet<string>>(() => new Set());
   const [padPreset, setPadPreset] = useState<PadPreset>("std");
@@ -71,6 +72,9 @@ export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: str
   useEffect(() => {
     // Hydrate touch preset & fullscreen capability strictly inside useEffect (zero SSR mismatch; zero storage access in ?gallery=1!)
     const isGalleryParam = new URLSearchParams(window.location.search).get("gallery") === "1";
+    if (isGalleryParam) {
+      window.setTimeout(() => setIsGalleryUi(true), 0);
+    }
     if (!isGalleryParam) {
       try {
         const saved = window.sessionStorage.getItem(PAD_STORAGE_KEY);
@@ -290,7 +294,7 @@ export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: str
   return (
     <main className="play-root">
       <canvas ref={canvasRef} className="play-canvas" tabIndex={0} aria-label="Sonny's Shining game" />
-      {touch && (
+      {touch && !isGalleryUi && (
         <div
           className={`pad pad-preset-${padPreset}`}
           onContextMenu={(e) => e.preventDefault()}

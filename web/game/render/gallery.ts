@@ -75,33 +75,42 @@ export function drawGallery(ctx: Ctx, st: GalleryState, O: OverhaulImages | unde
   // Dedicated 60fps strip showcase mode (?gallery=1&strip=run | dash) — Sonny cleanly moving across painted floor!
   if (st.stripMode === "run" || st.stripMode === "dash") {
     const isDash = st.stripMode === "dash";
-    const clipId = isDash ? "sonny_dodge_side" : "sonny_run_side";
+    // Dash strip shows full 18f dash (crouch -> smears + O-ring dust -> snap-back) then transitions cleanly
+    // at tick 18..29 into Sonny's idle/run recovery (zero 16 frozen landing frames!)
+    const inDashRecovery = isDash && st.tick >= 18;
+    const clipId = isDash ? (inDashRecovery ? "sonny_run_side" : "sonny_dodge_side") : "sonny_run_side";
+    const clipTick = inDashRecovery ? st.tick - 18 : st.tick;
     const clip = CLIPS[clipId];
-    const sample = evaluateClip(clip, st.tick);
+    const sample = evaluateClip(clip, clipTick);
     const sx = isDash
-      ? 420 + (st.tick < 2 ? 0 : Math.min(18, st.tick - 2) * 44)
+      ? 400 + (st.tick < 2 ? 0 : Math.min(16, st.tick - 2) * 44) + (inDashRecovery ? (st.tick - 18) * 18 : 0)
       : 380 + (st.tick * 24) % 1160;
     const fy = 890;
 
     contactShadow(ctx, sx, fy, 58, 15);
     if (isDash && st.tick >= 2 && st.tick < 14) {
-      drawOverhaulClip(ctx, O, "fx_dust_dash", st.tick - 2, sx - 135, fy - 76, { height: 155 });
+      drawOverhaulClip(ctx, O, "fx_dust_dash", st.tick - 2, sx - 160, fy - 76, { height: 155 });
     } else if (!isDash && st.tick >= 2) {
       const stepAge = (st.tick - 2) % 8;
       if (stepAge < 6) {
         drawOverhaulClip(ctx, O, "fx_dust_step", stepAge, sx - 76, fy - 18, { height: 78 });
       }
+    } else if (inDashRecovery && st.tick >= 20) {
+      const stepAge = (st.tick - 20) % 8;
+      if (stepAge < 6) {
+        drawOverhaulClip(ctx, O, "fx_dust_step", stepAge, sx - 76, fy - 18, { height: 78 });
+      }
     }
-    drawOverhaulClip(ctx, O, clipId, st.tick, sx, fy, { height: 295 });
+    drawOverhaulClip(ctx, O, clipId, clipTick, sx, fy, { height: 295 });
     drawPostLayer(ctx, O, st.tick, st.filmGrain, st.reducedFlashing);
 
     // Subtle top technical strip label proving 60fps tick & drawn-on-twos cel index
     ctx.save();
     ctx.fillStyle = "rgba(18, 12, 8, 0.78)";
-    ctx.fillRect(28, 22, 650, 56);
+    ctx.fillRect(28, 22, 710, 56);
     text(
       ctx,
-      `${isDash ? "SONNY DASH (18f)" : "SONNY RUN (16f ON TWOS)"}  ·  TICK #${String(st.tick).padStart(2, "0")}  ·  CEL ${sample.frameIndex + 1}/${clip.frames.length}`,
+      `${isDash ? (inDashRecovery ? "SONNY DASH -> RUN RECOVERY" : "SONNY DASH (18f ON TWOS)") : "SONNY RUN (16f ON TWOS)"}  ·  TICK #${String(st.tick).padStart(2, "0")}  ·  CEL ${sample.frameIndex + 1}/${clip.frames.length}`,
       48,
       58,
       26,

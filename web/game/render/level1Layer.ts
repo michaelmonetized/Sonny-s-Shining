@@ -9,6 +9,7 @@ import type { OverhaulImages } from "../engine/overhaulAssets";
 import type { LevelDef } from "../data/types";
 import { FLOOR_SY } from "../logic/projection";
 import { drawOverhaulClip, drawOverhaulFrame } from "./atlas";
+import { OVERHAUL_FRAMES } from "./atlasData";
 import { drawClockHands } from "./backdrops";
 import type { Ctx } from "./ink";
 import type { WaitressPose } from "./waitress";
@@ -210,10 +211,25 @@ export function drawLevel1Prop(
       const sway = Math.sin(tick * 0.04) * 0.025;
       return drawOverhaulFrame(ctx, O, "level1-props", "prop_plant", x, y + 6, { height: 175, rot: sway });
     }
-    case "stage":
-      return drawOverhaulFrame(ctx, O, "level1-props", "prop_stage", x + (opts.w ?? 220) * 0.45, y + 26, {
-        height: 360,
-      });
+    case "stage": {
+      const img = O["level1-props"];
+      const f = OVERHAUL_FRAMES["level1-props"]?.prop_stage;
+      if (!img || !f) return false;
+      // Cover the entire stage obstacle vertical footprint (opts.h ~ 384px) using the painted wooden stage deck
+      // from prop_stage so all 3 jazz musicians stand solidly ON the raised wooden stage, then overlay the draped crimson curtain!
+      const spanH = Math.max(260, opts.h ?? 384);
+      const topY = y - spanH;
+      const deckSrcY = f.y + Math.round(f.h * 0.56);
+      const deckSrcH = f.h - Math.round(f.h * 0.56);
+      const deckX = x - 34;
+      const deckW = (opts.w ?? 220) + 64;
+      // Full painted wooden stage platform spanning topY..y + curved front apron!
+      ctx.drawImage(img, f.x, deckSrcY, f.w, deckSrcH, deckX, topY - 14, deckW, spanH + 40);
+      // Crimson theatre curtain draped cleanly at the top-right edge of the stage!
+      const curtSrcH = Math.round(f.h * 0.62);
+      ctx.drawImage(img, f.x, f.y, f.w, curtSrcH, deckX, topY - 210, deckW + 18, 260);
+      return true;
+    }
     case "barfront":
       return drawOverhaulFrame(ctx, O, "level1-props", "prop_barfront", x, y, { height: opts.h ?? 225 });
     case "puddle":

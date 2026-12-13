@@ -241,9 +241,10 @@ export function drawRoom(
       items.push({
         y: o.y,
         draw: () => {
+          const topY = sy(o.y) - 34;
           const frontY = sy(o.y + (o.h ?? 0));
-          if (!isLevel1Overhaul || !drawLevel1Prop(ctx, overhaul, "stage", o.x, frontY, { w: o.w ?? 220 })) {
-            drawStage(ctx, o.x, sy(o.y) - 34, o.w ?? 0, frontY);
+          if (!isLevel1Overhaul || !drawLevel1Prop(ctx, overhaul, "stage", o.x, frontY, { w: o.w ?? 220, h: frontY - topY })) {
+            drawStage(ctx, o.x, topY, o.w ?? 0, frontY);
             drawCurtain(ctx, o.x + 40, sy(o.y) - 300, (o.w ?? 0) - 40, 270);
           }
         },
@@ -253,7 +254,7 @@ export function drawRoom(
         items.push({
           y: my,
           draw: () => {
-            if (!isLevel1Overhaul || !drawLevel1Musician(ctx, overhaul, o.x + 76 + (k % 2) * 56, sy(my) - 34, k, animTick)) {
+            if (!isLevel1Overhaul || !drawLevel1Musician(ctx, overhaul, o.x + 88 + (k % 2) * 52, sy(my) - 10, k, animTick)) {
               drawMusician(ctx, o.x + 70 + (k % 2) * 60, sy(my) - 34, k, 1.1, time);
             }
           },

@@ -29,7 +29,8 @@ This document records the exact source, generation pipeline, reference plates, a
 | `sonny_idles_walk_front` | `art/reference/sonny-color-turnaround.jpeg` | OpenRouter `google/gemini-3-pro-image-preview` | `#FF00FF` | Sonny 4f front idle (breathe/blink) + 4f front walk |
 | `sonny_rows23_colored` | `_overhaul-raw/sheet-ink/sonny-rows23-ink-grid.png` (from `art/reference/sonny-animation-sheet.jpeg`) + `art/reference/sonny-color-turnaround.jpeg` | OpenRouter `google/gemini-3-pro-image-preview` | `#FF00FF` | Colorized original 4f rear walk, 3f sheet run, & 5f heavy bowling swing |
 | `sonny_run_side_8` | `art/reference/sonny-color-turnaround.jpeg` + `art/reference/sonny-animation-sheet.jpeg` | OpenRouter `google/gemini-3-pro-image-preview` | `#FF00FF` | Sonny 8-pose side run stride (16f on twos) |
-| `sonny_dash_combat_side` | `art/reference/sonny-color-turnaround.jpeg` | OpenRouter `google/gemini-3-pro-image-preview` | `#FF00FF` | Sonny 4f dash (crouch → 2 smears → snap), 2f side light punch, side towel, side shoot/throw |
+| `sonny_dash_combat_side` | `art/reference/sonny-color-turnaround.jpeg` | OpenRouter `google/gemini-3-pro-image-preview` | `#FF00FF` | Sonny dash crouch/snap-back, 2f side light punch, side towel, side shoot/throw |
+| `sonny_dash_smear_and_muzzle` | `art/reference/sonny-color-turnaround.jpeg` | OpenRouter `google/gemini-3-pro-image-preview` | `#FF00FF` | Sonny 2× wide horizontal rubber-hose dash smears #1 & #2, 4th asymmetrical comic muzzle flash starburst, clean golden martini HUD pip |
 | `sonny_front_actions` | `art/reference/sonny-color-turnaround.jpeg` | OpenRouter `google/gemini-3-pro-image-preview` | `#FF00FF` | Sonny front punch windup/strike, front/back towel catch & hold, front heavy swing, front hurt, back punch |
 | `sonny_boss_reactions` | `art/reference/sonny-color-turnaround.jpeg` | OpenRouter `google/gemini-3-pro-image-preview` | `#FF00FF` | Sonny boss crouch/block, jump takeoff, apex curl, landing squash, side & back idles, side hurt, KO |
 | `bertie_idle_windup` | `art/reference/bertie-turnaround.jpeg` + `bertie_attacks_reactions.png` (1 re-roll for uniform lock) | OpenRouter `google/gemini-3-pro-image-preview` | `#FF00FF` | Bertie 4f arms-crossed idle/taunt + 4f juggle anticipation wind-up |
@@ -53,15 +54,15 @@ All 11 shipped WebP files are generated reproducibly by `cd web && bun run art:p
 
 | Atlas Key | Content-Hashed File | Dimensions (px) | Disk Weight | Decoded RGBA | Load Group |
 |---|---|---:|---:|---:|---|
-| `sonny-a` | `sonny-a.92b55814.webp` | `1930 × 851` | ~359 KB | 6.3 MB | Shared |
-| `sonny-b` | `sonny-b.10ca5738.webp` | `1992 × 1143` | ~400 KB | 8.7 MB | Shared |
-| `fx-shared` | `fx-shared.897e8e14.webp` | `1890 × 841` | ~252 KB | 6.1 MB | Shared |
-| `hud-cards` | `hud-cards.30c324bc.webp` | `1649 × 308` | ~89 KB | 1.9 MB | Shared |
+| `sonny-a` | `sonny-a.f3b67035.webp` | `1936 × 856` | ~356 KB | 6.3 MB | Shared |
+| `sonny-b` | `sonny-b.865d0e1b.webp` | `2016 × 1152` | ~419 KB | 8.9 MB | Shared |
+| `fx-shared` | `fx-shared.50be226e.webp` | `2008 × 640` | ~256 KB | 4.9 MB | Shared |
+| `hud-cards` | `hud-cards.355e0735.webp` | `1992 × 536` | ~88 KB | 4.1 MB | Shared |
 | `post-grain` | `post-grain.784e7af1.webp` | `960 × 540` | ~524 KB | 2.0 MB | Shared |
-| `bertie` | `bertie.4bf9f760.webp` | `1966 × 1358` | ~237 KB | 10.2 MB | Stage 1 (`bertie`) |
-| `level1-actors` | `level1-actors.4170e210.webp` | `1990 × 547` | ~183 KB | 4.2 MB | Stage 1 (`bertie`) |
-| `level1-props` | `level1-props.ed9fe10e.webp` | `1887 × 816` | ~113 KB | 5.9 MB | Stage 1 (`bertie`) |
+| `bertie` | `bertie.5cf03a66.webp` | `1872 × 1176` | ~237 KB | 8.4 MB | Stage 1 (`bertie`) |
+| `level1-actors` | `level1-actors.ce275f36.webp` | `1968 × 536` | ~182 KB | 4.0 MB | Stage 1 (`bertie`) |
+| `level1-props` | `level1-props.5c2d7d97.webp` | `2040 × 904` | ~113 KB | 7.0 MB | Stage 1 (`bertie`) |
 | `level1-bg-room-wall` | `level1-bg-room-wall.a1a0f0fb.webp` | `1920 × 640` | ~87 KB | 4.7 MB | Stage 1 (`bertie`) |
-| `level1-bg-room-floor` | `level1-bg-room-floor.28c29d11.webp` | `1920 × 480` | ~50 KB | 3.5 MB | Stage 1 (`bertie`) |
+| `level1-bg-room-floor` | `level1-bg-room-floor.c1efc67f.webp` | `1920 × 480` | ~22 KB | 3.5 MB | Stage 1 (`bertie`) |
 | `level1-bg-boss` | `level1-bg-boss.3d7b5f97.webp` | `1920 × 1080` | ~153 KB | 7.9 MB | Stage 1 (`bertie`) |
-| **TOTAL (Shared + Level 1)** | **11 WebP files** | **all ≤ 2048 px** | **2.39 MB** | **61.4 MB** | **Well below 6 MB / 128 MB caps** |
+| **TOTAL (Shared + Level 1)** | **11 WebP files** | **all ≤ 2048 px** | **2.38 MB** | **61.7 MB** | **Well below 6 MB / 128 MB caps** |
