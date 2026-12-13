@@ -1,0 +1,47 @@
+import { BTN } from "../../core/input";
+import { DMG_MAJOR, DMG_MINOR } from "../difficulty";
+import type { BossDef } from "../types";
+
+export const DESI_BOSS: BossDef = {
+  id: "desi",
+  name: "DESI",
+  titleRole: "Level 3 Boss · The Rooster Slumlord",
+  cardQuote: "\"You want noise complaints? I'LL GIVE YOU NOISE COMPLAINTS!\"",
+  cardTips: [
+    "Step into the safe gap or catch falling vases before they smash.",
+    "Crouch under his coat-hanger swoop and sonic crows.",
+    "Catch his golden high note and punish him while he preens.",
+  ],
+  enrageText: "COCK-A-DOODLE-DON'T!",
+  enrageSub: "louder crows, heavier rain",
+  hp: 260,
+  sequence: ["rain", "wave", "swoop", "taunt", "rain", "swoop", "wave", "taunt"],
+  enrageAt: 0.5,
+  beat: 26,
+  enrageBeat: 19,
+  telegraph: { rain: 46, wave: 40, swoop: 42, taunt: 0 },
+  tauntFrames: 120,
+  recover: 42,
+  patterns: {
+    rain: { projKind: "vase", count: 3, enrageCount: 4, fallSpeed: 10.5, safeGap: 180 },
+    wave: { projKind: "foam", goldKind: "note", count: 3, enrageCount: 4, speed: 11.5, baseY: 176, ampY: 16, freq: 0.1, goldIndex: 1 },
+    swoop: { speed: 18, y0: 152, y1: 330, dmg: DMG_MAJOR, stopX: 280 },
+  },
+  meleeTaunt: { light: 4, heavy: 8 },
+  meleeChip: 1,
+  contactDmg: DMG_MINOR,
+  hurtbox: { w: 220, h: 460 },
+  startX: 1430,
+  minX: 1160,
+  maxX: 1700,
+  cutoutA: "desi-a.png",
+  cutoutB: "desi-b.png",
+  heightA: 480,
+  heightB: 480,
+  flipA: false,
+  flipB: false,
+  finisher: ["F", "B", BTN.LIGHT],
+  finisherWindow: 210,
+  finisherName: "LINE DRY",
+  koNote: "Evicted from his own roof.",
+};

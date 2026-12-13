@@ -164,6 +164,35 @@ async function cut(c: Cutout) {
   const n = w * h;
   const ink = new Uint8Array(n);
   const parchmentLike = new Uint8Array(n);
+  // Measure exact warm-parchment background color from non-ink border pixels of this crop
+  let bgR = 0;
+  let bgG = 0;
+  let bgB = 0;
+  let bgN = 0;
+  const sampleBorder = (x: number, y: number) => {
+    const j = (y * w + x) * 4;
+    const r = data[j];
+    const g = data[j + 1];
+    const b = data[j + 2];
+    if (r > 180 && g > 155 && b > 105 && r - b >= 20) {
+      bgR += r;
+      bgG += g;
+      bgB += b;
+      bgN++;
+    }
+  };
+  for (let x = 0; x < w; x += 4) {
+    sampleBorder(x, 0);
+    sampleBorder(x, h - 1);
+  }
+  for (let y = 0; y < h; y += 4) {
+    sampleBorder(0, y);
+    sampleBorder(w - 1, y);
+  }
+  const refR = bgN > 10 ? bgR / bgN : 230;
+  const refG = bgN > 10 ? bgG / bgN : 213;
+  const refB = bgN > 10 ? bgB / bgN : 181;
+
   for (let i = 0; i < n; i++) {
     const r = data[i * 4];
     const g = data[i * 4 + 1];
@@ -171,7 +200,9 @@ async function cut(c: Cutout) {
     const lum = 0.299 * r + 0.587 * g + 0.114 * b;
     const sat = Math.max(r, g, b) - Math.min(r, g, b);
     ink[i] = lum < INK_LUM && sat < 70 ? 1 : 0;
-    parchmentLike[i] = lum > 120 && r >= b ? 1 : 0;
+    // Strict warm-parchment match: excludes white shirts, grey metal, pink fabric, and tan skin!
+    parchmentLike[i] =
+      Math.abs(r - refR) <= 24 && Math.abs(g - refG) <= 24 && Math.abs(b - refB) <= 26 && r - b >= 24 ? 1 : 0;
   }
   const sealed = dilate(ink, w, h, 2);
   const passable = new Uint8Array(n);
@@ -181,12 +212,24 @@ async function cut(c: Cutout) {
   const seeds: number[] = [];
   for (const [hx, hy] of c.holes ?? []) {
     const [lx, ly] = toLocal(hx, hy);
-    if (lx < 0 || ly < 0 || lx >= w || ly >= h) continue;
-    if (!parchmentLike[ly * w + lx]) {
+    let found = -1;
+    // Only allow a tiny +-4px (1.6 preview px) nudge — never jump onto neighboring character parts!
+    for (let rad = 0; rad <= 4 && found < 0; rad += 1) {
+      for (let dy = -rad; dy <= rad && found < 0; dy += 1) {
+        for (let dx = -rad; dx <= rad && found < 0; dx += 1) {
+          const sx = lx + dx;
+          const sy = ly + dy;
+          if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
+          const idx = sy * w + sx;
+          if (parchmentLike[idx] && passable[idx]) found = idx;
+        }
+      }
+    }
+    if (found < 0) {
       console.log(`WARN ${c.id}: hole seed ${hx},${hy} is not parchment; skipped`);
       continue;
     }
-    seeds.push(ly * w + lx);
+    seeds.push(found);
   }
   const bg = floodBorder(passable, w, h, c.openEdges, seeds);
   for (const poly of c.erase ?? []) {
@@ -245,7 +288,7 @@ async function cut(c: Cutout) {
   const res = await sharp(data, { raw: { width: w, height: h, channels: 4 } })
     .extract({ left: x0, top: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 })
     .resize({ height: c.height, kernel: "lanczos3" })
-    .png({ compressionLevel: 9, palette: false })
+    .png({ compressionLevel: 9, palette: true, quality: 92, dither: 0 })
     .toFile(out);
   // Self-check: corners must be transparent and coverage sane.
   const check = await sharp(out).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -271,7 +314,7 @@ async function plate(p: Plate) {
   const res = await sharp(src)
     .extract(region)
     .resize({ width: p.width, kernel: "lanczos3" })
-    .jpeg({ quality: 86, mozjpeg: true })
+    .jpeg({ quality: 82, mozjpeg: true })
     .toFile(out);
   console.log(`ok   ${p.id.padEnd(16)} ${res.width}x${res.height}`);
 }
@@ -307,7 +350,7 @@ async function letter(l: Letter) {
   const res = await sharp(data, { raw: { width: w, height: h, channels: 4 } })
     .trim({ threshold: 1 })
     .resize({ height: l.height, kernel: "lanczos3" })
-    .png({ compressionLevel: 9 })
+    .png({ compressionLevel: 9, palette: true, quality: 92, dither: 0 })
     .toFile(out);
   console.log(`ok   ${l.id.padEnd(16)} ${res.width}x${res.height}`);
 }

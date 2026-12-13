@@ -1,0 +1,58 @@
+import { BTN } from "../../core/input";
+import { DMG_MINOR } from "../difficulty";
+import type { BossDef } from "../types";
+
+export const BESSIE_BOSS: BossDef = {
+  id: "bessie",
+  name: "BESSIE",
+  titleRole: "Level 5 Boss · The Ballroom DJ",
+  cardQuote: "\"Nobody's going anywhere, sugar. Let's dance.\"",
+  cardTips: [
+    "Catch her spinning vinyl records and sling them back on the beat.",
+    "Jump her low bass-drop shockwaves across the dancefloor.",
+    "Use your new Ball Launcher when the meter hits READY!",
+  ],
+  enrageText: "FLIP THE B-SIDE!",
+  enrageSub: "double-spin tempo",
+  hp: 280,
+  sequence: ["wave", "slide", "fan", "taunt", "wave", "fan", "slide", "taunt"],
+  enrageAt: 0.5,
+  beat: 24,
+  enrageBeat: 18,
+  telegraph: { wave: 40, slide: 38, fan: 40, taunt: 0 },
+  tauntFrames: 120,
+  recover: 40,
+  patterns: {
+    wave: { projKind: "record", goldKind: "gold", count: 3, enrageCount: 4, speed: 11.5, baseY: 176, ampY: 16, freq: 0.11, goldIndex: 1 },
+    slide: { projKind: "bass", speed: 12.5, y: 30, catchable: false },
+    fan: {
+      projKind: "glass",
+      goldKind: "gold",
+      speed: 11.5,
+      gap: 42,
+      shots: [
+        { y: 46, gold: false },
+        { y: 132, gold: true },
+        { y: 238, gold: false },
+      ],
+    },
+  },
+  meleeTaunt: { light: 4, heavy: 9 },
+  meleeChip: 1,
+  contactDmg: DMG_MINOR,
+  hurtbox: { w: 250, h: 460 },
+  startX: 1440,
+  minX: 1190,
+  maxX: 1700,
+  cutoutA: "bessie-a.png",
+  cutoutB: "bessie-b.png",
+  heightA: 480,
+  heightB: 455,
+  flipA: false,
+  flipB: false,
+  boothCutout: "bessie-booth.png",
+  finisher: ["B", "F", BTN.LIGHT],
+  finisherWindow: 210,
+  finisherName: "FINAL SPIN",
+  koNote: "The turntable stops. The door key clatters free.",
+};

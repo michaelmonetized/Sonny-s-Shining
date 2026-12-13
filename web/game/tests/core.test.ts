@@ -48,6 +48,21 @@ describe("InputLatch edge latching", () => {
     f = l.consume();
     expect(f.held).toBe(0);
   });
+
+  test("multi-bit press/release detects edges per bit even when another bit is held", () => {
+    const l = new InputLatch();
+    l.press(BTN.CONFIRM);
+    l.consume();
+    // Pressing LIGHT | CONFIRM while CONFIRM is already held must still latch LIGHT!
+    l.press(BTN.LIGHT | BTN.CONFIRM);
+    const f1 = l.consume();
+    expect(f1.pressed).toBe(BTN.LIGHT);
+    expect(f1.held).toBe(BTN.LIGHT | BTN.CONFIRM);
+    l.release(BTN.LIGHT | BTN.DODGE);
+    const f2 = l.consume();
+    expect(f2.released).toBe(BTN.LIGHT);
+    expect(f2.held).toBe(BTN.CONFIRM);
+  });
 });
 
 describe("FixedLoop", () => {

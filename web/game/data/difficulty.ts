@@ -51,4 +51,40 @@ export const PLAYER_BOSS = {
   blockFactor: 1 / 3,
 } as const;
 
+/** Total frames Sonny spends airborne during a boss jump (~39 frames). */
+export const JUMP_AIRTIME = Math.ceil((2 * PLAYER_BOSS.jumpV) / PLAYER_BOSS.gravity);
+/** Peak boss jump height in world px (~200.45 px). */
+export const JUMP_APEX = (PLAYER_BOSS.jumpV * PLAYER_BOSS.jumpV) / (2 * PLAYER_BOSS.gravity);
+
 export const RETURN_MULT = { good: 2, perfect: 3 } as const;
+
+export const LAUNCHER = {
+  maxCharge: 100,
+  shotsPerCharge: 3,
+  chargeRoomHit: 10,
+  chargeBossTauntHit: 12,
+  chargeGoodCatch: 25,
+  chargePerfectCatch: 40,
+  roomDamage: 18,
+  bossDamage: 24,
+  speed: 19,
+  cooldown: 22,
+} as const;
+
+export const CHASE = {
+  lanes: [540, 820, 1100, 1380] as const,
+  laneSpacing: 280,
+  roadLeft: 400,
+  roadRight: 1520,
+  steerSpeed: 15,
+  telegraphFrames: 45,
+  ramFrames: 18,
+  ramCooldown: 120,
+  baseSpeed: 9,
+  maxSpeed: 13.5,
+  nitroBonus: 3,
+  brakeFactor: 0.65,
+  crashFrames: 110,
+  totalDist: 17400,
+  checkpoints: [0, 0.34, 0.68] as const,
+} as const;

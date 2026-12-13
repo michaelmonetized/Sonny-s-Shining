@@ -1,24 +1,62 @@
-/** Shared HUD pieces: parchment panels, health segments, score, lettering. */
+/** Shared HUD pieces: parchment panels, health segments, score, Ball Launcher meter, plate lettering. */
+import { BTN } from "../core/input";
+import { LAUNCHER } from "../data/difficulty";
+import type { Assets } from "../engine/assets";
+import { resolveStep } from "../logic/fatality";
 import { segmentFill, type Health } from "../logic/health";
+import type { LauncherState } from "../logic/room";
 import type { ScoreState } from "../logic/score";
 import { multiplier } from "../logic/score";
-import type { Assets } from "../engine/assets";
-import { blobPath, inked, type Ctx } from "./ink";
+import { makeOffscreen, registerCacheCleaner } from "./cache";
+import { blobPath, ellipsePath, inked, type Ctx } from "./ink";
 import { INK, PARCHMENT } from "./palette";
 
-/** Last-used input device, set by the host; drives on-screen button labels. */
+/** Last-used input device, set by the host; drives on-screen button labels everywhere. */
 export const inputHint: { kind: "keys" | "pad" | "touch" } = { kind: "keys" };
 
-export function label(action: "light" | "heavy" | "towel" | "dodge" | "confirm"): string {
+export type ActionLabel =
+  | "light"
+  | "heavy"
+  | "towel"
+  | "dodge"
+  | "confirm"
+  | "jump"
+  | "special"
+  | "back"
+  | "ram"
+  | "brake";
+
+export function label(action: ActionLabel): string {
   const k = inputHint.kind;
-  const t = {
+  const t: Record<ActionLabel, { keys: string; pad: string; touch: string }> = {
     light: { keys: "J", pad: "X", touch: "PUNCH" },
     heavy: { keys: "K", pad: "Y", touch: "SWING" },
     towel: { keys: "L / Q", pad: "LB", touch: "TOWEL" },
     dodge: { keys: "SPACE", pad: "A", touch: "DODGE" },
-    confirm: { keys: "ENTER", pad: "A", touch: "PUNCH" },
-  } as const;
+    confirm: { keys: "ENTER", pad: "A", touch: "OK" },
+    jump: { keys: "W / ↑", pad: "B", touch: "JUMP" },
+    special: { keys: "E / U", pad: "RT", touch: "LAUNCH" },
+    back: { keys: "ESC", pad: "B", touch: "BACK" },
+    ram: { keys: "SPACE", pad: "A", touch: "RAM" },
+    brake: { keys: "S / ↓", pad: "↓", touch: "BRAKE" },
+  };
   return t[action][k];
+}
+
+/** Device-aware label for any boss finisher step (handles →, ←, J, K, L, E cleanly on all devices). */
+export function finisherStepLabel(step: "F" | "B" | number, bossOnRight = true): string {
+  const b = resolveStep(step, bossOnRight);
+  if (b === BTN.RIGHT) return "→";
+  if (b === BTN.LEFT) return "←";
+  if (b === BTN.LIGHT) return label("light");
+  if (b === BTN.HEAVY) return label("heavy");
+  if (b === BTN.TOWEL) return label("towel");
+  if (b === BTN.SPECIAL) return label("special");
+  return "?";
+}
+
+export function finisherSequenceText(steps: ("F" | "B" | number)[], bossOnRight = true): string {
+  return steps.map((st) => finisherStepLabel(st, bossOnRight)).join(" ");
 }
 
 export interface Fonts {
@@ -26,8 +64,54 @@ export interface Fonts {
   hand: string;
 }
 
+export type LetterId =
+  | "letter-sonny"
+  | "letter-lucy"
+  | "letter-berties"
+  | "letter-bertie"
+  | "letter-charlie"
+  | "letter-desi"
+  | "letter-tippi"
+  | "letter-bessie"
+  | "letter-harry"
+  | "letter-ivy"
+  | "letter-kewpie";
+
+const LETTER_FALLBACK: Record<LetterId, string> = {
+  "letter-sonny": "SONNY",
+  "letter-lucy": "LUCY",
+  "letter-berties": "BERTIE'S",
+  "letter-bertie": "BERTIE",
+  "letter-charlie": "CHARLIE",
+  "letter-desi": "DESI",
+  "letter-tippi": "TIPPI",
+  "letter-bessie": "BESSIE",
+  "letter-harry": "HARRY",
+  "letter-ivy": "IVY",
+  "letter-kewpie": "KEWPIE",
+};
+
 export function panel(ctx: Ctx, x: number, y: number, w: number, h: number, fill = PARCHMENT.light) {
-  inked(ctx, (c) => blobPath(c, [[x, y + 6], [x + 6, y], [x + w - 6, y], [x + w, y + 6], [x + w, y + h - 6], [x + w - 6, y + h], [x + 6, y + h], [x, y + h - 6]], 0.08), fill, 4);
+  inked(
+    ctx,
+    (c) =>
+      blobPath(
+        c,
+        [
+          [x, y + 6],
+          [x + 6, y],
+          [x + w - 6, y],
+          [x + w, y + 6],
+          [x + w, y + h - 6],
+          [x + w - 6, y + h],
+          [x + 6, y + h],
+          [x, y + h - 6],
+        ],
+        0.08,
+      ),
+    fill,
+    4,
+  );
   // static paper wear at panel edges only (<=5%)
   ctx.save();
   ctx.globalAlpha = 0.05;
@@ -36,7 +120,21 @@ export function panel(ctx: Ctx, x: number, y: number, w: number, h: number, fill
   ctx.restore();
 }
 
-export function text(ctx: Ctx, s: string, x: number, y: number, size: number, font: string, opts: { color?: string; align?: CanvasTextAlign; outline?: number; baseline?: CanvasTextBaseline } = {}) {
+export function text(
+  ctx: Ctx,
+  s: string,
+  x: number,
+  y: number,
+  size: number,
+  font: string,
+  opts: {
+    color?: string;
+    align?: CanvasTextAlign;
+    outline?: number;
+    baseline?: CanvasTextBaseline;
+    maxWidth?: number;
+  } = {},
+) {
   ctx.save();
   ctx.font = `${size}px ${font}`;
   ctx.textAlign = opts.align ?? "left";
@@ -45,10 +143,10 @@ export function text(ctx: Ctx, s: string, x: number, y: number, size: number, fo
     ctx.lineJoin = "round";
     ctx.lineWidth = opts.outline;
     ctx.strokeStyle = INK;
-    ctx.strokeText(s, x, y);
+    ctx.strokeText(s, x, y, opts.maxWidth);
   }
   ctx.fillStyle = opts.color ?? INK;
-  ctx.fillText(s, x, y);
+  ctx.fillText(s, x, y, opts.maxWidth);
   ctx.restore();
 }
 
@@ -69,45 +167,143 @@ export function healthBar(ctx: Ctx, h: Health, x: number, y: number, segW = 74, 
   }
 }
 
-export function lettering(ctx: Ctx, A: Assets, id: "letter-sonny" | "letter-bertie" | "letter-berties", x: number, y: number, h: number, color?: string) {
-  const img = A[`${id}.png`];
-  if (!img) return 0;
-  const w = (img.width / img.height) * h;
-  if (color) {
-    // tint ink lettering (e.g. cream on dark backgrounds) via a temp canvas
-    const c = tintCache(img, color);
-    ctx.drawImage(c, x, y, w, h);
-  } else ctx.drawImage(img, x, y, w, h);
-  return w;
-}
-
 const tints = new Map<string, HTMLCanvasElement>();
-function tintCache(img: HTMLImageElement, color: string) {
-  const key = img.src + color;
-  let c = tints.get(key);
-  if (!c) {
-    c = document.createElement("canvas");
-    c.width = img.width;
-    c.height = img.height;
-    const x = c.getContext("2d")!;
-    x.drawImage(img, 0, 0);
-    x.globalCompositeOperation = "source-in";
-    x.fillStyle = color;
-    x.fillRect(0, 0, c.width, c.height);
-    tints.set(key, c);
+registerCacheCleaner(() => {
+  for (const c of tints.values()) {
+    c.width = 0;
+    c.height = 0;
   }
+  tints.clear();
+});
+
+function tintCache(img: HTMLImageElement, color: string): HTMLCanvasElement | null {
+  const key = `${img.src}:${color}`;
+  const hit = tints.get(key);
+  if (hit) return hit;
+  const c = makeOffscreen(img.width, img.height);
+  if (!c) return null;
+  const x = c.getContext("2d");
+  if (!x) {
+    c.width = 0;
+    c.height = 0;
+    return null;
+  }
+  x.drawImage(img, 0, 0);
+  x.globalCompositeOperation = "source-in";
+  x.fillStyle = color;
+  x.fillRect(0, 0, c.width, c.height);
+  if (tints.size >= 16) {
+    const oldest = tints.keys().next().value;
+    if (oldest !== undefined) {
+      const old = tints.get(oldest);
+      if (old) {
+        old.width = 0;
+        old.height = 0;
+      }
+      tints.delete(oldest);
+    }
+  }
+  tints.set(key, c);
   return c;
 }
 
-export function playerHud(ctx: Ctx, A: Assets, F: Fonts, hp: Health, lives: number, score: ScoreState, extra?: string) {
+/**
+ * Draw canonical plate hand-lettering with optional maxW clamp (prevents wide boss names
+ * overlapping the boss HP bar) and crisp display-text fallback when an image isn't loaded.
+ */
+export function lettering(
+  ctx: Ctx,
+  A: Assets,
+  id: LetterId,
+  x: number,
+  y: number,
+  h: number,
+  color?: string,
+  maxW?: number,
+  fallbackFont = "serif",
+) {
+  const img = A[`${id}.png`];
+  if (!img) {
+    const word = LETTER_FALLBACK[id];
+    const sz = Math.min(h * 0.78, maxW ? (maxW / Math.max(1, word.length)) * 1.45 : h * 0.78);
+    text(ctx, word, x, y + h * 0.78, sz, fallbackFont, { color: color ?? INK });
+    return maxW ?? sz * word.length * 0.6;
+  }
+  let w = (img.width / img.height) * h;
+  let dh = h;
+  let dy = y;
+  if (maxW && w > maxW) {
+    const s = maxW / w;
+    w = maxW;
+    dh = h * s;
+    dy = y + (h - dh) / 2;
+  }
+  if (color) {
+    const c = tintCache(img, color);
+    if (c) ctx.drawImage(c, x, dy, w, dh);
+    else ctx.drawImage(img, x, dy, w, dh);
+  } else {
+    ctx.drawImage(img, x, dy, w, dh);
+  }
+  return w;
+}
+
+export function launcherHud(ctx: Ctx, F: Fonts, l: LauncherState) {
+  if (!l.unlocked) return;
+  const ready = l.shots > 0;
+  panel(ctx, 24, 146, 380, 62, ready ? "#f6e5b8" : PARCHMENT.light);
+  text(ctx, ready ? `READY [${label("special")}]` : "LAUNCHER", 40, 185, 24, F.hand, {
+    color: ready ? "#6e2430" : INK,
+    maxWidth: 160,
+  });
+  if (ready) {
+    for (let i = 0; i < LAUNCHER.shotsPerCharge; i++) {
+      const filled = i < l.shots;
+      inked(ctx, (c) => ellipsePath(c, 266 + i * 44, 177, 15, 15), filled ? "#1d1a1b" : "#cdb486", 3);
+      if (filled) {
+        ctx.fillStyle = "#f2c14e";
+        ctx.beginPath();
+        ctx.arc(262 + i * 44, 173, 3, 0, Math.PI * 2);
+        ctx.arc(270 + i * 44, 173, 3, 0, Math.PI * 2);
+        ctx.arc(266 + i * 44, 180, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  } else {
+    const frac = Math.max(0, Math.min(1, l.charge / LAUNCHER.maxCharge));
+    inked(ctx, (c) => c.roundRect(214, 165, 172, 22, 6), "#2b2420", 3);
+    if (frac > 0) {
+      ctx.fillStyle = "#d6a13f";
+      ctx.beginPath();
+      ctx.roundRect(217, 168, 166 * frac, 16, 4);
+      ctx.fill();
+    }
+  }
+}
+
+export function playerHud(
+  ctx: Ctx,
+  A: Assets,
+  F: Fonts,
+  hp: Health,
+  lives: number,
+  score: ScoreState,
+  extra?: string,
+  launcher?: LauncherState,
+) {
   panel(ctx, 24, 20, 380, 116);
-  lettering(ctx, A, "letter-sonny", 40, 28, 52);
+  lettering(ctx, A, "letter-sonny", 40, 28, 52, undefined, 220, F.display);
   healthBar(ctx, hp, 44, 90);
   text(ctx, `x${lives}`, 340, 72, 44, F.hand, { align: "center" });
-  panel(ctx, 1520, 20, 376, extra ? 116 : 80);
-  text(ctx, `SCORE ${String(score.score).padStart(6, "0")}`, 1708, 70, 42, F.hand, { align: "center" });
-  if (extra) text(ctx, extra, 1708, 116, 30, F.hand, { align: "center", color: "#6e2430" });
+  if (launcher) launcherHud(ctx, F, launcher);
+  panel(ctx, 1500, 20, 396, extra ? 116 : 80);
+  text(ctx, `SCORE ${String(score.score).padStart(6, "0")}`, 1698, 70, 42, F.hand, { align: "center" });
+  if (extra) text(ctx, extra, 1698, 116, 26, F.hand, { align: "center", color: "#6e2430", maxWidth: 368 });
   if (score.combo >= 2) {
-    text(ctx, `${score.combo} HIT COMBO  x${multiplier(score).toFixed(1)}`, 1708, extra ? 168 : 136, 36, F.display, { align: "center", color: "#f2c14e", outline: 7 });
+    text(ctx, `${score.combo} HIT COMBO  x${multiplier(score).toFixed(1)}`, 1698, extra ? 168 : 136, 36, F.display, {
+      align: "center",
+      color: "#f2c14e",
+      outline: 7,
+    });
   }
 }

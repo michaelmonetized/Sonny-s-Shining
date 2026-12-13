@@ -1,12 +1,31 @@
 /**
- * Render-side effects fed by sim events (non-deterministic is fine here: never read by the sim).
- * Coordinates are stored in the space of the mode that emitted them.
+ * Render-side effects fed by sim events.
+ * Enforces reducedFlashing accessibility invariants (<= 3 Hz always, 0 Hz when reducedFlashing ON)
+ * and caps particle count to <= 160.
  */
 import type { GameEvent } from "../core/events";
 import { blobPath, inked, line, type Ctx } from "./ink";
 import { INK } from "./palette";
 
-export type FxSpace = "room" | "boss" | "screen";
+export type FxSpace = "room" | "boss" | "chase" | "screen";
+
+export const MAX_FX_PARTS = 160;
+
+/** Central flashing amplitude gate: 0 when reducedFlashing is ON, 1 when OFF. */
+export function flashAmp(reducedFlashing: boolean): number {
+  return reducedFlashing ? 0 : 1;
+}
+
+/**
+ * Bessie's Ballroom gel-light pulse curve.
+ * - Always capped at <= 0.16 alpha (preserves flat-cel ink readability) and period = 48f (~1.25 Hz, strictly < 3 Hz).
+ * - With reducedFlashing ON: returns static 0.08 alpha (0 Hz, zero flashing).
+ */
+export function strobeAlpha(frame: number, reducedFlashing: boolean): number {
+  if (reducedFlashing) return 0.08;
+  // Smooth 48-frame cosine wave: 1.25 cycles/sec at 60 Hz (well under 3 Hz limit)
+  return 0.05 + (0.5 - 0.5 * Math.cos((frame / 48) * Math.PI * 2)) * 0.11;
+}
 
 interface Particle {
   kind: "star" | "shard" | "word" | "spark" | "confetti";
@@ -44,19 +63,24 @@ function rnd(fx: Fx) {
 const WORDS_HIT = ["POW!", "BAM!", "WHAP!", "BONK!"];
 const WORD_COLORS = ["#f2c14e", "#e8743b", "#f3e6c8"];
 
+function pushPart(fx: Fx, p: Particle) {
+  if (fx.parts.length >= MAX_FX_PARTS) fx.parts.shift();
+  fx.parts.push(p);
+}
+
 function burst(fx: Fx, space: FxSpace, x: number, y: number, n: number, kind: Particle["kind"], color: string, speed: number) {
   for (let i = 0; i < n; i++) {
     const a = rnd(fx) * Math.PI * 2;
     const v = speed * (0.4 + rnd(fx) * 0.8);
-    fx.parts.push({
+    pushPart(fx, {
       kind,
       space,
       x,
       y,
       vx: Math.cos(a) * v,
       vy: Math.sin(a) * v - (kind === "shard" ? 3 : 0),
-      life: 30 + rnd(fx) * 20,
-      max: 50,
+      life: 28 + rnd(fx) * 18,
+      max: 46,
       rot: rnd(fx) * 6,
       vr: (rnd(fx) - 0.5) * 0.5,
       color,
@@ -66,11 +90,26 @@ function burst(fx: Fx, space: FxSpace, x: number, y: number, n: number, kind: Pa
 }
 
 function word(fx: Fx, space: FxSpace, x: number, y: number, text: string, color: string, size = 44) {
-  fx.parts.push({ kind: "word", space, x, y, vx: 0, vy: -1.2, life: 46, max: 46, rot: (rnd(fx) - 0.5) * 0.3, vr: 0, text, color, size });
+  pushPart(fx, {
+    kind: "word",
+    space,
+    x,
+    y,
+    vx: 0,
+    vy: -1.2,
+    life: 44,
+    max: 44,
+    rot: (rnd(fx) - 0.5) * 0.3,
+    vr: 0,
+    text,
+    color,
+    size,
+  });
 }
 
-/** Feed one event; `toSpace` converts sim coordinates into the stored space. */
+/** Feed one sim event into visual FX. */
 export function fxEvent(fx: Fx, e: GameEvent, space: FxSpace, shakeScale: number, reducedFlashing: boolean) {
+  const fa = flashAmp(reducedFlashing);
   switch (e.t) {
     case "hit":
       burst(fx, space, e.x, e.y, 6 + e.power * 4, "star", "#f2c14e", 6 + e.power * 3);
@@ -85,7 +124,25 @@ export function fxEvent(fx: Fx, e: GameEvent, space: FxSpace, shakeScale: number
     case "hurt":
       burst(fx, space, e.x, e.y, 6, "spark", "#e8743b", 6);
       fx.shake = Math.max(fx.shake, 8 * shakeScale);
-      if (!reducedFlashing) fx.flash = 8;
+      if (fa > 0) fx.flash = Math.max(fx.flash, 6);
+      break;
+    case "crash":
+      burst(fx, space, e.x, e.y, 12, "star", "#f2c14e", 9);
+      word(fx, space, e.x, e.y, "CRASH!", "#e8743b", 62);
+      fx.shake = Math.max(fx.shake, 14 * shakeScale);
+      if (fa > 0) fx.flash = Math.max(fx.flash, 6);
+      break;
+    case "launcher":
+      burst(fx, space, e.x, e.y, 8, "star", "#f2c14e", 8);
+      word(fx, space, e.x, e.y, "STRIKE!", "#f2c14e", 52);
+      fx.shake = Math.max(fx.shake, 7 * shakeScale);
+      break;
+    case "launcherReady":
+      fx.banner = { text: "LAUNCHER READY!", sub: "fire bowling balls", life: 75, max: 75 };
+      break;
+    case "transform":
+      fx.shake = Math.max(fx.shake, 12 * shakeScale);
+      if (fa > 0) fx.flash = Math.max(fx.flash, 6);
       break;
     case "catch":
       burst(fx, space, e.x, e.y, e.q === "perfect" ? 14 : 6, "spark", e.q === "perfect" ? "#86e4e0" : "#f3e6c8", 7);
@@ -137,6 +194,7 @@ export function stepFx(fx: Fx) {
 export function clearFx(fx: Fx) {
   fx.parts = [];
   fx.banner = null;
+  fx.flash = 0;
 }
 
 function star(ctx: Ctx, x: number, y: number, r: number, rot: number, color: string) {
@@ -146,11 +204,16 @@ function star(ctx: Ctx, x: number, y: number, r: number, rot: number, color: str
     const a = rot + (i * Math.PI) / 5;
     pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]);
   }
-  inked(ctx, (c) => {
-    c.moveTo(pts[0][0], pts[0][1]);
-    for (const p of pts) c.lineTo(p[0], p[1]);
-    c.closePath();
-  }, color, 2);
+  inked(
+    ctx,
+    (c) => {
+      c.moveTo(pts[0][0], pts[0][1]);
+      for (const p of pts) c.lineTo(p[0], p[1]);
+      c.closePath();
+    },
+    color,
+    2,
+  );
 }
 
 /** Draw particles of one space; `map` converts stored coords to screen. */

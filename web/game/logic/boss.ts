@@ -1,21 +1,22 @@
 /**
  * Boss mode: true side view (GDD §4.1 "Fighting Game Perspective", §4.4).
- * Generic over BossDef; Bertie's patterns are the first registered set.
+ * Generic over BossDef across all 8 bosses, supporting pattern registry & multi-form enrage.
  * World: x along the stage, y = height above the floor (up is positive).
  */
 import { emit, type GameEvent } from "../core/events";
 import { BTN, has, type InputFrame } from "../core/input";
 import { approach, clamp } from "../core/math";
-import { randRange } from "../core/rng";
-import { HURT_IFRAMES, PLAYER_BOSS as PB, PLAYER_ROOM as P, RETURN_MULT, TOWEL } from "../data/difficulty";
-import type { BossDef, PatternId } from "../data/bosses/bertie";
+import { HURT_IFRAMES, LAUNCHER, PLAYER_BOSS as PB, PLAYER_ROOM as P, RETURN_MULT, TOWEL } from "../data/difficulty";
+import { PROJECTILES } from "../data/projectiles";
+import type { BossDef, BossId, PatternId, ProjKind } from "../data/types";
 import { createMatcher, stepMatcher, type SeqMatcher } from "./fatality";
 import { createHealth, damage, isDead, type Health } from "./health";
+import { activeSequence, computeRainTargets, STAGE_MIN_X, STAGE_W, stepActivePattern, telegraphFrames } from "./patterns";
+import { addLauncherCharge, type LauncherState } from "./room";
 import { addFlat, addHit, breakCombo, type ScoreState } from "./score";
-import { clearHeld, createTowel, stepTowel, tryCatch, type TowelState } from "./towel";
+import { clearHeld, createTowel, resolveCatch, stepTowel, tryCatch, type TowelState } from "./towel";
 
-export const STAGE_W = 1920;
-export const STAGE_MIN_X = 90;
+export { STAGE_MIN_X, STAGE_W };
 
 export type BossPlayerState = "idle" | "walk" | "jump" | "crouch" | "light" | "heavy" | "dodge" | "hurt" | "throw";
 
@@ -40,21 +41,32 @@ export type BossPose = "crossed" | "juggle" | "lean" | "hurt" | "dazed";
 
 export interface BossActor {
   x: number;
+  /** Vertical elevation during aerial patterns (swoop); 0 on the floor */
+  yOffset: number;
+  dir: 1 | -1;
   hp: Health;
+  form: number;
   pattern: PatternId;
   seqIndex: number;
-  phase: "telegraph" | "active" | "recover";
+  phase: "telegraph" | "active" | "recover" | "transform";
   pf: number;
+  subPhase: number;
   spawned: number;
   pose: BossPose;
   flash: number;
   enraged: boolean;
   shake: number;
+  /** ground warning x positions for active `rain` telegraph */
+  rainTargets: number[];
+  /** Harry's ceiling pendulum hook */
+  hookActive: boolean;
+  hookX: number;
+  hookY: number;
 }
 
 export interface BossProj {
   id: number;
-  kind: "bottle" | "shaker" | "glass" | "gold";
+  kind: ProjKind;
   owner: "boss" | "player";
   x: number;
   y: number;
@@ -68,10 +80,14 @@ export interface BossProj {
   life: number;
   spin: number;
   inside?: number;
+  waveBaseY?: number;
+  waveAmp?: number;
+  waveFreq?: number;
+  waveAge?: number;
 }
 
 export interface BossState {
-  bossId: string;
+  bossId: BossId;
   frame: number;
   phase: "intro" | "fight" | "finish" | "done";
   phaseFrames: number;
@@ -93,9 +109,14 @@ export interface BossCtx {
   rng: { rng: number };
   score: ScoreState;
   events: GameEvent[];
+  launcher?: LauncherState;
 }
 
+export const INTRO_FRAMES = 80;
+export const TRANSFORM_FRAMES = 75;
+
 export function createBoss(def: BossDef, hp?: Health): BossState {
+  const seq = activeSequence(def, 0);
   return {
     bossId: def.id,
     frame: 0,
@@ -120,16 +141,24 @@ export function createBoss(def: BossDef, hp?: Health): BossState {
     towel: createTowel(),
     boss: {
       x: def.startX,
+      yOffset: 0,
+      dir: -1,
       hp: createHealth(1, def.hp),
-      pattern: def.sequence[0],
+      form: 0,
+      pattern: seq[0],
       seqIndex: 0,
       phase: "telegraph",
       pf: 0,
+      subPhase: 0,
       spawned: 0,
       pose: "crossed",
       flash: 0,
       enraged: false,
       shake: 0,
+      rainTargets: [],
+      hookActive: false,
+      hookX: 1320,
+      hookY: 420,
     },
     projectiles: [],
     hitstop: 0,
@@ -142,16 +171,41 @@ export function createBoss(def: BossDef, hp?: Health): BossState {
   };
 }
 
-export const INTRO_FRAMES = 80;
-
 /** Player hurtbox (x-centre, bottom, top). */
 export function playerBox(p: BossPlayer) {
   const h = p.crouching ? PB.crouchHeight : PB.height;
   return { x0: p.x - PB.width / 2, x1: p.x + PB.width / 2, y0: p.y, y1: p.y + h };
 }
 
+/** Boss hurtbox (receives player melee/projectiles). */
 export function bossBox(def: BossDef, b: BossActor) {
-  return { x0: b.x - def.hurtbox.w / 2, x1: b.x + def.hurtbox.w / 2, y0: 0, y1: def.hurtbox.h };
+  return {
+    x0: b.x - def.hurtbox.w / 2,
+    x1: b.x + def.hurtbox.w / 2,
+    y0: b.yOffset,
+    y1: b.yOffset + def.hurtbox.h,
+  };
+}
+
+/** Active attack hitbox during `charge` (low lunge <= 96px) or `swoop` (elevated >= 152px). */
+export function bossAttackBox(def: BossDef, b: BossActor) {
+  if (b.phase !== "active") return null;
+  if (b.pattern === "charge" && b.subPhase === 0 && def.patterns.charge) {
+    const c = def.patterns.charge;
+    return { x0: b.x - c.hitW / 2, x1: b.x + c.hitW / 2, y0: 0, y1: c.hitH, dmg: c.dmg };
+  }
+  if (b.pattern === "swoop" && b.subPhase === 0 && def.patterns.swoop) {
+    const sw = def.patterns.swoop;
+    return { x0: b.x - 95, x1: b.x + 95, y0: Math.max(sw.y0, b.yOffset), y1: Math.max(sw.y1, b.yOffset + 160), dmg: sw.dmg };
+  }
+  return null;
+}
+
+function boxesOverlap(
+  a: { x0: number; x1: number; y0: number; y1: number },
+  b: { x0: number; x1: number; y0: number; y1: number },
+) {
+  return a.x1 > b.x0 && a.x0 < b.x1 && a.y1 > b.y0 && a.y0 < b.y1;
 }
 
 function iframes(p: BossPlayer) {
@@ -181,39 +235,68 @@ function hurtPlayer(ctx: BossCtx, s: BossState, amount: number, blockable: boole
 
 function hitBoss(ctx: BossCtx, s: BossState, amount: number, power: number, x: number, y: number) {
   const b = s.boss;
-  damage(b.hp, amount);
+  if (b.phase === "transform") return;
+  const threshold = Math.ceil(b.hp.max * ctx.def.enrageAt);
+  const hasFormSwap = !!ctx.def.forms && b.form === 0;
+  // Clamp HP at the form-swap threshold so no single combined hit skips Kewpie's Form 2!
+  if (hasFormSwap && !b.enraged && b.hp.hp - amount <= threshold) {
+    b.hp.hp = threshold;
+  } else {
+    damage(b.hp, amount);
+  }
   b.flash = 8;
   b.shake = 6 + power * 4;
   addHit(ctx.score, 80 + power * 60);
   s.hitstop = Math.max(s.hitstop, 3 + power * 2);
   emit(ctx, { t: "bossHit", x, y, power });
-  if (!b.enraged && b.hp.hp <= b.hp.max * ctx.def.enrageAt) {
+
+  if (!b.enraged && b.hp.hp <= threshold) {
     b.enraged = true;
-    emit(ctx, { t: "announce", text: "BERTIE'S STEAMED!", sub: "faster rhythm" });
+    emit(ctx, { t: "announce", text: ctx.def.enrageText, sub: ctx.def.enrageSub });
+    if (hasFormSwap) {
+      b.form = 1;
+      b.seqIndex = 0;
+      b.phase = "transform";
+      b.pf = 0;
+      b.subPhase = 0;
+      b.yOffset = 0;
+      b.hookActive = false;
+      b.rainTargets = [];
+      s.projectiles = s.projectiles.filter((pr) => pr.owner === "player");
+      emit(ctx, { t: "transform", name: ctx.def.name });
+      return;
+    }
   }
   if (isDead(b.hp)) {
     s.phase = "finish";
     s.phaseFrames = 0;
     s.projectiles = [];
+    b.yOffset = 0;
+    b.hookActive = false;
+    b.rainTargets = [];
     b.pose = "dazed";
     s.matcher = createMatcher(ctx.def.finisher, ctx.def.finisherWindow);
-    emit(ctx, { t: "announce", text: "FINISH HIM!" });
+    emit(ctx, { t: "announce", text: "FINISH NOW!" });
   }
 }
 
-function nextPattern(ctx: BossCtx, s: BossState) {
+function startPattern(ctx: BossCtx, s: BossState, seqIndex: number) {
   const b = s.boss;
-  b.seqIndex = (b.seqIndex + 1) % ctx.def.sequence.length;
-  b.pattern = ctx.def.sequence[b.seqIndex];
+  const seq = activeSequence(ctx.def, b.form);
+  b.seqIndex = seqIndex % seq.length;
+  b.pattern = seq[b.seqIndex];
   b.phase = "telegraph";
   b.pf = 0;
+  b.subPhase = 0;
   b.spawned = 0;
-  const tel = ctx.def.telegraph[b.pattern];
+  b.hookActive = false;
+  b.rainTargets = [];
+  if (b.pattern === "rain" && ctx.def.patterns.rain) {
+    const count = b.enraged ? ctx.def.patterns.rain.enrageCount : ctx.def.patterns.rain.count;
+    b.rainTargets = computeRainTargets(ctx, s, count);
+  }
+  const tel = telegraphFrames(ctx.def, b.pattern, b.enraged);
   if (tel > 0) emit(ctx, { t: "telegraph", kind: b.pattern });
-}
-
-function spawn(s: BossState, p: Omit<BossProj, "id" | "grace" | "spin">) {
-  s.projectiles.push({ ...p, id: s.nextId++, grace: -1, spin: 0 });
 }
 
 function stepBossActor(ctx: BossCtx, s: BossState) {
@@ -223,10 +306,18 @@ function stepBossActor(ctx: BossCtx, s: BossState) {
   b.pf++;
   if (b.flash > 0) b.flash--;
   if (b.shake > 0) b.shake--;
-  const beat = b.enraged ? def.enrageBeat : def.beat;
-  const tel = Math.round(def.telegraph[b.pattern] * (b.enraged ? 0.8 : 1));
+
+  if (b.phase === "transform") {
+    b.pose = "juggle";
+    b.x = approach(b.x, def.startX, 6);
+    b.shake = 4;
+    if (b.pf >= TRANSFORM_FRAMES) startPattern(ctx, s, 0);
+    return;
+  }
+
+  const tel = telegraphFrames(def, b.pattern, b.enraged);
   if (b.phase === "telegraph") {
-    b.pose = b.pattern === "juggle" ? "juggle" : b.pattern === "taunt" ? "crossed" : "lean";
+    b.pose = b.pattern === "taunt" ? "crossed" : b.pattern === "slide" || b.pattern === "fan" || b.pattern === "hook" ? "lean" : "juggle";
     if (b.pf >= tel) {
       b.phase = "active";
       b.pf = 0;
@@ -235,105 +326,13 @@ function stepBossActor(ctx: BossCtx, s: BossState) {
   }
   if (b.phase === "recover") {
     b.pose = "crossed";
-    // drift toward a spacing target between patterns
+    b.yOffset = approach(b.yOffset, 0, 12);
     const target = clamp(p.x + 760, def.minX, def.maxX);
     b.x = approach(b.x, target, 2.2);
-    if (b.pf >= def.recover) nextPattern(ctx, s);
+    if (b.pf >= def.recover) startPattern(ctx, s, b.seqIndex + 1);
     return;
   }
-  const dir = -1; // Bertie throws toward the player on his left
-  switch (b.pattern) {
-    case "juggle": {
-      b.pose = "juggle";
-      const count = b.enraged ? def.enrageVolley : def.volley;
-      if (b.spawned < count && b.pf % beat === 1) {
-        const T = def.bottleFlight;
-        const g = 0.6;
-        const x0 = b.x - 90;
-        const y0 = 400;
-        const tx = clamp(p.x + randRange(ctx.rng, -60, 60), STAGE_MIN_X + 40, b.x - 200);
-        spawn(s, {
-          kind: "bottle",
-          owner: "boss",
-          x: x0,
-          y: y0,
-          vx: (tx - x0) / T,
-          vy: (g * T * T * 0.5 - y0) / T,
-          gravity: g,
-          r: 22,
-          dmg: def.bottleDmg,
-          catchable: true,
-          life: T + 40,
-        });
-        b.spawned++;
-        emit(ctx, { t: "throw", x: x0, y: y0 });
-      }
-      if (b.spawned >= count && b.pf > count * beat + 10) {
-        b.phase = "recover";
-        b.pf = 0;
-      }
-      break;
-    }
-    case "slide": {
-      b.pose = "lean";
-      if (b.spawned === 0) {
-        spawn(s, {
-          kind: "shaker",
-          owner: "boss",
-          x: b.x - 110,
-          y: 28,
-          vx: dir * def.slideSpeed,
-          vy: 0,
-          gravity: 0,
-          r: 26,
-          dmg: def.slideDmg,
-          catchable: false,
-          life: 240,
-        });
-        b.spawned = 1;
-        emit(ctx, { t: "throw", x: b.x, y: 30 });
-      }
-      if (b.pf > 30) {
-        b.phase = "recover";
-        b.pf = 0;
-      }
-      break;
-    }
-    case "fan": {
-      b.pose = "lean";
-      const gap = def.fanGap;
-      if (b.spawned < def.fan.length && b.pf % gap === 1) {
-        const f = def.fan[b.spawned];
-        spawn(s, {
-          kind: f.gold ? "gold" : "glass",
-          owner: "boss",
-          x: b.x - 100,
-          y: f.y,
-          vx: dir * def.glassSpeed,
-          vy: 0,
-          gravity: 0,
-          r: 18,
-          dmg: def.glassDmg,
-          catchable: f.gold,
-          life: 240,
-        });
-        b.spawned++;
-        emit(ctx, { t: "throw", x: b.x, y: f.y });
-      }
-      if (b.spawned >= def.fan.length && b.pf > def.fan.length * gap + 10) {
-        b.phase = "recover";
-        b.pf = 0;
-      }
-      break;
-    }
-    case "taunt":
-      b.pose = "crossed";
-      if (b.pf >= def.tauntFrames) {
-        b.phase = "recover";
-        b.pf = 0;
-      }
-      break;
-  }
+  stepActivePattern(ctx, s);
 }
 
 function stepPlayer(ctx: BossCtx, s: BossState, input: InputFrame) {
@@ -342,14 +341,21 @@ function stepPlayer(ctx: BossCtx, s: BossState, input: InputFrame) {
   p.sf++;
   if (p.invuln > 0) p.invuln--;
   if (p.dodgeCool > 0) p.dodgeCool--;
+  if (ctx.launcher && ctx.launcher.cooldown > 0) ctx.launcher.cooldown--;
   const fighting = s.phase === "fight";
 
-  const throwNow = stepTowel(s.towel, has(input.held, BTN.TOWEL) && fighting, has(input.pressed, BTN.TOWEL) && fighting && p.state !== "hurt");
+  const throwNow = stepTowel(
+    s.towel,
+    has(input.held, BTN.TOWEL) && fighting,
+    has(input.pressed, BTN.TOWEL) && fighting && p.state !== "hurt",
+  );
   if (throwNow && s.towel.heldKind) {
     const q = s.towel.heldQuality ?? "good";
-    const base = def.returnBase[s.towel.heldKind] ?? 4;
-    spawn(s, {
-      kind: s.towel.heldKind as BossProj["kind"],
+    const kind = s.towel.heldKind as ProjKind;
+    const base = PROJECTILES[kind]?.returnBase ?? 4;
+    s.projectiles.push({
+      id: s.nextId++,
+      kind,
       owner: "player",
       x: p.x + 50,
       y: p.crouching ? 70 : 120 + p.y,
@@ -359,7 +365,9 @@ function stepPlayer(ctx: BossCtx, s: BossState, input: InputFrame) {
       r: 22,
       dmg: base * RETURN_MULT[q],
       catchable: false,
+      grace: -1,
       life: 140,
+      spin: 0,
     });
     clearHeld(s.towel);
     p.state = "throw";
@@ -369,10 +377,40 @@ function stepPlayer(ctx: BossCtx, s: BossState, input: InputFrame) {
 
   const busy = p.state === "light" || p.state === "heavy" || p.state === "dodge" || p.state === "hurt";
   const mx = input.mx > 0.3 ? 1 : input.mx < -0.3 ? -1 : 0;
-  p.crouching = fighting && p.onGround && !busy && (has(input.held, BTN.DOWN) || input.my > 0.5);
+  // Angular-sector crouch: prevents diagonal walk drift from triggering unwanted crouches!
+  const analogDown = input.my > 0.6 && Math.abs(input.my) > 1.3 * Math.abs(input.mx);
+  p.crouching = fighting && p.onGround && !busy && (has(input.held, BTN.DOWN) || analogDown);
 
   if (!busy && fighting) {
-    if (has(input.pressed, BTN.DODGE) && p.dodgeCool === 0) {
+    if (
+      has(input.pressed, BTN.SPECIAL) &&
+      ctx.launcher &&
+      ctx.launcher.unlocked &&
+      ctx.launcher.shots > 0 &&
+      ctx.launcher.cooldown === 0
+    ) {
+      ctx.launcher.shots--;
+      ctx.launcher.cooldown = LAUNCHER.cooldown;
+      s.projectiles.push({
+        id: s.nextId++,
+        kind: "bowling",
+        owner: "player",
+        x: p.x + 56,
+        y: p.crouching ? 80 : 130 + p.y,
+        vx: LAUNCHER.speed,
+        vy: 0,
+        gravity: 0,
+        r: 26,
+        dmg: LAUNCHER.bossDamage,
+        catchable: false,
+        grace: -1,
+        life: 140,
+        spin: 0,
+      });
+      p.state = "throw";
+      p.sf = 0;
+      emit(ctx, { t: "launcher", x: p.x, y: p.y + 120 });
+    } else if (has(input.pressed, BTN.DODGE) && p.dodgeCool === 0) {
       p.state = "dodge";
       p.sf = 0;
       p.dodgeCool = P.dodgeCooldown;
@@ -423,17 +461,41 @@ function stepPlayer(ctx: BossCtx, s: BossState, input: InputFrame) {
       if (p.state === "jump") p.state = "idle";
     }
   }
-  const wall = s.boss.x - def.hurtbox.w / 2 - PB.width / 2 - 10;
-  if (p.x > wall) {
-    p.x = wall;
-    if (fighting && s.boss.phase !== "telegraph" && p.state !== "dodge") hurtPlayer(ctx, s, def.contactDmg, false);
-    p.vx = Math.min(p.vx, -4);
+
+  // Boss body collision:
+  // During active `charge` or `swoop`, disable the 1D playerWall and check exact 2D AABB overlap so
+  // Sonny cleanly jumps over low charges and crouches under elevated swoops!
+  const bypassWall =
+    s.boss.phase === "active" && (s.boss.pattern === "charge" || s.boss.pattern === "swoop");
+  if (bypassWall) {
+    const atk = bossAttackBox(def, s.boss);
+    if (fighting && atk && boxesOverlap(playerBox(p), atk)) {
+      hurtPlayer(ctx, s, atk.dmg, false);
+    }
+  } else {
+    const wall = s.boss.x - def.hurtbox.w / 2 - PB.width / 2 - 10;
+    if (p.x > wall) {
+      p.x = wall;
+      if (fighting && s.boss.phase !== "telegraph" && s.boss.phase !== "transform" && p.state !== "dodge") {
+        hurtPlayer(ctx, s, def.contactDmg, false);
+      }
+      p.vx = Math.min(p.vx, -4);
+    }
   }
+
+  // Harry's swinging ceiling hook hitbox (y >= 152 -> crouchable!)
+  if (fighting && s.boss.hookActive && def.patterns.hook) {
+    const hb = { x0: s.boss.hookX - 38, x1: s.boss.hookX + 38, y0: s.boss.hookY - 18, y1: s.boss.hookY + 50 };
+    if (boxesOverlap(playerBox(p), hb)) {
+      hurtPlayer(ctx, s, def.patterns.hook.dmg, true);
+    }
+  }
+
   p.x = clamp(p.x, STAGE_MIN_X, STAGE_W - 90);
   p.facing = 1;
 
   // melee
-  if ((p.state === "light" || p.state === "heavy") && !p.hitDone && fighting) {
+  if ((p.state === "light" || p.state === "heavy") && !p.hitDone && fighting && s.boss.phase !== "transform") {
     const heavy = p.state === "heavy";
     const [a, b] = heavy ? P.heavyActive : P.lightActive;
     const range = heavy ? P.heavyRange : P.lightRange;
@@ -441,6 +503,8 @@ function stepPlayer(ctx: BossCtx, s: BossState, input: InputFrame) {
       p.hitDone = true;
       const vulnerable = s.boss.pattern === "taunt" && s.boss.phase === "active";
       const dmg = vulnerable ? (heavy ? def.meleeTaunt.heavy : def.meleeTaunt.light) : def.meleeChip;
+      // Only taunt-window hits charge the Ball Launcher (NEVER off-window meleeChip!)
+      if (vulnerable) addLauncherCharge(ctx, LAUNCHER.chargeBossTauntHit);
       hitBoss(ctx, s, dmg, vulnerable && heavy ? 1 : 0, s.boss.x - def.hurtbox.w / 2, 200 + p.y);
     }
   }
@@ -451,7 +515,7 @@ function stepProjectiles(ctx: BossCtx, s: BossState) {
   const p = s.player;
   for (const pr of s.projectiles) {
     if (pr.life <= 0) continue;
-    pr.spin += pr.kind === "shaker" ? 0.4 : 0.25;
+    pr.spin += pr.kind === "shaker" || pr.kind === "record" ? 0.4 : 0.25;
     if (pr.owner === "boss") {
       const box = playerBox(p);
       const cx = p.x;
@@ -474,14 +538,10 @@ function stepProjectiles(ctx: BossCtx, s: BossState) {
         pr.grace--;
         continue;
       }
-      if (pr.catchable && near) {
-        if (s.towel.phase === "open") {
-          const q = tryCatch(s.towel, pr.kind, pr.dmg, (pr.inside ?? 0) > s.towel.frames);
-          if (q) {
-            onCatch(ctx, s, pr, q);
-            continue;
-          }
-        } else pr.inside = (pr.inside ?? 0) + 1;
+      const q = resolveCatch(s.towel, pr, near);
+      if (q) {
+        onCatch(ctx, s, pr, q);
+        continue;
       }
       const overlap =
         pr.x + pr.r > box.x0 && pr.x - pr.r < box.x1 && pr.y + pr.r > box.y0 && pr.y - pr.r < box.y1;
@@ -491,13 +551,13 @@ function stepProjectiles(ctx: BossCtx, s: BossState) {
         } else {
           pr.life = 0;
           hurtPlayer(ctx, s, pr.dmg, true);
-          if (pr.kind !== "shaker") emit(ctx, { t: "shatter", x: pr.x, y: pr.y });
+          if (PROJECTILES[pr.kind].shatters) emit(ctx, { t: "shatter", x: pr.x, y: pr.y });
         }
         continue;
       }
     } else {
       const bb = bossBox(def, s.boss);
-      if (pr.x + pr.r > bb.x0 && pr.y < bb.y1 && s.phase === "fight") {
+      if (pr.x + pr.r > bb.x0 && pr.x - pr.r < bb.x1 && pr.y + pr.r > bb.y0 && pr.y - pr.r < bb.y1 && s.phase === "fight") {
         pr.life = 0;
         hitBoss(ctx, s, pr.dmg, 1, pr.x, pr.y);
         emit(ctx, { t: "shatter", x: pr.x, y: pr.y });
@@ -505,12 +565,18 @@ function stepProjectiles(ctx: BossCtx, s: BossState) {
       }
     }
     pr.x += pr.vx;
-    pr.vy -= pr.gravity;
-    pr.y += pr.vy;
+    if (pr.waveAmp && pr.waveBaseY !== undefined && pr.waveFreq) {
+      pr.waveAge = (pr.waveAge ?? 0) + 1;
+      pr.y = pr.waveBaseY + Math.sin(pr.waveAge * pr.waveFreq) * pr.waveAmp;
+    } else {
+      pr.vy -= pr.gravity;
+      pr.y += pr.vy;
+    }
     pr.life--;
-    if (pr.y <= 0 && pr.gravity > 0) {
+    // Remove ground-impacting projectiles even when gravity === 0 (e.g. `rain`)!
+    if (pr.y <= 0 && (pr.gravity > 0 || pr.vy < 0)) {
       pr.life = 0;
-      emit(ctx, { t: "shatter", x: pr.x, y: 0 });
+      if (PROJECTILES[pr.kind].shatters) emit(ctx, { t: "shatter", x: pr.x, y: 0 });
     }
     if (pr.x < 0 || pr.x > STAGE_W) pr.life = 0;
   }
@@ -524,7 +590,11 @@ function onCatch(ctx: BossCtx, s: BossState, pr: BossProj, q: "perfect" | "good"
     s.perfects++;
     s.hitstop = TOWEL.hitstopPerfect;
     addFlat(ctx.score, 250);
-  } else addFlat(ctx.score, 100);
+    addLauncherCharge(ctx, LAUNCHER.chargePerfectCatch);
+  } else {
+    addFlat(ctx.score, 100);
+    addLauncherCharge(ctx, LAUNCHER.chargeGoodCatch);
+  }
   emit(ctx, { t: "catch", q, x: s.player.x, y: s.player.y + 110 });
 }
 
@@ -538,6 +608,9 @@ export function stepBoss(ctx: BossCtx, s: BossState, input: InputFrame) {
     if (s.phaseFrames >= INTRO_FRAMES) {
       s.phase = "fight";
       s.phaseFrames = 0;
+      if (s.boss.pattern === "rain" && ctx.def.patterns.rain) {
+        s.boss.rainTargets = computeRainTargets(ctx, s, ctx.def.patterns.rain.count);
+      }
       emit(ctx, { t: "telegraph", kind: s.boss.pattern });
     }
     return;

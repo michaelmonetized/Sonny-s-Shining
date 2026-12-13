@@ -1,4 +1,9 @@
+import { CAMPAIGN, getStage, isValidStageId } from "../data/campaign";
+import type { StageId } from "../data/types";
+
 export const SAVE_KEY = "sonnys-shining/save/v1";
+
+export type CheckpointKind = "room" | "boss" | "chase" | "labyrinth";
 
 export interface Settings {
   volume: number; // 0..1
@@ -10,32 +15,82 @@ export interface Settings {
 export interface SaveData {
   version: 1;
   bestScore: number;
-  /** highest level index reached (0 = Bertie's) */
+  /** highest stage index reached (0..CAMPAIGN.length - 1) */
   levelReached: number;
-  /** true once Bertie has been finished */
+  /** true once Bertie has been finished (Phase 1 compatibility) */
   clearedBertie: boolean;
-  /** reached the Bertie fight at least once (enables Continue at the boss door) */
+  /** reached a boss door at least once (Phase 1 compatibility) */
   reachedBoss: boolean;
+  /** Phase 2: cleared stage IDs from CAMPAIGN */
+  clearedStages: StageId[];
+  /** Phase 2: current campaign stage index (0..CAMPAIGN.length - 1) */
+  currentStage: number;
+  /** Phase 2: saved checkpoint mode within currentStage */
+  checkpoint: CheckpointKind;
+  /** Phase 2: saved checkpoint segment (0..2) for Bonus Chase */
+  chaseCheckpoint: number;
+  /** Phase 2: unlocked Ball Launcher (after clearing Level 4 Tippi) */
+  unlockedLauncher: boolean;
+  /** Phase 2: completed full campaign through Dawn Ending */
+  completedCampaign: boolean;
+  /** Phase 2: best score per stage ID */
+  stageBest: Partial<Record<StageId, number>>;
   settings: Settings;
+  /** Forward-compatibility bag preserving any unknown keys from newer builds */
+  extra?: Record<string, unknown>;
 }
 
-export function defaultSave(): SaveData {
+export interface SaveDefaultsOpts {
+  prefersReducedMotion?: boolean;
+}
+
+const KNOWN_KEYS = new Set([
+  "version",
+  "bestScore",
+  "levelReached",
+  "clearedBertie",
+  "reachedBoss",
+  "clearedStages",
+  "currentStage",
+  "checkpoint",
+  "chaseCheckpoint",
+  "unlockedLauncher",
+  "completedCampaign",
+  "stageBest",
+  "settings",
+]);
+
+export function defaultSave(opts: SaveDefaultsOpts = {}): SaveData {
+  const reduced = opts.prefersReducedMotion === true;
   return {
     version: 1,
     bestScore: 0,
     levelReached: 0,
     clearedBertie: false,
     reachedBoss: false,
-    settings: { volume: 0.8, muted: false, shake: 1, reducedFlashing: false },
+    clearedStages: [],
+    currentStage: 0,
+    checkpoint: "room",
+    chaseCheckpoint: 0,
+    unlockedLauncher: false,
+    completedCampaign: false,
+    stageBest: {},
+    settings: { volume: 0.8, muted: false, shake: reduced ? 0 : 1, reducedFlashing: reduced },
   };
 }
 
 const num = (v: unknown, d: number, lo: number, hi: number) =>
   typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d;
 
-/** Parse saved JSON defensively; any corruption falls back to defaults field by field. */
-export function parseSave(raw: string | null | undefined): SaveData {
-  const d = defaultSave();
+const MAX_STAGE_IDX = CAMPAIGN.length - 1;
+
+function validCheckpoint(v: unknown, fallback: CheckpointKind): CheckpointKind {
+  return v === "room" || v === "boss" || v === "chase" || v === "labyrinth" ? v : fallback;
+}
+
+/** Parse saved JSON defensively; migrates Phase 1 saves cleanly and preserves unknown keys. */
+export function parseSave(raw: string | null | undefined, opts: SaveDefaultsOpts = {}): SaveData {
+  const d = defaultSave(opts);
   if (!raw) return d;
   let o: unknown;
   try {
@@ -43,25 +98,96 @@ export function parseSave(raw: string | null | undefined): SaveData {
   } catch {
     return d;
   }
-  if (!o || typeof o !== "object") return d;
+  if (!o || typeof o !== "object" || Array.isArray(o)) return d;
   const r = o as Record<string, unknown>;
-  const s = (r.settings && typeof r.settings === "object" ? r.settings : {}) as Record<string, unknown>;
-  return {
+  const s = (r.settings && typeof r.settings === "object" && !Array.isArray(r.settings) ? r.settings : {}) as Record<
+    string,
+    unknown
+  >;
+
+  // Filter clearedStages against CAMPAIGN IDs & deduplicate
+  const clearedSet = new Set<StageId>();
+  if (Array.isArray(r.clearedStages)) {
+    for (const item of r.clearedStages) {
+      if (typeof item === "string" && isValidStageId(item)) clearedSet.add(item);
+    }
+  }
+  const clearedBertie = r.clearedBertie === true || clearedSet.has("bertie");
+  if (clearedBertie) clearedSet.add("bertie");
+
+  // Compute first uncleared stage index in campaign order
+  let firstUncleared = MAX_STAGE_IDX;
+  for (let i = 0; i < CAMPAIGN.length; i++) {
+    if (!clearedSet.has(CAMPAIGN[i].id)) {
+      firstUncleared = i;
+      break;
+    }
+  }
+  const completedCampaign = r.completedCampaign === true || clearedSet.has("labyrinth");
+  const reachedBoss = r.reachedBoss === true;
+
+  // Migrate Phase 1 progress cleanly
+  let currentStage = Math.floor(num(r.currentStage, clearedBertie ? 1 : 0, 0, MAX_STAGE_IDX));
+  if (clearedBertie && r.currentStage === undefined) currentStage = Math.max(currentStage, 1);
+  if (!completedCampaign) currentStage = Math.min(currentStage, firstUncleared);
+
+  const defaultCp: CheckpointKind = reachedBoss && !clearedBertie ? "boss" : "room";
+  const stageKind = getStage(currentStage).kind;
+  let checkpoint = validCheckpoint(r.checkpoint, defaultCp);
+  // Normalize corrupt save pairing an incompatible checkpoint kind with currentStage
+  if (stageKind === "level" && checkpoint !== "room" && checkpoint !== "boss") checkpoint = "room";
+  else if (stageKind === "chase") checkpoint = "chase";
+  else if (stageKind === "labyrinth") checkpoint = "labyrinth";
+
+  const rawReached = Math.floor(num(r.levelReached, 0, 0, MAX_STAGE_IDX));
+  const levelReached = Math.min(MAX_STAGE_IDX, Math.max(rawReached, currentStage, clearedBertie ? 1 : 0));
+
+  const stageBest: Partial<Record<StageId, number>> = {};
+  if (r.stageBest && typeof r.stageBest === "object" && !Array.isArray(r.stageBest)) {
+    for (const [k, v] of Object.entries(r.stageBest as Record<string, unknown>)) {
+      if (isValidStageId(k)) stageBest[k] = Math.floor(num(v, 0, 0, 1e9));
+    }
+  }
+
+  const unlockedLauncher = r.unlockedLauncher === true || clearedSet.has("tippi");
+
+  // Preserve unknown top-level keys for forward compatibility
+  let extra: Record<string, unknown> | undefined;
+  for (const [k, v] of Object.entries(r)) {
+    if (!KNOWN_KEYS.has(k)) {
+      if (!extra) extra = {};
+      extra[k] = v;
+    }
+  }
+
+  const out: SaveData = {
     version: 1,
     bestScore: Math.floor(num(r.bestScore, 0, 0, 1e9)),
-    levelReached: Math.floor(num(r.levelReached, 0, 0, 9)),
-    clearedBertie: r.clearedBertie === true,
-    reachedBoss: r.reachedBoss === true,
+    levelReached,
+    clearedBertie,
+    reachedBoss,
+    clearedStages: CAMPAIGN.map((c) => c.id).filter((id) => clearedSet.has(id)),
+    currentStage,
+    checkpoint,
+    chaseCheckpoint: Math.floor(num(r.chaseCheckpoint, 0, 0, 2)),
+    unlockedLauncher,
+    completedCampaign,
+    stageBest,
     settings: {
       volume: num(s.volume, d.settings.volume, 0, 1),
       muted: s.muted === true,
       shake: num(s.shake, d.settings.shake, 0, 1),
-      reducedFlashing: s.reducedFlashing === true,
+      reducedFlashing: typeof s.reducedFlashing === "boolean" ? s.reducedFlashing : d.settings.reducedFlashing,
     },
   };
+  if (extra) out.extra = extra;
+  return out;
 }
 
-export const serializeSave = (s: SaveData) => JSON.stringify(s);
+export function serializeSave(s: SaveData): string {
+  const { extra, ...known } = s;
+  return JSON.stringify(extra ? { ...extra, ...known } : known);
+}
 
 /** Minimal storage interface so tests can pass a fake. */
 export interface KV {
@@ -69,11 +195,11 @@ export interface KV {
   setItem(k: string, v: string): void;
 }
 
-export function loadSave(kv: KV | null): SaveData {
+export function loadSave(kv: KV | null, opts: SaveDefaultsOpts = {}): SaveData {
   try {
-    return parseSave(kv?.getItem(SAVE_KEY));
+    return parseSave(kv?.getItem(SAVE_KEY), opts);
   } catch {
-    return defaultSave();
+    return defaultSave(opts);
   }
 }
 

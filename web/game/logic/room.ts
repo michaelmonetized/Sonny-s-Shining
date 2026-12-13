@@ -1,6 +1,6 @@
 /**
  * Room mode: straight-on front-facing playfield (GDD §4.1 "Diner Dash perspective").
- * DOM-free and deterministic: integer frame counters, seeded RNG, events out.
+ * Generalized over LevelDef for all 8 levels. DOM-free and deterministic.
  */
 import { emit, type GameEvent } from "../core/events";
 import { BTN, has, type InputFrame } from "../core/input";
@@ -11,23 +11,54 @@ import {
   HEAL_HOTDOG,
   HEAL_PIE,
   HURT_IFRAMES,
+  LAUNCHER,
   PLAYER_ROOM as P,
   RETURN_MULT,
   TOWEL,
 } from "../data/difficulty";
-import { ENEMIES, PROJECTILE_DMG, type EnemyKind } from "../data/enemies";
-import type { LevelDef, Obstacle } from "../data/levels/bertie";
+import { ENEMIES } from "../data/enemies";
+import { PROJECTILES } from "../data/projectiles";
+import type { BossId, EnemyKind, HazardKind, LevelDef, Obstacle, ProjKind } from "../data/types";
 import { aimVector, facingFor, type Facing } from "./facing";
 import { createHealth, damage, heal, isDead, type Health } from "./health";
+import { buildGrid, isReachable, type NavGrid } from "./pathfind";
 import { FLOOR_SY } from "./projection";
 import { addFlat, addHit, breakCombo, type ScoreState } from "./score";
-import { clearHeld, createTowel, stepTowel, tryCatch, type TowelState } from "./towel";
+import { clearHeld, createTowel, resolveCatch, stepTowel, tryCatch, type TowelState } from "./towel";
 
 export const VIEW_W = 1920;
 export const VIEW_H = 1080;
 
 export type PlayerState = "idle" | "walk" | "light" | "heavy" | "dodge" | "hurt" | "throw";
 export type EnemyState = "approach" | "windup" | "swing" | "recover" | "throwWind" | "hurt" | "ko";
+
+/** Deterministic 8-direction probe unit vectors (no Math.sin/cos in sim state). */
+const PROBE_DIRS: readonly [number, number][] = [
+  [1, 0],
+  [0.7071, 0.7071],
+  [0, 1],
+  [-0.7071, 0.7071],
+  [-1, 0],
+  [-0.7071, -0.7071],
+  [0, -1],
+  [0.7071, -0.7071],
+];
+const PROBE_RADII = [320, 260, 225] as const;
+
+/** Deterministic 32-entry periodic yacht sway lookup (-1..1). */
+const SWAY_LUT: readonly number[] = [
+  0, 0.195, 0.383, 0.556, 0.707, 0.831, 0.924, 0.981,
+  1, 0.981, 0.924, 0.831, 0.707, 0.556, 0.383, 0.195,
+  0, -0.195, -0.383, -0.556, -0.707, -0.831, -0.924, -0.981,
+  -1, -0.981, -0.924, -0.831, -0.707, -0.556, -0.383, -0.195,
+];
+
+export interface LauncherState {
+  unlocked: boolean;
+  charge: number;
+  shots: number;
+  cooldown: number;
+}
 
 export interface Player {
   x: number;
@@ -67,11 +98,10 @@ export interface Enemy {
   lastY: number;
   walkT: number;
   hitFlash: number;
-  /** frames spent far from the player (soft-lock guard) */
   far?: number;
+  /** frames of non-attacking entry grace after soft-lock relocation */
+  enterGrace?: number;
 }
-
-export type ProjKind = "tray" | "bottle" | "shaker" | "glass" | "gold";
 
 export interface Projectile {
   id: number;
@@ -86,21 +116,24 @@ export interface Projectile {
   gravity: number;
   dmg: number;
   catchable: boolean;
+  pierce?: boolean;
+  hitIds?: number[];
   grace: number;
   life: number;
   spin: number;
   tutorial: boolean;
-  /** frames spent inside the catch radius before the towel opened (late-press detection) */
   inside?: number;
 }
 
 export interface Hazard {
-  kind: "puddle" | "glass";
+  kind: HazardKind;
   x: number;
   y: number;
   r: number;
   /** -1 = permanent */
   life: number;
+  period?: number;
+  phase?: number;
 }
 
 export interface Pickup {
@@ -112,7 +145,7 @@ export interface Pickup {
 }
 
 export interface RoomState {
-  levelId: string;
+  levelId: BossId;
   frame: number;
   player: Player;
   towel: TowelState;
@@ -142,6 +175,44 @@ export interface RoomCtx {
   rng: { rng: number };
   score: ScoreState;
   events: GameEvent[];
+  launcher?: LauncherState;
+}
+
+const navCache = new Map<string, NavGrid>();
+function navFor(level: LevelDef, radius: number): NavGrid {
+  const key = `${level.id}:${radius}`;
+  let g = navCache.get(key);
+  if (!g) {
+    g = buildGrid(level, radius);
+    navCache.set(key, g);
+  }
+  return g;
+}
+
+export function isSteamActive(h: Hazard, frame: number): boolean {
+  if (h.kind !== "steam") return false;
+  const period = h.period ?? 180;
+  const t = (frame + (h.phase ?? 0)) % period;
+  return t >= period - 50;
+}
+
+export function isSteamWarning(h: Hazard, frame: number): boolean {
+  if (h.kind !== "steam") return false;
+  const period = h.period ?? 180;
+  const t = (frame + (h.phase ?? 0)) % period;
+  return t >= period - 80 && t < period - 50;
+}
+
+export function addLauncherCharge(ctx: { events: GameEvent[]; launcher?: LauncherState }, delta: number) {
+  const l = ctx.launcher;
+  if (!l || !l.unlocked || l.shots > 0 || delta <= 0) return;
+  const prev = l.charge;
+  l.charge = Math.min(LAUNCHER.maxCharge, l.charge + delta);
+  if (prev < LAUNCHER.maxCharge && l.charge >= LAUNCHER.maxCharge) {
+    l.shots = LAUNCHER.shotsPerCharge;
+    l.charge = 0;
+    emit(ctx, { t: "launcherReady" });
+  }
 }
 
 export function createRoom(level: LevelDef, hp?: Health): RoomState {
@@ -162,6 +233,7 @@ export function createRoom(level: LevelDef, hp?: Health): RoomState {
     onPuddle: false,
     walkT: 0,
   };
+  const hasTutorial = level.waves.some((w) => w.spawns.some((s) => s.throwFirst));
   const room: RoomState = {
     levelId: level.id,
     frame: 0,
@@ -177,7 +249,7 @@ export function createRoom(level: LevelDef, hp?: Health): RoomState {
     lobWind: 0,
     cam: { x: 0, y: 0 },
     hitstop: 0,
-    tutorial: "pending",
+    tutorial: hasTutorial ? "pending" : "done",
     tutorialFrames: 0,
     message: null,
     done: false,
@@ -251,6 +323,7 @@ function spawnWave(ctx: RoomCtx, room: RoomState, i: number) {
   room.wavesSpawned[i] = true;
   for (const s of ctx.level.waves[i].spawns) {
     const def = ENEMIES[s.enemy];
+    const th = def.throw;
     room.enemies.push({
       id: room.nextId++,
       kind: s.enemy,
@@ -262,7 +335,7 @@ function spawnWave(ctx: RoomCtx, room: RoomState, i: number) {
       state: "approach",
       sf: 0,
       hp: createHealth(1, def.hp),
-      throwCool: s.throwFirst ? 30 : randInt(ctx.rng, 60, def.throwCool),
+      throwCool: th ? (s.throwFirst ? 30 : randInt(ctx.rng, 60, th.cooldown)) : 999999,
       throwFirst: !!s.throwFirst,
       stuck: 0,
       detour: 0,
@@ -295,7 +368,16 @@ function hurtPlayer(ctx: RoomCtx, room: RoomState, amount: number, fromX: number
   if (isDead(p.hp)) room.dead = true;
 }
 
-function hitEnemy(ctx: RoomCtx, room: RoomState, e: Enemy, amount: number, dx: number, dy: number, power: number) {
+function hitEnemy(
+  ctx: RoomCtx,
+  room: RoomState,
+  e: Enemy,
+  amount: number,
+  dx: number,
+  dy: number,
+  power: number,
+  grantLauncherCharge = true,
+) {
   if (e.state === "ko") return;
   damage(e.hp, amount);
   e.hitFlash = 6;
@@ -303,6 +385,7 @@ function hitEnemy(ctx: RoomCtx, room: RoomState, e: Enemy, amount: number, dx: n
   e.vx = (dx / m) * (6 + power * 4);
   e.vy = (dy / m) * (6 + power * 4);
   addHit(ctx.score, 50 + power * 50);
+  if (grantLauncherCharge) addLauncherCharge(ctx, LAUNCHER.chargeRoomHit);
   emit(ctx, { t: "hit", x: e.x, y: e.y, power });
   room.hitstop = Math.max(room.hitstop, P.hitstop + power * 2);
   if (isDead(e.hp)) {
@@ -331,6 +414,7 @@ function stepPlayer(ctx: RoomCtx, room: RoomState, input: InputFrame) {
   p.sf++;
   if (p.invuln > 0) p.invuln--;
   if (p.dodgeCool > 0) p.dodgeCool--;
+  if (ctx.launcher && ctx.launcher.cooldown > 0) ctx.launcher.cooldown--;
 
   let mx = input.mx;
   let my = input.my;
@@ -345,7 +429,6 @@ function stepPlayer(ctx: RoomCtx, room: RoomState, input: InputFrame) {
   }
 
   const busy = p.state === "light" || p.state === "heavy" || p.state === "dodge" || p.state === "hurt" || p.state === "throw";
-  // Towel runs alongside movement (Sonny can walk with it raised).
   const towelHeld = has(input.held, BTN.TOWEL);
   const towelPressed = has(input.pressed, BTN.TOWEL);
   const throwNow = stepTowel(room.towel, towelHeld, towelPressed && p.state !== "hurt");
@@ -374,6 +457,43 @@ function stepPlayer(ctx: RoomCtx, room: RoomState, input: InputFrame) {
     p.state = "throw";
     p.sf = 0;
     emit(ctx, { t: "throw", x: p.x, y: p.y });
+  }
+
+  // Ball Launcher firing (unlocked after Level 4 Tippi)
+  if (
+    !busy &&
+    has(input.pressed, BTN.SPECIAL) &&
+    ctx.launcher &&
+    ctx.launcher.unlocked &&
+    ctx.launcher.shots > 0 &&
+    ctx.launcher.cooldown === 0
+  ) {
+    const aim = aimVector(p.aimX, p.aimY, p.facing);
+    ctx.launcher.shots--;
+    ctx.launcher.cooldown = LAUNCHER.cooldown;
+    room.projectiles.push({
+      id: room.nextId++,
+      kind: "bowling",
+      owner: "player",
+      x: p.x + aim.x * 34,
+      y: p.y + aim.y * 34,
+      z: 60,
+      vx: aim.x * LAUNCHER.speed,
+      vy: aim.y * LAUNCHER.speed,
+      vz: 0,
+      gravity: 0,
+      dmg: LAUNCHER.roomDamage,
+      catchable: false,
+      pierce: true,
+      hitIds: [],
+      grace: -1,
+      life: 70,
+      spin: 0,
+      tutorial: false,
+    });
+    p.state = "throw";
+    p.sf = 0;
+    emit(ctx, { t: "launcher", x: p.x, y: p.y });
   }
 
   if (!busy) {
@@ -416,7 +536,10 @@ function stepPlayer(ctx: RoomCtx, room: RoomState, input: InputFrame) {
     if (p.state === "idle" || p.state === "walk") p.state = Math.hypot(p.vx, p.vy) > 0.6 ? "walk" : "idle";
   }
   if (p.state === "walk" || p.state === "idle") p.facing = facingFor(mx, my, p.facing);
-  p.x += p.vx;
+
+  // Subtle deterministic deck sway on Kewpie's Kicking Klipper (pure integer LUT of room.frame)
+  const sway = ctx.level.swayAmp ? SWAY_LUT[Math.floor(room.frame / 8) % SWAY_LUT.length] * ctx.level.swayAmp : 0;
+  p.x += p.vx + sway;
   p.y += p.vy;
   p.walkT += Math.hypot(p.vx, p.vy);
   pushOut(ctx.level, room, p, P.radius);
@@ -437,7 +560,7 @@ function stepPlayer(ctx: RoomCtx, room: RoomState, input: InputFrame) {
         if (d > range + ENEMIES[e.kind].radius) continue;
         if (d > 30 && (dx * aim.x + dy * aim.y) / d < 0.25) continue;
         p.hitIds.push(e.id);
-        hitEnemy(ctx, room, e, isLight ? P.lightDamage : P.heavyDamage, dx, dy, isLight ? 0 : 1);
+        hitEnemy(ctx, room, e, isLight ? P.lightDamage : P.heavyDamage, dx, dy, isLight ? 0 : 1, true);
       }
     }
   }
@@ -446,8 +569,13 @@ function stepPlayer(ctx: RoomCtx, room: RoomState, input: InputFrame) {
   let onPuddle = false;
   for (const h of room.hazards) {
     if (dist(p.x, p.y, h.x, h.y) > h.r) continue;
-    if (h.kind === "puddle") onPuddle = true;
-    else if (p.state !== "dodge") hurtPlayer(ctx, room, DMG_MINOR, h.x, h.y);
+    if (h.kind === "puddle" || h.kind === "oil") {
+      onPuddle = true;
+    } else if (h.kind === "steam") {
+      if (isSteamActive(h, room.frame) && p.state !== "dodge") hurtPlayer(ctx, room, DMG_MINOR, h.x, h.y);
+    } else if (p.state !== "dodge") {
+      hurtPlayer(ctx, room, DMG_MINOR, h.x, h.y);
+    }
   }
   if (onPuddle && !p.onPuddle) emit(ctx, { t: "slip" });
   p.onPuddle = onPuddle;
@@ -464,17 +592,59 @@ function stepPlayer(ctx: RoomCtx, room: RoomState, input: InputFrame) {
   room.pickups = room.pickups.filter((k) => k.life !== 0);
 }
 
+function relocateStuckEnemy(ctx: RoomCtx, room: RoomState, e: Enemy, radius: number) {
+  const p = room.player;
+  const grid = navFor(ctx.level, radius);
+  const minY = ctx.level.playMinY;
+  const maxY = ctx.level.depth - Math.max(40, radius + 12);
+  for (const rad of PROBE_RADII) {
+    for (let k = 0; k < PROBE_DIRS.length; k++) {
+      const [ux, uy] = PROBE_DIRS[k];
+      const probe = {
+        x: clamp(p.x + ux * rad, radius + 16, ctx.level.width - radius - 16),
+        y: clamp(p.y + uy * rad, minY, maxY),
+      };
+      // Guarantee minimum distance >= 220 px AFTER clamping so enemies never warp onto Sonny near a wall
+      if (dist(probe.x, probe.y, p.x, p.y) < 220) continue;
+      // Avoid permanent damage hazards
+      const inHazard = ctx.level.hazards.some(
+        (h) => (h.kind === "glass" || h.kind === "wire" || h.kind === "steam") && dist(probe.x, probe.y, h.x, h.y) < h.r + radius + 8,
+      );
+      if (inHazard) continue;
+      // Avoid overlapping other live enemies
+      const nearOther = room.enemies.some((o) => o !== e && o.state !== "ko" && dist(probe.x, probe.y, o.x, o.y) < radius * 2.5);
+      if (nearOther) continue;
+      const before = { ...probe };
+      pushOut(ctx.level, room, probe, radius);
+      if (Math.abs(probe.x - before.x) >= 1 || Math.abs(probe.y - before.y) >= 1) continue;
+      // Verify probe is in the same reachable component as Sonny (prevents Level 3 fire-escape balcony warps)
+      if (!isReachable(grid, p.x, p.y, probe.x, probe.y)) continue;
+      e.x = probe.x;
+      e.y = probe.y;
+      e.far = 0;
+      e.stuck = 0;
+      e.detour = 0;
+      e.state = "recover";
+      e.sf = 0;
+      e.enterGrace = 30;
+      return;
+    }
+  }
+}
+
 function stepEnemy(ctx: RoomCtx, room: RoomState, e: Enemy) {
   const def = ENEMIES[e.kind];
   const p = room.player;
   e.sf++;
   if (e.hitFlash > 0) e.hitFlash--;
   if (e.throwCool > 0) e.throwCool--;
+  if (e.enterGrace && e.enterGrace > 0) e.enterGrace--;
   const dx = p.x - e.x;
   const dy = p.y - e.y;
   const d = Math.hypot(dx, dy) || 1;
   let tvx = 0;
   let tvy = 0;
+  const canAttack = !(e.enterGrace && e.enterGrace > 0);
   switch (e.state) {
     case "ko":
       e.vx *= 0.9;
@@ -490,20 +660,30 @@ function stepEnemy(ctx: RoomCtx, room: RoomState, e: Enemy) {
       break;
     case "approach": {
       const tutorialHold = room.tutorial === "active";
-      if (e.throwCool === 0 && d > def.throwMin && d < def.throwMax && !tutorialHold) {
+      const th = def.throw;
+      if (canAttack && th && e.throwCool === 0 && d > th.minRange && d < th.maxRange && !tutorialHold) {
         e.state = "throwWind";
         e.sf = 0;
-        emit(ctx, { t: "telegraph", kind: "tray" });
+        emit(ctx, { t: "telegraph", kind: th.proj });
         break;
       }
-      if (d < def.meleeRange) {
+      if (canAttack && d < def.meleeRange) {
         e.state = "windup";
         e.sf = 0;
-        emit(ctx, { t: "telegraph", kind: "broom" });
+        emit(ctx, { t: "telegraph", kind: def.kind });
         break;
       }
       tvx = (dx / d) * def.speed;
       tvy = (dy / d) * def.speed;
+      if (def.move === "weave" && d > def.meleeRange + 40) {
+        const wv = SWAY_LUT[Math.floor((room.frame + e.id * 11) / 3) % SWAY_LUT.length] * 1.4;
+        tvx += (-dy / d) * wv;
+        tvy += (dx / d) * wv;
+      } else if (def.move === "pack" && d > def.meleeRange + 30) {
+        const side = e.id % 2 === 0 ? 1 : -1;
+        tvx += (-dy / d) * side * 0.9;
+        tvy += (dx / d) * side * 0.9;
+      }
       if (e.detour > 0) {
         e.detour--;
         const px = -tvy * e.detourDir;
@@ -538,12 +718,14 @@ function stepEnemy(ctx: RoomCtx, room: RoomState, e: Enemy) {
       }
       break;
     case "throwWind":
-      if (e.sf >= def.throwWind) {
+      if (def.throw && e.sf >= def.throw.windFrames) {
+        const th = def.throw;
+        const spec = PROJECTILES[th.proj];
         const tutorial = e.throwFirst && room.tutorial === "pending";
-        const speed = tutorial ? 3.6 : def.projSpeed;
+        const speed = tutorial ? 3.6 : th.speed;
         room.projectiles.push({
           id: room.nextId++,
-          kind: def.projectile,
+          kind: th.proj,
           owner: "enemy",
           x: e.x + (dx / d) * 30,
           y: e.y + (dy / d) * 30,
@@ -552,7 +734,7 @@ function stepEnemy(ctx: RoomCtx, room: RoomState, e: Enemy) {
           vy: (dy / d) * speed,
           vz: 0,
           gravity: 0,
-          dmg: def.projDmg,
+          dmg: spec.dmg,
           catchable: true,
           grace: -1,
           life: 400,
@@ -564,14 +746,14 @@ function stepEnemy(ctx: RoomCtx, room: RoomState, e: Enemy) {
           room.tutorialFrames = 0;
         }
         e.throwFirst = false;
-        e.throwCool = def.throwCool + randInt(ctx.rng, 0, 90);
+        e.throwCool = th.cooldown + randInt(ctx.rng, 0, 90);
         e.state = "recover";
         e.sf = 0;
         emit(ctx, { t: "throw", x: e.x, y: e.y });
       }
       break;
     case "recover":
-      if (e.sf >= def.recover) {
+      if (e.sf >= (e.enterGrace ? 30 : def.recover)) {
         e.state = "approach";
         e.sf = 0;
       }
@@ -589,7 +771,7 @@ function stepEnemy(ctx: RoomCtx, room: RoomState, e: Enemy) {
   e.walkT += Math.hypot(e.vx, e.vy);
   if (e.state !== "ko") pushOut(ctx.level, room, e, def.radius);
   e.facing = e.state === "approach" ? facingFor(e.vx, e.vy, e.facing) : facingFor(dx, dy, e.facing);
-  // stuck detection -> detour around tables
+  // stuck detection -> detour around obstacles
   if (e.state === "approach") {
     const moved = Math.hypot(e.x - e.lastX, e.y - e.lastY);
     e.stuck = moved < def.speed * 0.3 ? e.stuck + 1 : 0;
@@ -601,24 +783,10 @@ function stepEnemy(ctx: RoomCtx, room: RoomState, e: Enemy) {
   }
   e.lastX = e.x;
   e.lastY = e.y;
-  // soft-lock guard: an enemy wedged far away for ~10 s re-enters near the player
+  // soft-lock guard: wedged far enemy re-enters in same reachable component at >= 220 px with 30f grace
   if (e.state !== "ko") {
     e.far = d > 420 ? (e.far ?? 0) + 1 : 0;
-    if ((e.far ?? 0) > 600) {
-      for (let k = 0; k < 8; k++) {
-        const a = (k / 8) * Math.PI * 2;
-        const probe = { x: clamp(p.x + Math.cos(a) * 320, 40, ctx.level.width - 40), y: clamp(p.y + Math.sin(a) * 320, 140, ctx.level.depth - 40) };
-        const before = { ...probe };
-        pushOut(ctx.level, room, probe, def.radius);
-        if (Math.abs(probe.x - before.x) < 1 && Math.abs(probe.y - before.y) < 1) {
-          e.x = probe.x;
-          e.y = probe.y;
-          e.far = 0;
-          e.state = "approach";
-          break;
-        }
-      }
-    }
+    if ((e.far ?? 0) > 600) relocateStuckEnemy(ctx, room, e, def.radius);
   }
 }
 
@@ -639,9 +807,10 @@ function stepLobber(ctx: RoomCtx, room: RoomState) {
       const z0 = 150;
       const tx = p.x + p.vx * T * 0.5;
       const ty = p.y + p.vy * T * 0.5;
+      const spec = PROJECTILES[lob.projKind];
       room.projectiles.push({
         id: room.nextId++,
-        kind: "bottle",
+        kind: lob.projKind,
         owner: "enemy",
         x: lob.x,
         y: lob.y,
@@ -650,7 +819,7 @@ function stepLobber(ctx: RoomCtx, room: RoomState) {
         vy: (ty - lob.y) / T,
         vz: (g * T * T * 0.5 - z0) / T,
         gravity: g,
-        dmg: PROJECTILE_DMG.bottle,
+        dmg: spec.dmg,
         catchable: true,
         grace: -1,
         life: T + 30,
@@ -675,11 +844,11 @@ function stepProjectiles(ctx: RoomCtx, room: RoomState) {
   for (const pr of room.projectiles) {
     if (pr.life <= 0) continue;
     pr.spin += 0.3;
+    const spec = PROJECTILES[pr.kind];
     if (pr.owner === "enemy") {
       const d = dist(pr.x, pr.y, p.x, p.y);
       const low = pr.z < 190;
       if (pr.grace >= 0) {
-        // frozen at contact during the early-press grace
         if (room.towel.phase === "open") {
           const q = tryCatch(room.towel, pr.kind, pr.dmg, true);
           if (q) {
@@ -690,22 +859,18 @@ function stepProjectiles(ctx: RoomCtx, room: RoomState) {
         if (pr.grace === 0) {
           pr.life = 0;
           hurtPlayer(ctx, room, pr.dmg, pr.x, pr.y);
-          if (pr.kind === "bottle" || pr.kind === "glass") emit(ctx, { t: "shatter", x: pr.x, y: pr.y });
+          if (spec.shatters) emit(ctx, { t: "shatter", x: pr.x, y: pr.y });
           continue;
         }
         pr.grace--;
         continue;
       }
-      if (pr.catchable && low && d < TOWEL.radius) {
-        if (room.towel.phase === "open") {
-          const q = tryCatch(room.towel, pr.kind, pr.dmg, (pr.inside ?? 0) > room.towel.frames);
-          if (q) {
-            catchProjectile(ctx, room, pr, q);
-            continue;
-          }
-        } else pr.inside = (pr.inside ?? 0) + 1;
+      const q = resolveCatch(room.towel, pr, low && d < TOWEL.radius);
+      if (q) {
+        catchProjectile(ctx, room, pr, q);
+        continue;
       }
-      if (low && d < P.radius + 22) {
+      if (low && d < P.radius + spec.r) {
         const iframe = p.invuln > 0 || (p.state === "dodge" && p.sf >= P.dodgeIframes[0] && p.sf <= P.dodgeIframes[1]);
         if (!iframe) {
           if (pr.catchable && room.towel.phase !== "holding") {
@@ -720,11 +885,18 @@ function stepProjectiles(ctx: RoomCtx, room: RoomState) {
     } else {
       for (const e of room.enemies) {
         if (e.state === "ko") continue;
-        if (dist(pr.x, pr.y, e.x, e.y) < ENEMIES[e.kind].radius + 26) {
-          hitEnemy(ctx, room, e, pr.dmg, pr.vx, pr.vy, 1);
-          pr.life = 0;
-          emit(ctx, { t: "shatter", x: pr.x, y: pr.y });
-          break;
+        if (pr.hitIds?.includes(e.id)) continue;
+        if (dist(pr.x, pr.y, e.x, e.y) < ENEMIES[e.kind].radius + spec.r + 4) {
+          // Bowling ball launcher shots do NOT recharge the launcher (no self-feeding!)
+          const isLauncherBall = pr.kind === "bowling";
+          hitEnemy(ctx, room, e, pr.dmg, pr.vx, pr.vy, 1, !isLauncherBall);
+          if (pr.pierce) {
+            pr.hitIds?.push(e.id);
+          } else {
+            pr.life = 0;
+            emit(ctx, { t: "shatter", x: pr.x, y: pr.y });
+            break;
+          }
         }
       }
       if (pr.life <= 0) continue;
@@ -736,22 +908,23 @@ function stepProjectiles(ctx: RoomCtx, room: RoomState) {
     pr.life--;
     if (pr.gravity > 0 && pr.z <= 0) {
       pr.life = 0;
-      if (pr.kind === "bottle") {
+      if (spec.shatters) {
         emit(ctx, { t: "shatter", x: pr.x, y: pr.y });
         room.hazards.push({ kind: "glass", x: pr.x, y: pr.y, r: 38, life: 360 });
       }
     }
-    // walls / obstacles stop flat projectiles
     if (pr.gravity === 0) {
       if (pr.x < 0 || pr.x > ctx.level.width || pr.y < 0 || pr.y > ctx.level.depth) pr.life = 0;
-      for (const o of ctx.level.obstacles) {
-        if (o.kind === "stool" || o.kind === "plant") continue;
-        const probe = { x: pr.x, y: pr.y };
-        resolveObstacle(probe, 4, o);
-        if (probe.x !== pr.x || probe.y !== pr.y) {
-          pr.life = 0;
-          if (pr.owner === "player" || pr.kind !== "tray") emit(ctx, { t: "shatter", x: pr.x, y: pr.y });
-          break;
+      if (!pr.pierce) {
+        for (const o of ctx.level.obstacles) {
+          if (o.kind === "stool" || o.kind === "plant" || o.kind === "void" || o.kind === "velvetRope") continue;
+          const probe = { x: pr.x, y: pr.y };
+          resolveObstacle(probe, 4, o);
+          if (probe.x !== pr.x || probe.y !== pr.y) {
+            pr.life = 0;
+            if (pr.owner === "player" || spec.shatters) emit(ctx, { t: "shatter", x: pr.x, y: pr.y });
+            break;
+          }
         }
       }
     }
@@ -766,8 +939,10 @@ function catchProjectile(ctx: RoomCtx, room: RoomState, pr: Projectile, q: "perf
     room.perfects++;
     room.hitstop = TOWEL.hitstopPerfect;
     addFlat(ctx.score, 200);
+    addLauncherCharge(ctx, LAUNCHER.chargePerfectCatch);
   } else {
     addFlat(ctx.score, 75);
+    addLauncherCharge(ctx, LAUNCHER.chargeGoodCatch);
   }
   if (room.tutorial === "active") room.tutorial = "done";
   emit(ctx, { t: "catch", q, x: room.player.x, y: room.player.y });
@@ -788,6 +963,13 @@ export function stepRoom(ctx: RoomCtx, room: RoomState, input: InputFrame) {
   if (room.tutorial === "active") {
     room.tutorialFrames++;
     if (room.tutorialFrames > 420) room.tutorial = "done";
+  }
+  // Steam vent SFX cue on burst start
+  for (const h of room.hazards) {
+    if (h.kind === "steam") {
+      const period = h.period ?? 180;
+      if ((room.frame + (h.phase ?? 0)) % period === period - 50) emit(ctx, { t: "steam", x: h.x, y: h.y });
+    }
   }
 
   // waves
@@ -811,11 +993,11 @@ export function stepRoom(ctx: RoomCtx, room: RoomState, input: InputFrame) {
   const clear = allSpawned && room.enemies.length === 0;
   const t = level.bossTrigger;
   const p = room.player;
-  const atBar = p.x > t.x && p.x < t.x + t.w && p.y > t.y && p.y < t.y + t.h;
-  if (atBar && clear) room.done = true;
-  else if (atBar && !clear && !room.message) room.message = { text: "CLEAR THE FLOOR FIRST!", frames: 90 };
+  const atDoor = p.x > t.x && p.x < t.x + t.w && p.y > t.y && p.y < t.y + t.h;
+  if (atDoor && clear) room.done = true;
+  else if (atDoor && !clear && !room.message) room.message = { text: "CLEAR THE FLOOR FIRST!", frames: 90 };
   if (clear && allSpawned && !room.done && room.frame % 240 === 0)
-    room.message = { text: "TO THE BAR! BERTIE'S WAITING", frames: 120 };
+    room.message = { text: level.clearPrompt, frames: 120 };
 
   const target = cameraTarget(level, room);
   room.cam.y += (target - room.cam.y) * 0.12;

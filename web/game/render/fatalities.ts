@@ -1,0 +1,317 @@
+/**
+ * Bespoke 3-panel comic fatality cutscenes for all 8 bosses (GDD Part 1 & SCRIPT Acts 1-3).
+ * Uses canonical cutouts + crisp #0d0a07 ink + parchment/night panels; honors reducedFlashing via flashAmp().
+ */
+import { getBoss } from "../data/bosses";
+import type { BossId } from "../data/types";
+import type { Assets } from "../engine/assets";
+import type { GameState } from "../logic/game";
+import { drawBossStageBackdrop } from "./backdrops";
+import { flashAmp } from "./fx";
+import { finisherSequenceText, text, type Fonts } from "./hud";
+import { blobPath, ellipsePath, flat, inked, line, type Ctx } from "./ink";
+import { INK, PARCHMENT } from "./palette";
+import { drawBertieCutout, drawBossCutout } from "./roomView";
+
+function trashCan(ctx: Ctx, x: number, y: number, s: number, lidOpen: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+  inked(ctx, (c) => blobPath(c, [[-80, 0], [80, 0], [92, -200], [-92, -200]], 0.05), "#8e9290", 4);
+  for (const lx of [-50, -15, 20, 55]) {
+    line(ctx, (c) => {
+      c.moveTo(lx, -10);
+      c.lineTo(lx * 1.12, -190);
+    }, 3, "#5f6361");
+  }
+  flat(ctx, (c) => c.rect(-90, -150, 180, 12), "#6f7371");
+  ctx.save();
+  ctx.translate(-96, -204);
+  ctx.rotate(-lidOpen);
+  inked(ctx, (c) => blobPath(c, [[0, 0], [192, 0], [186, -22], [6, -22]], 0.05), "#9a9e9c", 4);
+  inked(ctx, (c) => ellipsePath(c, 96, -30, 22, 9), "#9a9e9c", 3);
+  ctx.restore();
+  ctx.restore();
+}
+
+function stockPot(ctx: Ctx, x: number, y: number, s: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+  inked(ctx, (c) => c.roundRect(-100, -155, 200, 155, 16), "#9aa0a6", 4);
+  flat(ctx, (c) => c.rect(-82, -145, 34, 135), "#cdd3d8");
+  inked(ctx, (c) => c.roundRect(-124, -125, 24, 34, 6), "#767b82", 3);
+  inked(ctx, (c) => c.roundRect(100, -125, 24, 34, 6), "#767b82", 3);
+  ctx.restore();
+}
+
+function drawSonnyCutout(ctx: Ctx, A: Assets, x: number, y: number, scale = 0.82) {
+  const img = A["sonny-bowl.png"];
+  if (img) ctx.drawImage(img, x, y, img.width * scale, img.height * scale);
+}
+
+export function drawFinisher(ctx: Ctx, g: GameState, A: Assets, F: Fonts, time: number) {
+  const bossId: BossId = g.lastBossId ?? (g.stageId as BossId);
+  const def = getBoss(bossId);
+  const f = g.sf;
+  const fa = flashAmp(g.save.settings.reducedFlashing);
+
+  // Lesser K.O. (player missed finisher window)
+  if (g.result !== "fatal") {
+    drawBossStageBackdrop(ctx, bossId, A, 59);
+    const fall = Math.min(1, f / 40);
+    ctx.save();
+    ctx.translate(1320, 900);
+    ctx.rotate(fall * 1.45);
+    drawBossCutout(ctx, A, bossId, "b", 0, 0, Math.min(480, def.heightB), 0, 0, def.forms ? 1 : 0);
+    ctx.restore();
+    text(ctx, "K.O.!", 960, 350, 160, F.display, { align: "center", color: "#f2c14e", outline: 20 });
+    const seq = finisherSequenceText(def.finisher, true);
+    text(ctx, `${def.koNote} (Next time: ${seq} for ${def.finisherName})`, 960, 465, 38, F.hand, {
+      align: "center",
+      color: "#f3e6c8",
+      outline: 7,
+    });
+    void time;
+    return;
+  }
+
+  // FATALITY — 3 comic panels
+  ctx.fillStyle = INK;
+  ctx.fillRect(0, 0, 1920, 1080);
+  const panels = [
+    { x: 30, start: 0 },
+    { x: 660, start: 120 },
+    { x: 1290, start: 250 },
+  ];
+
+  panels.forEach((pn, i) => {
+    if (f < pn.start) return;
+    const lf = f - pn.start;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(pn.x, 120, 600, 780);
+    ctx.clip();
+
+    if (bossId === "bertie") {
+      ctx.fillStyle = i === 2 ? "#2a2f3d" : PARCHMENT.base;
+      ctx.fillRect(pn.x, 120, 600, 780);
+      if (i === 0) {
+        drawSonnyCutout(ctx, A, pn.x + 20, 420, 0.85);
+        drawBertieCutout(ctx, A, "juggle", pn.x + 480, 860, 420, true, 0, -0.2 - Math.min(0.3, lf * 0.01));
+        text(ctx, "LAST CALL!", pn.x + 300, 230, 70, F.display, { align: "center", color: "#b8323a", outline: 10 });
+      } else if (i === 1) {
+        trashCan(ctx, pn.x + 300, 870, 1.5, 1.1);
+        const squash = Math.min(1, lf / 70);
+        ctx.save();
+        ctx.translate(pn.x + 300, 600 + squash * 120);
+        ctx.rotate(Math.PI);
+        drawBertieCutout(ctx, A, "crossed", 0, 0, 420 * (1 - squash * 0.55), false, squash * 0.25);
+        ctx.restore();
+        trashCan(ctx, pn.x + 300, 870, 1.5, 1.1);
+        text(ctx, "SCRUNCH!", pn.x + 300, 250, 72, F.display, { align: "center", color: "#f2c14e", outline: 10 });
+      } else {
+        ctx.fillStyle = "#3d2a24";
+        ctx.fillRect(pn.x, 640, 600, 260);
+        const roll = Math.min(1, lf / 90);
+        const cx = pn.x + 80 + roll * 280;
+        const ears = A["bertie-ears.png"];
+        if (ears) ctx.drawImage(ears, cx - ears.width * 0.45, 900 - 300 * 1.2 - ears.height * 0.55, ears.width * 0.9, ears.height * 0.9);
+        trashCan(ctx, cx, 900, 1.2, 0);
+        for (const wx of [-60, 60]) inked(ctx, (c) => ellipsePath(c, cx + wx, 900, 16, 16), "#2b2420", 3);
+        text(ctx, "...and stay out.", pn.x + 300, 230, 56, F.hand, { align: "center", color: "#f3e6c8", outline: 8 });
+      }
+    } else if (bossId === "charlie") {
+      ctx.fillStyle = i === 2 ? "#1e2432" : PARCHMENT.base;
+      ctx.fillRect(pn.x, 120, 600, 780);
+      if (i === 0) {
+        drawSonnyCutout(ctx, A, pn.x + 10, 430, 0.78);
+        drawBossCutout(ctx, A, "charlie", "a", pn.x + 440, 860, 310, 0.08, -0.18);
+        text(ctx, "TIE 'EM UP!", pn.x + 300, 225, 64, F.display, { align: "center", color: "#b8323a", outline: 10 });
+      } else if (i === 1) {
+        const drop = Math.min(1, lf / 65);
+        drawBossCutout(ctx, A, "charlie", "b", pn.x + 300, 560 + drop * 180, 290 * (1 - drop * 0.25), 0.12);
+        stockPot(ctx, pn.x + 300, 860, 1.4);
+        text(ctx, "INTO THE POT!", pn.x + 300, 225, 62, F.display, { align: "center", color: "#f2c14e", outline: 10 });
+      } else {
+        // Garbage truck compactor driving off
+        const drive = Math.min(1, lf / 95);
+        inked(ctx, (c) => c.rect(pn.x + 120 + drive * 260, 520, 380, 260), "#2e4638", 4);
+        for (const wx of [180, 410]) inked(ctx, (c) => ellipsePath(c, pn.x + wx + drive * 260, 790, 34, 34), "#1c1c20", 4);
+        stockPot(ctx, pn.x + 170 + drive * 260, 660, 0.65);
+        text(ctx, "CRUNCH!", pn.x + 300, 240, 78, F.display, { align: "center", color: "#f2c14e", outline: 10 });
+        text(ctx, "Special of the day.", pn.x + 300, 320, 44, F.hand, { align: "center", color: "#f3e6c8", outline: 6 });
+      }
+    } else if (bossId === "desi") {
+      ctx.fillStyle = i === 0 ? PARCHMENT.base : "#1a2238";
+      ctx.fillRect(pn.x, 120, 600, 780);
+      if (i === 0) {
+        drawSonnyCutout(ctx, A, pn.x + 10, 420, 0.78);
+        drawBossCutout(ctx, A, "desi", "a", pn.x + 450, 860, 380, 0, -0.15);
+        text(ctx, "GOING DOWN?", pn.x + 300, 225, 64, F.display, { align: "center", color: "#b8323a", outline: 10 });
+      } else if (i === 1) {
+        const zip = Math.min(1, lf / 85);
+        line(ctx, (c) => {
+          c.moveTo(pn.x, 340);
+          c.lineTo(pn.x + 600, 470);
+        }, 5, PARCHMENT.light);
+        const dx = pn.x + 90 + zip * 420;
+        const dy = 360 + zip * 92;
+        drawBossCutout(ctx, A, "desi", "a", dx, dy + 310, 300, 0, 0.25);
+        text(ctx, "ZIIIIIP!", pn.x + 300, 225, 74, F.display, { align: "center", color: "#f2c14e", outline: 10 });
+      } else {
+        // Moonlit sky; teal robe fluttering gently down
+        inked(ctx, (c) => ellipsePath(c, pn.x + 460, 250, 56, 56), PARCHMENT.light, 3);
+        const fall = Math.min(1, lf / 90);
+        inked(ctx, (c) => blobPath(c, [[pn.x + 220, 440 + fall * 240], [pn.x + 370, 420 + fall * 240], [pn.x + 340, 560 + fall * 240], [pn.x + 250, 540 + fall * 240]], 0.25), "#146672", 4);
+        text(ctx, "SPLAT.", pn.x + 300, 260, 84, F.display, { align: "center", color: "#b8323a", outline: 10 });
+        text(ctx, "Noise complaint resolved.", pn.x + 300, 340, 40, F.hand, { align: "center", color: "#f3e6c8", outline: 6 });
+      }
+    } else if (bossId === "tippi") {
+      ctx.fillStyle = i === 2 ? "#1c1828" : "#5c1824";
+      ctx.fillRect(pn.x, 120, 600, 780);
+      if (i === 0) {
+        drawSonnyCutout(ctx, A, pn.x + 15, 420, 0.8);
+        inked(ctx, (c) => c.rect(pn.x + 420, 260, 18, 620), "#cfd6db", 3.5);
+        drawBossCutout(ctx, A, "tippi", "b", pn.x + 430, 860, 410);
+        text(ctx, "SPECIAL DELIVERY!", pn.x + 300, 225, 52, F.display, { align: "center", color: "#f2c14e", outline: 10 });
+      } else if (i === 1) {
+        const launch = Math.min(1, lf / 70);
+        ctx.save();
+        ctx.translate(pn.x + 140 + launch * 340, 640 - launch * 240);
+        ctx.rotate(-0.55);
+        inked(ctx, (c) => c.rect(-240, -10, 480, 20), "#cfd6db", 3.5);
+        drawBossCutout(ctx, A, "tippi", "a", 0, 120, 260);
+        ctx.restore();
+        text(ctx, "CRASH!", pn.x + 300, 235, 76, F.display, { align: "center", color: "#f3e6c8", outline: 10 });
+      } else {
+        // Distant silhouette spinning down past fourth-floor window
+        const spin = lf * 0.14;
+        ctx.save();
+        ctx.translate(pn.x + 300, 360 + Math.min(340, lf * 3.5));
+        ctx.rotate(spin);
+        inked(ctx, (c) => c.rect(-140, -6, 280, 12), "#cfd6db", 2.5);
+        drawBossCutout(ctx, A, "tippi", "a", 0, 70, 150);
+        ctx.restore();
+        text(ctx, "THUNK.", pn.x + 300, 230, 72, F.display, { align: "center", color: "#f2c14e", outline: 10 });
+        text(ctx, "Elevator's free.", pn.x + 300, 305, 42, F.hand, { align: "center", color: "#f3e6c8", outline: 6 });
+      }
+    } else if (bossId === "bessie") {
+      ctx.fillStyle = i === 2 ? "#1a1826" : "#2e2040";
+      ctx.fillRect(pn.x, 120, 600, 780);
+      if (i === 0) {
+        drawSonnyCutout(ctx, A, pn.x + 10, 420, 0.8);
+        drawBossCutout(ctx, A, "bessie", "b", pn.x + 440, 860, 400);
+        text(ctx, "FINAL SPIN!", pn.x + 300, 225, 68, F.display, { align: "center", color: "#f2c14e", outline: 10 });
+      } else if (i === 1) {
+        const roll = Math.min(1, lf / 65);
+        ctx.save();
+        ctx.translate(pn.x + 120 + roll * 360, 680 - Math.sin(roll * Math.PI) * 140);
+        ctx.rotate(roll * 6);
+        inked(ctx, (c) => ellipsePath(c, 0, 0, 110, 110), "#1b1624", 4);
+        inked(ctx, (c) => ellipsePath(c, 0, 0, 56, 56), "#76389c", 3);
+        ctx.restore();
+        text(ctx, "STRIKE!", pn.x + 300, 235, 80, F.display, { align: "center", color: "#86e4e0", outline: 10 });
+      } else {
+        // Shattered sunrise double doors opening to the city street
+        inked(ctx, (c) => c.rect(pn.x + 70, 320, 460, 580), "#121420", 4);
+        for (let k = 0; k < 10; k++) {
+          const gx = pn.x + 110 + ((k * 97) % 380);
+          const gy = 480 + ((k * 61) % 320);
+          inked(ctx, (c) => blobPath(c, [[gx - 18, gy], [gx + 10, gy - 22], [gx + 22, gy + 14]], 0.1), "#bfe6ea", 2.5);
+        }
+        text(ctx, "DOOR'S OPEN.", pn.x + 300, 230, 64, F.display, { align: "center", color: "#f3e6c8", outline: 10 });
+      }
+    } else if (bossId === "harry") {
+      ctx.fillStyle = i === 0 ? PARCHMENT.base : "#32373e";
+      ctx.fillRect(pn.x, 120, 600, 780);
+      if (i === 0) {
+        drawSonnyCutout(ctx, A, pn.x + 15, 420, 0.78);
+        drawBossCutout(ctx, A, "harry", "a", pn.x + 440, 860, 380);
+        text(ctx, "WINCH IT UP!", pn.x + 300, 225, 62, F.display, { align: "center", color: "#b8323a", outline: 10 });
+      } else if (i === 1) {
+        const sp = Math.min(1, lf / 70);
+        drawBossCutout(ctx, A, "harry", "b", pn.x + 300, 840, 390, Math.sin(lf * 0.6) * 0.14);
+        // Tightening winch cable coils
+        for (let cy = 480; cy < 760; cy += 32) {
+          line(ctx, (c) => {
+            c.moveTo(pn.x + 180 + sp * 30, cy);
+            c.lineTo(pn.x + 420 - sp * 30, cy + 12);
+          }, 5, "#b8bec4");
+        }
+        text(ctx, "WHIRRRRR!", pn.x + 300, 235, 68, F.display, { align: "center", color: "#f2c14e", outline: 10 });
+      } else {
+        // Stylized noir cartoon stack of sliced deli-counter poker chips (non-gory graphic noir)
+        for (let k = 0; k < 6; k++) {
+          inked(ctx, (c) => ellipsePath(c, pn.x + 300 + (k % 2 ? -18 : 18), 830 - k * 34, 110, 26), k % 2 === 0 ? "#2d3a54" : "#b8323a", 4);
+        }
+        text(ctx, "CHOP SHOP CHOP!", pn.x + 300, 230, 56, F.display, { align: "center", color: "#f2c14e", outline: 10 });
+      }
+    } else if (bossId === "ivy") {
+      const surge = i === 2 && fa > 0 && Math.floor(lf / 18) % 2 === 0;
+      ctx.fillStyle = surge ? "#d6a13f" : i === 2 ? "#1c2234" : PARCHMENT.base;
+      ctx.fillRect(pn.x, 120, 600, 780);
+      if (i === 0) {
+        drawSonnyCutout(ctx, A, pn.x + 15, 420, 0.78);
+        drawBossCutout(ctx, A, "ivy", "a", pn.x + 440, 860, 390);
+        text(ctx, "PLUG IT IN!", pn.x + 300, 225, 66, F.display, { align: "center", color: "#b8323a", outline: 10 });
+      } else if (i === 1) {
+        drawBossCutout(ctx, A, "ivy", "b", pn.x + 300, 860, 410);
+        // Tiffany lampshade placed gently on her head!
+        inked(ctx, (c) => blobPath(c, [[pn.x + 210, 510], [pn.x + 390, 510], [pn.x + 350, 415], [pn.x + 250, 415]], 0.15), "#d9a752", 4);
+        flat(ctx, (c) => blobPath(c, [[pn.x + 250, 502], [pn.x + 310, 502], [pn.x + 295, 426], [pn.x + 265, 426]], 0.1), "#b8323a");
+        text(ctx, "LET THERE BE LIGHT.", pn.x + 300, 235, 50, F.display, { align: "center", color: "#6e2430", outline: 8 });
+      } else {
+        // Silhouette glowing like a table lamp with smoke curls
+        drawBossCutout(ctx, A, "ivy", "b", pn.x + 300, 860, 400);
+        inked(ctx, (c) => blobPath(c, [[pn.x + 205, 510], [pn.x + 395, 510], [pn.x + 355, 410], [pn.x + 245, 410]], 0.15), "#f2c14e", 4);
+        text(ctx, "LIGHTS OUT.", pn.x + 300, 235, 72, F.display, { align: "center", color: "#f2c14e", outline: 10 });
+      }
+    } else {
+      // KEWPIE — PERFECT 300 (Ball Launcher inflation -> POP!)
+      const pop = i === 2 && lf > 50;
+      ctx.fillStyle = pop && fa > 0 && lf < 62 ? "#b8323a" : i === 2 ? "#26161c" : PARCHMENT.base;
+      ctx.fillRect(pn.x, 120, 600, 780);
+      if (i === 0) {
+        drawSonnyCutout(ctx, A, pn.x + 10, 420, 0.78);
+        // Over-the-shoulder Ball Launcher cannon
+        inked(ctx, (c) => c.roundRect(pn.x + 170, 520, 180, 54, 10), "#2c3138", 4);
+        drawBossCutout(ctx, A, "kewpie", "a", pn.x + 470, 860, 350, 0, 0, 1);
+        text(ctx, "AUTO-FIRE!", pn.x + 300, 225, 66, F.display, { align: "center", color: "#b8323a", outline: 10 });
+      } else if (i === 1) {
+        // Kewpie inflating bigger and rounder with each bowling ball
+        const puff = Math.min(1, lf / 95);
+        drawBossCutout(ctx, A, "kewpie", "a", pn.x + 300, 860, 360 + puff * 160, puff * 0.22, 0, 1);
+        text(ctx, "PERFECT 300!", pn.x + 300, 235, 66, F.display, { align: "center", color: "#f2c14e", outline: 10 });
+      } else {
+        if (!pop) {
+          drawBossCutout(ctx, A, "kewpie", "a", pn.x + 300, 880, 540, 0.28, 0, 1);
+        } else {
+          // Graphic comic-panel POP starburst!
+          const pts: [number, number][] = [];
+          for (let k = 0; k < 16; k++) {
+            const rr = k % 2 === 0 ? 220 : 120;
+            const a = (k * Math.PI) / 8;
+            pts.push([pn.x + 300 + Math.cos(a) * rr, 560 + Math.sin(a) * rr]);
+          }
+          inked(ctx, (c) => {
+            c.moveTo(pts[0][0], pts[0][1]);
+            for (const pt of pts) c.lineTo(pt[0], pt[1]);
+            c.closePath();
+          }, "#b8323a", 5);
+          text(ctx, "POP!", pn.x + 300, 595, 130, F.display, { align: "center", color: "#f2c14e", outline: 14 });
+        }
+        text(ctx, "Lucy screams from the balcony...", pn.x + 300, 230, 34, F.hand, { align: "center", color: "#f3e6c8", outline: 6 });
+      }
+    }
+
+    ctx.restore();
+    ctx.strokeStyle = PARCHMENT.light;
+    ctx.lineWidth = 8;
+    ctx.strokeRect(pn.x, 120, 600, 780);
+  });
+
+  if (f > 330) {
+    text(ctx, `FATALITY · ${def.finisherName}`, 960, 1012, 92, F.display, { align: "center", color: "#b8323a", outline: 14 });
+  }
+}

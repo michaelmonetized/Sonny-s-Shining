@@ -7,8 +7,9 @@ const display = Bowlby_One_SC({ subsets: ["latin"], weight: "400" });
 const hand = Patrick_Hand_SC({ subsets: ["latin"], weight: "400" });
 
 export const metadata: Metadata = {
-  title: "Play Sonny's Shining — Bertie's Bustling Bubbles",
-  description: "A 1930s rubber-hose beat-em-up in your browser. Level 1: Bertie's Bustling Bubbles.",
+  title: "Play Sonny's Shining — New Year's Eve, 1935",
+  description:
+    "A 1930s rubber-hose beat-em-up in your browser. All 8 levels, 8 bosses, the Midnight Chase, and the Dawn Labyrinth.",
 };
 
 export const viewport: Viewport = {

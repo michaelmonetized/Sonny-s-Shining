@@ -1,31 +1,53 @@
 /**
- * Top-level scene FSM. DOM-free; the host feeds one InputFrame per fixed step,
- * drains `events`, and persists `save` when `saveDirty` is set.
+ * Top-level scene FSM across the entire 10-stage campaign.
+ * DOM-free & deterministic: single tagged `play` union, zero single-level globals.
  */
 import type { GameEvent } from "../core/events";
 import { emit } from "../core/events";
 import { BTN, has, type InputFrame } from "../core/input";
+import { getBoss } from "../data/bosses";
+import { CAMPAIGN, getStage } from "../data/campaign";
 import { START_LIVES } from "../data/difficulty";
-import { BERTIE_BOSS, type BossDef } from "../data/bosses/bertie";
-import { BERTIE_LEVEL, type LevelDef } from "../data/levels/bertie";
+import { getLevel } from "../data/levels";
+import type { BossId, StageId } from "../data/types";
 import { createBoss, stepBoss, type BossState } from "./boss";
-import { createRoom, stepRoom, type RoomState } from "./room";
-import { defaultSave, type SaveData } from "./save";
+import { createChase, stepChase, type ChaseState } from "./chase";
+import { createLabyrinth, stepLabyrinth, type LabyrinthState } from "./labyrinth";
+import { createRoom, stepRoom, type LauncherState, type RoomState } from "./room";
+import { defaultSave, type CheckpointKind, type SaveData } from "./save";
 import { createScore, tickScore, type ScoreState } from "./score";
 
 export type Scene =
   | "title"
+  | "levelSelect"
+  | "map"
   | "intro"
   | "room"
   | "bossCard"
   | "boss"
   | "finisher"
+  | "chase"
+  | "labyrinth"
+  | "ending"
   | "results"
-  | "next"
   | "down"
   | "gameover";
 
 export type Panel = null | "controls" | "settings";
+
+export type PlayState =
+  | { kind: "room"; state: RoomState }
+  | { kind: "boss"; state: BossState }
+  | { kind: "chase"; state: ChaseState }
+  | { kind: "labyrinth"; state: LabyrinthState }
+  | null;
+
+export interface GameOptions {
+  /** Runtime-only jump from ?level=<id> (never persisted to save) */
+  initialStage?: StageId | null;
+  /** Runtime-only ?unlock=all flag (never persisted to save) */
+  unlockAll?: boolean;
+}
 
 export interface GameState {
   scene: Scene;
@@ -35,31 +57,50 @@ export interface GameState {
   paused: boolean;
   menu: number;
   panel: Panel;
+  stageIndex: number;
+  stageId: StageId;
   score: ScoreState;
   lives: number;
-  checkpoint: "room" | "boss";
+  checkpoint: CheckpointKind;
+  chaseCheckpoint: number;
   checkpointScore: number;
-  room: RoomState | null;
-  boss: BossState | null;
+  checkpointLauncher: { charge: number; shots: number };
+  launcher: LauncherState;
+  play: PlayState;
   result: "fatal" | "lesser" | null;
+  lastBossId: BossId | null;
+  justUnlockedLauncher: boolean;
+  runtimeUnlockAll: boolean;
+  runtimeLevelJump: boolean;
   save: SaveData;
   saveDirty: boolean;
   events: GameEvent[];
   stats: { kills: number; catches: number; perfects: number; frames: number };
+  stageStats: { kills: number; catches: number; perfects: number; frames: number };
   quit: boolean;
 }
 
-export const LEVEL: LevelDef = BERTIE_LEVEL;
-export const BOSS: BossDef = BERTIE_BOSS;
-
-export const INTRO_FRAMES = 300;
+export const INTRO_FRAMES = 260;
 export const BOSS_CARD_FRAMES = 170;
 export const FATAL_FRAMES = 420;
 export const LESSER_FRAMES = 220;
 export const DOWN_FRAMES = 110;
+export const ENDING_FRAMES = 720;
 
-export function createGame(seed: number, save: SaveData = defaultSave()): GameState {
-  return {
+/** Single source of truth for scenes that count as active gameplay (pausable, auto-pause on blur). */
+export function isPlayScene(scene: Scene): boolean {
+  return scene === "room" || scene === "boss" || scene === "chase" || scene === "labyrinth";
+}
+
+export function isStageUnlocked(g: GameState, idx: number): boolean {
+  if (idx <= 0 || g.runtimeUnlockAll || g.save.completedCampaign) return true;
+  if (idx <= g.save.levelReached) return true;
+  const prev = CAMPAIGN[idx - 1];
+  return prev ? g.save.clearedStages.includes(prev.id) : false;
+}
+
+export function createGame(seed: number, save: SaveData = defaultSave(), opts: GameOptions = {}): GameState {
+  const g: GameState = {
     scene: "title",
     sf: 0,
     frame: 0,
@@ -67,29 +108,59 @@ export function createGame(seed: number, save: SaveData = defaultSave()): GameSt
     paused: false,
     menu: 0,
     panel: null,
+    stageIndex: 0,
+    stageId: "bertie",
     score: createScore(),
     lives: START_LIVES,
     checkpoint: "room",
+    chaseCheckpoint: 0,
     checkpointScore: 0,
-    room: null,
-    boss: null,
+    checkpointLauncher: { charge: 0, shots: 0 },
+    launcher: { unlocked: save.unlockedLauncher, charge: 0, shots: 0, cooldown: 0 },
+    play: null,
     result: null,
+    lastBossId: null,
+    justUnlockedLauncher: false,
+    runtimeUnlockAll: opts.unlockAll === true,
+    runtimeLevelJump: false,
     save,
     saveDirty: false,
     events: [],
     stats: { kills: 0, catches: 0, perfects: 0, frames: 0 },
+    stageStats: { kills: 0, catches: 0, perfects: 0, frames: 0 },
     quit: false,
   };
+  g.score.best = save.bestScore;
+  if (opts.initialStage) {
+    const entry = getStage(opts.initialStage);
+    g.runtimeLevelJump = true;
+    g.stageIndex = entry.index;
+    g.stageId = entry.id;
+    // Runtime unlock of Ball Launcher when jumping directly to stages after Tippi (index >= 4), without persisting
+    if (entry.index >= 4) g.launcher.unlocked = true;
+    if (entry.kind === "labyrinth") startLabyrinth(g);
+    else go(g, "intro");
+  }
+  return g;
+}
+
+export function hasContinue(g: GameState): boolean {
+  return g.save.currentStage > 0 || g.save.reachedBoss || g.save.clearedStages.length > 0;
 }
 
 export function titleItems(g: GameState): string[] {
   const items = ["PLAY"];
-  if (g.save.reachedBoss) items.push("CONTINUE: BERTIE");
-  items.push("CONTROLS", "SETTINGS");
+  if (hasContinue(g)) {
+    const st = getStage(g.save.currentStage);
+    const label = g.save.checkpoint === "boss" && st.kind === "level" ? `CONTINUE: ${st.shortTitle} BOSS` : `CONTINUE: ${st.shortTitle}`;
+    items.push(label);
+  }
+  items.push("LEVEL SELECT", "CONTROLS", "SETTINGS");
   return items;
 }
 
-export function pauseItems(): string[] {
+export function pauseItems(g: GameState): string[] {
+  if (g.scene === "labyrinth") return ["RESUME", "CONTROLS", "QUIT TO TITLE"];
   return ["RESUME", "RESTART CHECKPOINT", "CONTROLS", "QUIT TO TITLE"];
 }
 
@@ -131,37 +202,93 @@ function menuNav(g: GameState, input: InputFrame, count: number) {
   }
 }
 
-export function startRoom(g: GameState) {
-  g.room = createRoom(LEVEL);
-  g.boss = null;
-  g.checkpoint = "room";
+function setStage(g: GameState, index: number) {
+  const entry = getStage(index);
+  g.stageIndex = entry.index;
+  g.stageId = entry.id;
+  g.stageStats = { kills: 0, catches: 0, perfects: 0, frames: 0 };
+  g.justUnlockedLauncher = false;
+  if (g.save.unlockedLauncher || (g.runtimeLevelJump && entry.index >= 4)) {
+    g.launcher.unlocked = true;
+  }
+}
+
+function canPersistProgress(g: GameState): boolean {
+  return !g.runtimeLevelJump && !g.runtimeUnlockAll;
+}
+
+function snapshotCheckpoint(g: GameState, kind: CheckpointKind) {
+  g.checkpoint = kind;
   g.checkpointScore = g.score.score;
+  g.checkpointLauncher = { charge: g.launcher.charge, shots: g.launcher.shots };
+  if (canPersistProgress(g)) {
+    g.save.currentStage = g.stageIndex;
+    g.save.checkpoint = kind;
+    if (kind === "chase") g.save.chaseCheckpoint = g.chaseCheckpoint;
+    g.save.levelReached = Math.min(CAMPAIGN.length - 1, Math.max(g.save.levelReached, g.stageIndex));
+    g.saveDirty = true;
+  }
+}
+
+export function startRoom(g: GameState) {
+  const level = getLevel(g.stageId as BossId);
+  g.play = { kind: "room", state: createRoom(level) };
+  g.result = null;
+  snapshotCheckpoint(g, "room");
   go(g, "room");
 }
 
 export function startBoss(g: GameState) {
-  g.boss = createBoss(BOSS);
-  g.checkpoint = "boss";
-  g.checkpointScore = g.score.score;
-  if (!g.save.reachedBoss) {
+  const bossDef = getBoss(g.stageId as BossId);
+  g.play = { kind: "boss", state: createBoss(bossDef) };
+  g.lastBossId = bossDef.id;
+  g.result = null;
+  if (canPersistProgress(g) && !g.save.reachedBoss) {
     g.save.reachedBoss = true;
     g.saveDirty = true;
   }
+  snapshotCheckpoint(g, "boss");
   go(g, "boss");
 }
 
-function newRun(g: GameState) {
+export function startChase(g: GameState, cp = 0) {
+  g.chaseCheckpoint = cp;
+  g.play = { kind: "chase", state: createChase(g.rng, cp) };
+  g.result = null;
+  snapshotCheckpoint(g, "chase");
+  go(g, "chase");
+}
+
+export function startLabyrinth(g: GameState) {
+  g.play = { kind: "labyrinth", state: createLabyrinth() };
+  g.result = null;
+  snapshotCheckpoint(g, "labyrinth");
+  go(g, "labyrinth");
+}
+
+function newRun(g: GameState, startIdx = 0) {
+  g.runtimeLevelJump = false;
   g.score = createScore();
   g.score.best = g.save.bestScore;
   g.lives = START_LIVES;
   g.stats = { kills: 0, catches: 0, perfects: 0, frames: 0 };
+  g.launcher = { unlocked: g.save.unlockedLauncher || startIdx >= 4, charge: 0, shots: 0, cooldown: 0 };
+  g.checkpointLauncher = { charge: 0, shots: 0 };
+  g.chaseCheckpoint = 0;
+  setStage(g, startIdx);
 }
 
 function restartCheckpoint(g: GameState) {
   g.score.score = g.checkpointScore;
   g.score.combo = 0;
   g.score.comboTimer = 0;
+  g.result = null;
+  g.launcher.charge = g.checkpointLauncher.charge;
+  g.launcher.shots = g.checkpointLauncher.shots;
+  g.launcher.cooldown = 0;
   if (g.checkpoint === "boss") startBoss(g);
+  else if (g.checkpoint === "chase") startChase(g, g.chaseCheckpoint);
+  else if (g.checkpoint === "labyrinth") startLabyrinth(g);
   else startRoom(g);
 }
 
@@ -189,8 +316,11 @@ function settingsSelect(g: GameState, input: InputFrame) {
       s.muted = !s.muted;
       break;
     case 1:
-      s.volume = Math.min(1, Math.max(0, Math.round((s.volume + (left ? -0.1 : 0.1)) * 10) / 10));
-      if (confirm(input) && s.volume >= 1) s.volume = 0.1;
+      if (confirm(input)) {
+        s.volume = s.volume >= 1 ? 0.1 : Math.min(1, Math.round((s.volume + 0.1) * 10) / 10);
+      } else {
+        s.volume = Math.min(1, Math.max(0, Math.round((s.volume + (left ? -0.1 : 0.1)) * 10) / 10));
+      }
       break;
     case 2:
       s.shake = s.shake > 0 ? 0 : 1;
@@ -203,17 +333,55 @@ function settingsSelect(g: GameState, input: InputFrame) {
   emit(g, { t: "menu", kind: "select" });
 }
 
-function finishLevel(g: GameState) {
-  if (g.score.score > g.save.bestScore) g.save.bestScore = g.score.score;
-  g.save.clearedBertie = true;
-  g.save.levelReached = Math.max(g.save.levelReached, 1);
-  g.saveDirty = true;
+function markStageCleared(g: GameState) {
+  const entry = getStage(g.stageIndex);
+
+  if (entry.unlocksLauncher && !g.launcher.unlocked) {
+    g.launcher.unlocked = true;
+    g.justUnlockedLauncher = true;
+    emit(g, { t: "unlock", what: "BALL LAUNCHER" });
+  }
+
+  if (canPersistProgress(g)) {
+    if (g.score.score > g.save.bestScore) g.save.bestScore = g.score.score;
+    const prevBest = g.save.stageBest[entry.id] ?? 0;
+    if (g.score.score > prevBest) g.save.stageBest[entry.id] = g.score.score;
+    if (!g.save.clearedStages.includes(entry.id)) g.save.clearedStages.push(entry.id);
+    if (entry.id === "bertie") g.save.clearedBertie = true;
+    if (entry.unlocksLauncher) g.save.unlockedLauncher = true;
+    const nextIdx = Math.min(CAMPAIGN.length - 1, g.stageIndex + 1);
+    g.save.levelReached = Math.min(CAMPAIGN.length - 1, Math.max(g.save.levelReached, nextIdx));
+    g.save.currentStage = nextIdx;
+    g.save.checkpoint = getStage(nextIdx).kind === "chase" ? "chase" : getStage(nextIdx).kind === "labyrinth" ? "labyrinth" : "room";
+    g.save.chaseCheckpoint = 0;
+    g.saveDirty = true;
+  }
+}
+
+function finishCampaign(g: GameState) {
+  if (canPersistProgress(g)) {
+    if (g.score.score > g.save.bestScore) g.save.bestScore = g.score.score;
+    if (!g.save.clearedStages.includes("labyrinth")) g.save.clearedStages.push("labyrinth");
+    g.save.completedCampaign = true;
+    g.save.levelReached = CAMPAIGN.length - 1;
+    // Reset Continue cleanly to stage 0 so Continue doesn't loop in the Labyrinth forever
+    g.save.currentStage = 0;
+    g.save.checkpoint = "room";
+    g.save.chaseCheckpoint = 0;
+    g.saveDirty = true;
+  }
+}
+
+function advanceStageFromMap(g: GameState) {
+  const entry = getStage(g.stageIndex);
+  if (entry.kind === "labyrinth") startLabyrinth(g);
+  else go(g, "intro");
 }
 
 export function stepGame(g: GameState, input: InputFrame) {
   g.frame++;
   g.sf++;
-  const inPlay = g.scene === "room" || g.scene === "boss";
+  const inPlay = isPlayScene(g.scene);
 
   if (g.panel === "controls") {
     if (back(input) || confirm(input)) {
@@ -228,17 +396,18 @@ export function stepGame(g: GameState, input: InputFrame) {
   }
 
   if (inPlay && g.paused) {
-    const items = pauseItems();
+    const items = pauseItems(g);
     menuNav(g, input, items.length);
     if (has(input.pressed, BTN.PAUSE) || has(input.pressed, BTN.BACK)) {
       g.paused = false;
       return;
     }
     if (confirm(input)) {
+      const choice = items[g.menu];
       emit(g, { t: "menu", kind: "select" });
-      if (g.menu === 0) g.paused = false;
-      else if (g.menu === 1) restartCheckpoint(g);
-      else if (g.menu === 2) g.panel = "controls";
+      if (choice === "RESUME") g.paused = false;
+      else if (choice === "RESTART CHECKPOINT") restartCheckpoint(g);
+      else if (choice === "CONTROLS") g.panel = "controls";
       else go(g, "title");
     }
     return;
@@ -258,72 +427,188 @@ export function stepGame(g: GameState, input: InputFrame) {
         const it = items[g.menu];
         emit(g, { t: "menu", kind: "select" });
         if (it === "PLAY") {
-          newRun(g);
+          newRun(g, 0);
           go(g, "intro");
         } else if (it.startsWith("CONTINUE")) {
-          newRun(g);
-          go(g, "bossCard");
-        } else if (it === "CONTROLS") g.panel = "controls";
-        else if (it === "SETTINGS") {
+          const stIdx = g.save.currentStage;
+          newRun(g, stIdx);
+          const cp = g.save.checkpoint;
+          const st = getStage(stIdx);
+          if (cp === "boss" && st.kind === "level") go(g, "bossCard");
+          else if (cp === "chase" && st.kind === "chase") startChase(g, g.save.chaseCheckpoint);
+          else if (cp === "labyrinth" || st.kind === "labyrinth") startLabyrinth(g);
+          else go(g, "map");
+        } else if (it === "LEVEL SELECT") {
+          go(g, "levelSelect");
+          g.menu = g.save.currentStage;
+        } else if (it === "CONTROLS") {
+          g.panel = "controls";
+        } else if (it === "SETTINGS") {
           g.panel = "settings";
           g.menu = 0;
         }
       }
       break;
     }
-    case "intro":
-      if (g.sf >= INTRO_FRAMES || (g.sf > 20 && (confirm(input) || back(input)))) startRoom(g);
+
+    case "levelSelect": {
+      menuNav(g, input, CAMPAIGN.length);
+      if (g.sf > 15 && back(input)) {
+        emit(g, { t: "menu", kind: "back" });
+        go(g, "title");
+        break;
+      }
+      if (g.sf > 15 && confirm(input)) {
+        if (isStageUnlocked(g, g.menu)) {
+          emit(g, { t: "menu", kind: "select" });
+          newRun(g, g.menu);
+          advanceStageFromMap(g);
+        } else {
+          emit(g, { t: "menu", kind: "back" });
+        }
+      }
       break;
+    }
+
+    case "map": {
+      if (g.sf === 15) emit(g, { t: "giggle" });
+      if (g.sf > 30 && back(input)) {
+        emit(g, { t: "menu", kind: "back" });
+        go(g, "title");
+        break;
+      }
+      if (g.sf > 30 && confirm(input)) {
+        emit(g, { t: "menu", kind: "select" });
+        advanceStageFromMap(g);
+      }
+      break;
+    }
+
+    case "intro": {
+      const entry = getStage(g.stageIndex);
+      if (g.sf >= INTRO_FRAMES || (g.sf > 20 && (confirm(input) || back(input)))) {
+        if (entry.kind === "chase") startChase(g, 0);
+        else if (entry.kind === "labyrinth") startLabyrinth(g);
+        else startRoom(g);
+      }
+      break;
+    }
+
     case "room": {
-      const room = g.room!;
+      if (g.play?.kind !== "room") break;
+      const room = g.play.state;
+      const level = getLevel(room.levelId);
       tickScore(g.score);
       g.stats.frames++;
-      stepRoom({ level: LEVEL, rng: g, score: g.score, events: g.events }, room, input);
+      g.stageStats.frames++;
+      stepRoom({ level, rng: g, score: g.score, events: g.events, launcher: g.launcher }, room, input);
       if (room.dead) {
-        g.stats.kills += room.kills;
+        // Do NOT inflate campaignStats kills on failed room attempts
         playerDown(g);
       } else if (room.done) {
         g.stats.kills += room.kills;
         g.stats.catches += room.catches;
         g.stats.perfects += room.perfects;
+        g.stageStats.kills += room.kills;
+        g.stageStats.catches += room.catches;
+        g.stageStats.perfects += room.perfects;
         go(g, "bossCard");
       }
       break;
     }
+
     case "bossCard":
       if (g.sf >= BOSS_CARD_FRAMES || (g.sf > 45 && confirm(input))) startBoss(g);
       break;
+
     case "boss": {
-      const boss = g.boss!;
+      if (g.play?.kind !== "boss") break;
+      const boss = g.play.state;
+      const def = getBoss(boss.bossId);
       tickScore(g.score);
       g.stats.frames++;
-      stepBoss({ def: BOSS, rng: g, score: g.score, events: g.events }, boss, input);
-      if (boss.dead) playerDown(g);
-      else if (boss.phase === "done") {
+      g.stageStats.frames++;
+      stepBoss({ def, rng: g, score: g.score, events: g.events, launcher: g.launcher }, boss, input);
+      if (boss.dead) {
+        playerDown(g);
+      } else if (boss.phase === "done") {
         g.stats.catches += boss.catches;
         g.stats.perfects += boss.perfects;
+        g.stageStats.catches += boss.catches;
+        g.stageStats.perfects += boss.perfects;
         g.result = boss.result;
-        if (boss.result === "fatal") g.score.score += 5000;
-        else g.score.score += 1500;
-        finishLevel(g);
+        g.score.score += boss.result === "fatal" ? 5000 : 1500;
+        markStageCleared(g);
         go(g, "finisher");
       }
       break;
     }
+
     case "finisher": {
       const len = g.result === "fatal" ? FATAL_FRAMES : LESSER_FRAMES;
       if (g.sf >= len || (g.sf > 90 && has(input.pressed, BTN.CONFIRM))) go(g, "results");
       break;
     }
-    case "results":
-      if (g.sf > 40 && confirm(input)) go(g, "next");
+
+    case "chase": {
+      if (g.play?.kind !== "chase") break;
+      const ch = g.play.state;
+      tickScore(g.score);
+      g.stats.frames++;
+      g.stageStats.frames++;
+      stepChase({ score: g.score, events: g.events }, ch, input);
+      if (ch.checkpoint > g.chaseCheckpoint) {
+        g.chaseCheckpoint = ch.checkpoint;
+        snapshotCheckpoint(g, "chase");
+      }
+      if (ch.dead) {
+        playerDown(g);
+      } else if (ch.done) {
+        g.score.score += 2500;
+        markStageCleared(g);
+        go(g, "results");
+      }
       break;
-    case "next":
-      if (g.sf > 40 && (confirm(input) || back(input))) go(g, "title");
+    }
+
+    case "results": {
+      if (g.sf > 40 && confirm(input)) {
+        emit(g, { t: "menu", kind: "select" });
+        const nextIdx = g.stageIndex + 1;
+        if (nextIdx < CAMPAIGN.length) {
+          setStage(g, nextIdx);
+          go(g, "map");
+        } else {
+          go(g, "title");
+        }
+      }
       break;
+    }
+
+    case "labyrinth": {
+      if (g.play?.kind !== "labyrinth") break;
+      const lab = g.play.state;
+      g.stats.frames++;
+      stepLabyrinth(g.events, lab, input);
+      if (lab.done) {
+        finishCampaign(g);
+        go(g, "ending");
+      }
+      break;
+    }
+
+    case "ending": {
+      if (g.sf >= ENDING_FRAMES || (g.sf > 90 && (confirm(input) || back(input)))) {
+        emit(g, { t: "menu", kind: "select" });
+        go(g, "title");
+      }
+      break;
+    }
+
     case "down":
       if (g.sf >= DOWN_FRAMES) restartCheckpoint(g);
       break;
+
     case "gameover": {
       const items = gameoverItems();
       menuNav(g, input, items.length);
@@ -333,7 +618,9 @@ export function stepGame(g: GameState, input: InputFrame) {
           // unlimited continues (GDD §4.2)
           g.lives = START_LIVES;
           restartCheckpoint(g);
-        } else go(g, "title");
+        } else {
+          go(g, "title");
+        }
       }
       break;
     }

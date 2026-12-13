@@ -1,0 +1,57 @@
+import { BTN } from "../../core/input";
+import { DMG_MAJOR, DMG_MINOR } from "../difficulty";
+import type { BossDef } from "../types";
+
+export const IVY_BOSS: BossDef = {
+  id: "ivy",
+  name: "IVY",
+  titleRole: "Level 7 Boss · Antiques Owl",
+  cardQuote: "\"Do you have any idea how much these Tiffany lamps are worth?\"",
+  cardTips: [
+    "Catch her falling Tiffany lamps before they hit the wharf.",
+    "Crouch under her silent owl wing-swoop and grab the heirloom.",
+    "Jump the low pearl, catch the gold, duck the high.",
+  ],
+  enrageText: "PRICELESS FURY!",
+  enrageSub: "shattering antiques",
+  hp: 300,
+  sequence: ["rain", "fan", "swoop", "taunt", "rain", "swoop", "fan", "taunt"],
+  enrageAt: 0.5,
+  beat: 25,
+  enrageBeat: 19,
+  telegraph: { rain: 46, fan: 40, swoop: 42, taunt: 0 },
+  tauntFrames: 120,
+  recover: 42,
+  patterns: {
+    rain: { projKind: "lamp", count: 2, enrageCount: 3, fallSpeed: 10.5, safeGap: 180 },
+    fan: {
+      projKind: "pearl",
+      goldKind: "gold",
+      speed: 12,
+      gap: 42,
+      shots: [
+        { y: 46, gold: false },
+        { y: 132, gold: true },
+        { y: 238, gold: false },
+      ],
+    },
+    swoop: { speed: 19, y0: 154, y1: 330, dmg: DMG_MAJOR, stopX: 280, dropKind: "lamp" },
+  },
+  meleeTaunt: { light: 4, heavy: 9 },
+  meleeChip: 1,
+  contactDmg: DMG_MINOR,
+  hurtbox: { w: 220, h: 480 },
+  startX: 1430,
+  minX: 1160,
+  maxX: 1700,
+  cutoutA: "ivy-a.png",
+  cutoutB: "ivy-b.png",
+  heightA: 470,
+  heightB: 495,
+  flipA: false,
+  flipB: false,
+  finisher: ["B", "B", BTN.LIGHT],
+  finisherWindow: 210,
+  finisherName: "LIGHTS OUT",
+  koNote: "Darkness settles over the container tower.",
+};

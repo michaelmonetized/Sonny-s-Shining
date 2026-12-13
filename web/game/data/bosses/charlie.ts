@@ -1,0 +1,47 @@
+import { BTN } from "../../core/input";
+import { DMG_MAJOR, DMG_MINOR } from "../difficulty";
+import type { BossDef } from "../types";
+
+export const CHARLIE_BOSS: BossDef = {
+  id: "charlie",
+  name: "CHARLIE",
+  titleRole: "Level 2 Boss · Crab & Mouse Chef",
+  cardQuote: "\"You're not going anywhere, big boy!\"",
+  cardTips: [
+    "Catch the mouse's flying skillets and sling 'em back.",
+    "Jump or dodge when Claude scuttles low across the alley.",
+    "Crouch under the foam stream and catch the gold skillet.",
+  ],
+  enrageText: "BOILING POINT!",
+  enrageSub: "double-time scuttle",
+  hp: 250,
+  sequence: ["juggle", "charge", "wave", "taunt", "juggle", "wave", "charge", "taunt"],
+  enrageAt: 0.5,
+  beat: 26,
+  enrageBeat: 19,
+  telegraph: { juggle: 42, charge: 44, wave: 40, taunt: 0 },
+  tauntFrames: 120,
+  recover: 42,
+  patterns: {
+    juggle: { projKind: "pan", volley: 3, enrageVolley: 4, flight: 58, gravity: 0.6 },
+    charge: { speed: 18, hitH: 92, hitW: 140, stopX: 280, dmg: DMG_MAJOR },
+    wave: { projKind: "foam", goldKind: "gold", count: 3, enrageCount: 4, speed: 11, baseY: 174, ampY: 14, freq: 0.09, goldIndex: 1 },
+  },
+  meleeTaunt: { light: 4, heavy: 8 },
+  meleeChip: 1,
+  contactDmg: DMG_MINOR,
+  hurtbox: { w: 260, h: 410 },
+  startX: 1430,
+  minX: 1160,
+  maxX: 1700,
+  cutoutA: "charlie-a.png",
+  cutoutB: "charlie-b.png",
+  heightA: 420,
+  heightB: 440,
+  flipA: false,
+  flipB: false,
+  finisher: ["B", "F", BTN.HEAVY],
+  finisherWindow: 210,
+  finisherName: "SPECIAL OF THE DAY",
+  koNote: "Back into the alley dumpster.",
+};

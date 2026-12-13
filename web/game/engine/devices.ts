@@ -14,6 +14,8 @@ const KEYS: Record<string, number> = {
   KeyK: BTN.HEAVY,
   KeyL: BTN.TOWEL,
   KeyQ: BTN.TOWEL,
+  KeyE: BTN.SPECIAL,
+  KeyU: BTN.SPECIAL,
   Space: BTN.DODGE,
   ShiftLeft: BTN.DODGE,
   ShiftRight: BTN.DODGE,
@@ -27,7 +29,7 @@ const PREVENT = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Spa
 
 export interface Devices {
   latch: InputLatch;
-  /** returns true when a gamepad produced input this frame */
+  /** returns true when a gamepad produced deliberate input this frame (above drift threshold) */
   pollGamepads(): boolean;
   dispose(): void;
 }
@@ -81,6 +83,7 @@ export function attachDevices(target: HTMLElement): Devices {
         if (b(2)) mask |= BTN.LIGHT;
         if (b(3)) mask |= BTN.HEAVY;
         if (b(4) || b(6)) mask |= BTN.TOWEL;
+        if (b(7)) mask |= BTN.SPECIAL;
         if (b(9)) mask |= BTN.PAUSE;
         if (b(12)) mask |= BTN.UP;
         if (b(13)) mask |= BTN.DOWN;
@@ -92,17 +95,19 @@ export function attachDevices(target: HTMLElement): Devices {
           ax = x;
           ay = y;
         }
-        if (y < -0.6) mask |= BTN.UP;
-        if (y > 0.6) mask |= BTN.DOWN;
-        if (x < -0.6) mask |= BTN.LEFT;
-        if (x > 0.6) mask |= BTN.RIGHT;
+        // 1.3x angular-sector dominance prevents diagonal thumb drift from triggering accidental jumps/crouches
+        if (y < -0.6 && Math.abs(y) > 1.3 * Math.abs(x)) mask |= BTN.UP;
+        if (y > 0.6 && Math.abs(y) > 1.3 * Math.abs(x)) mask |= BTN.DOWN;
+        if (x < -0.6 && Math.abs(x) > 1.3 * Math.abs(y)) mask |= BTN.LEFT;
+        if (x > 0.6 && Math.abs(x) > 1.3 * Math.abs(y)) mask |= BTN.RIGHT;
       }
       latch.setPolled(mask, pad);
       if (Array.from(pads).some(Boolean)) {
         latch.axisX = ax;
         latch.axisY = ay;
       }
-      return mask !== 0 || ax !== 0 || ay !== 0;
+      // Require >0.35 stick deflection before switching prompts to gamepad (avoids mild stick-drift hijack)
+      return mask !== 0 || Math.hypot(ax, ay) > 0.35;
     },
     dispose() {
       window.removeEventListener("keydown", onKeyDown);

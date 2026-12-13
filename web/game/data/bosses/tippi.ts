@@ -1,0 +1,57 @@
+import { BTN } from "../../core/input";
+import { DMG_MAJOR, DMG_MINOR } from "../difficulty";
+import type { BossDef } from "../types";
+
+export const TIPPI_BOSS: BossDef = {
+  id: "tippi",
+  name: "TIPPI",
+  titleRole: "Level 4 Boss · Cabaret Raven",
+  cardQuote: "\"The only way out of my studio is feet first.\"",
+  cardTips: [
+    "Jump the low stiletto, catch the gold heel, duck the high.",
+    "Crouch under her raven wing-swoop and catch the dropped heel.",
+    "Defeat Tippi to claim Sonny's Bowling Ball Launcher!",
+  ],
+  enrageText: "ENCORE PERFORMANCE!",
+  enrageSub: "razor tempo",
+  hp: 260,
+  sequence: ["fan", "swoop", "juggle", "taunt", "fan", "juggle", "swoop", "taunt"],
+  enrageAt: 0.5,
+  beat: 24,
+  enrageBeat: 18,
+  telegraph: { fan: 40, swoop: 42, juggle: 42, taunt: 0 },
+  tauntFrames: 118,
+  recover: 40,
+  patterns: {
+    fan: {
+      projKind: "stiletto",
+      goldKind: "gold",
+      speed: 12,
+      gap: 42,
+      shots: [
+        { y: 46, gold: false },
+        { y: 132, gold: true },
+        { y: 238, gold: false },
+      ],
+    },
+    swoop: { speed: 19, y0: 154, y1: 330, dmg: DMG_MAJOR, stopX: 280, dropKind: "gold" },
+    juggle: { projKind: "stiletto", volley: 3, enrageVolley: 4, flight: 56, gravity: 0.62 },
+  },
+  meleeTaunt: { light: 4, heavy: 8 },
+  meleeChip: 1,
+  contactDmg: DMG_MINOR,
+  hurtbox: { w: 220, h: 480 },
+  startX: 1430,
+  minX: 1160,
+  maxX: 1700,
+  cutoutA: "tippi-a.png",
+  cutoutB: "tippi-b.png",
+  heightA: 440,
+  heightB: 495,
+  flipA: true,
+  flipB: false,
+  finisher: ["F", "F", BTN.HEAVY],
+  finisherWindow: 210,
+  finisherName: "LAST DANCE",
+  koNote: "Curtain call at the fourth floor.",
+};

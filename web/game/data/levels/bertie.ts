@@ -1,70 +1,4 @@
-import type { EnemyKind } from "../enemies";
-
-export interface Rect {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-export type ObstacleKind = "table" | "stool" | "booth" | "stage" | "plant" | "bar";
-
-export interface Obstacle {
-  kind: ObstacleKind;
-  /** circle obstacles use x,y,r; rect obstacles use x,y,w,h (top-left on the floor plane) */
-  shape: "circle" | "rect";
-  x: number;
-  y: number;
-  r?: number;
-  w?: number;
-  h?: number;
-  /** seated patron variants (render only) */
-  patrons?: number[];
-}
-
-export interface HazardDef {
-  kind: "puddle" | "glass";
-  x: number;
-  y: number;
-  r: number;
-}
-
-export interface DancerDef {
-  cx: number;
-  cy: number;
-  rx: number;
-  ry: number;
-  speed: number;
-  phase: number;
-}
-
-export interface WaveDef {
-  /** spawns when the player's depth y drops below this */
-  triggerY: number;
-  spawns: { enemy: EnemyKind; x: number; y: number; throwFirst?: boolean }[];
-}
-
-/** Data-driven room level. Phase 2 levels are new instances of this type. */
-export interface LevelDef {
-  id: string;
-  index: number;
-  title: string;
-  subtitle: string;
-  width: number;
-  depth: number;
-  /** screen-space height of the back wall (floor line y=0 sits at this screen y before camera) */
-  wallBase: number;
-  start: { x: number; y: number };
-  bossTrigger: Rect;
-  obstacles: Obstacle[];
-  hazards: HazardDef[];
-  dancers: DancerDef[];
-  pickups: { kind: "hotdog" | "pie"; x: number; y: number }[];
-  waves: WaveDef[];
-  lobber: { x: number; y: number; activeBelowY: number; interval: number; flight: number } | null;
-  bossId: string;
-  nextTitle: string;
-}
+import type { LevelDef, Obstacle } from "../types";
 
 const table = (x: number, y: number, patrons: number[] = []): Obstacle => ({
   kind: "table",
@@ -88,10 +22,8 @@ const tables: Obstacle[] = [];
 rows.forEach(([y, xs], ri) =>
   xs.forEach((x, i) => {
     const k = ri * 7 + i;
-    // break the grid: deterministic +-24px jitter so rows read as a packed maze, not a spreadsheet
     const jx = ((k * 37) % 49) - 24;
     const jy = ((k * 53) % 41) - 20;
-    // >= 60% of tables seated (art review #8); rotate variants so neighbours differ
     const seated = k % 5 !== 3;
     const v = (k * 3 + ri) % 4;
     tables.push(table(x + jx, y + jy, seated ? (k % 3 === 0 ? [v, (v + 1 + (ri % 3)) % 4] : [v]) : []));
@@ -121,9 +53,12 @@ export const BERTIE_LEVEL: LevelDef = {
   index: 0,
   title: "BERTIE'S BUSTLING BUBBLES",
   subtitle: "New Year's Eve, 1935 — 11:47 PM",
+  enemyPlural: "WAITRESSES",
+  clearPrompt: "TO THE BAR! BERTIE'S WAITING",
   width: 1920,
   depth: 2200,
   wallBase: 640,
+  playMinY: 140,
   start: { x: 960, y: 2110 },
   bossTrigger: { x: 600, y: 160, w: 720, h: 140 },
   obstacles: [
@@ -172,7 +107,6 @@ export const BERTIE_LEVEL: LevelDef = {
       ],
     },
   ],
-  lobber: { x: 1000, y: 40, activeBelowY: 900, interval: 150, flight: 70 },
+  lobber: { bossId: "bertie", projKind: "bottle", x: 1000, y: 40, activeBelowY: 900, interval: 150, flight: 70 },
   bossId: "bertie",
-  nextTitle: "CHARLIE'S CRACKING CANTINA",
 };

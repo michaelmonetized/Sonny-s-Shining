@@ -1,17 +1,24 @@
-/** Menus, cards and cutscenes. All art is canonical-plate cutouts, code ink, or plate lettering. */
-import type { Assets } from "../engine/assets";
-import type { GameState } from "../logic/game";
-import { FATAL_FRAMES, gameoverItems, LEVEL, pauseItems, settingsItems, titleItems } from "../logic/game";
-import { lettering, panel, text, type Fonts } from "./hud";
-import { blobPath, contactShadow, ellipsePath, flat, inked, line, type Ctx } from "./ink";
-import { INK, PARCHMENT, ROOM } from "./palette";
-import { drawBossStage } from "./bossView";
-import { drawBertieCutout } from "./roomView";
+/** Menus, Level Select, Stage Intros, Boss Cards, Results, and Loading screens. */
+import { getBoss } from "../data/bosses";
+import { CAMPAIGN, getStage } from "../data/campaign";
+import type { BossId } from "../data/types";
+import type { AssetId, Assets } from "../engine/assets";
+import {
+  gameoverItems,
+  isStageUnlocked,
+  pauseItems,
+  settingsItems,
+  titleItems,
+  type GameState,
+} from "../logic/game";
+import { inputHint, label, lettering, panel, text, type Fonts, type LetterId } from "./hud";
+import { contactShadow, ellipsePath, flat, inked, type Ctx } from "./ink";
+import { INK, PARCHMENT } from "./palette";
+import { drawBossCutout } from "./roomView";
 
 export function parchmentBg(ctx: Ctx) {
   ctx.fillStyle = PARCHMENT.base;
   ctx.fillRect(0, 0, 1920, 1080);
-  // static paper wear at the edges only (<= 5%)
   const g = ctx.createRadialGradient(960, 540, 600, 960, 540, 1150);
   g.addColorStop(0, "rgba(160,120,60,0)");
   g.addColorStop(1, "rgba(160,120,60,0.05)");
@@ -39,13 +46,13 @@ export function logo(ctx: Ctx, F: Fonts, x: number, y: number, scale = 1) {
 }
 
 function menu(ctx: Ctx, F: Fonts, items: string[], sel: number, x: number, y: number, w: number) {
-  panel(ctx, x - w / 2, y - 60, w, items.length * 68 + 50);
+  panel(ctx, x - w / 2, y - 58, w, items.length * 64 + 44);
   items.forEach((it, i) => {
-    const yy = y + i * 68;
+    const yy = y + i * 64;
     if (i === sel) {
-      flat(ctx, (c) => c.roundRect(x - w / 2 + 18, yy - 44, w - 36, 58, 10), "#6e2430");
-      text(ctx, it, x, yy, 46, F.hand, { align: "center", color: "#f3e6c8" });
-    } else text(ctx, it, x, yy, 46, F.hand, { align: "center" });
+      flat(ctx, (c) => c.roundRect(x - w / 2 + 18, yy - 42, w - 36, 54, 10), "#6e2430");
+      text(ctx, it, x, yy, 42, F.hand, { align: "center", color: "#f3e6c8" });
+    } else text(ctx, it, x, yy, 42, F.hand, { align: "center" });
   });
 }
 
@@ -57,263 +64,287 @@ export function drawGate(ctx: Ctx, A: Assets, F: Fonts, loaded: number, total: n
   if (loaded < total) {
     text(ctx, "SETTING UP THE BAR...", 960, 720, 46, F.hand, { align: "center" });
     flat(ctx, (c) => c.rect(660, 750, 600, 22), "#2b2420");
-    flat(ctx, (c) => c.rect(664, 754, (592 * loaded) / total, 14), "#d6a13f");
+    flat(ctx, (c) => c.rect(664, 754, (592 * loaded) / Math.max(1, total), 14), "#d6a13f");
   } else {
     const pulse = 1 + Math.sin(time * 0.1) * 0.04;
     ctx.save();
     ctx.translate(960, 745);
     ctx.scale(pulse, pulse);
-    text(ctx, "CLICK OR TAP TO START", 0, 0, 56, F.hand, { align: "center" });
+    text(ctx, "CLICK, TAP OR PRESS ANY BUTTON", 0, 0, 46, F.hand, { align: "center" });
     ctx.restore();
     text(ctx, "keyboard · gamepad · touch", 960, 792, 28, F.hand, { align: "center", color: "#6e2430" });
   }
 }
 
+export function drawStageLoading(ctx: Ctx, F: Fonts, title: string, done: number, total: number) {
+  parchmentBg(ctx);
+  panel(ctx, 510, 410, 900, 220);
+  text(ctx, title, 960, 488, 52, F.display, { align: "center", color: "#6e2430" });
+  text(ctx, "LOADING STAGE...", 960, 540, 34, F.hand, { align: "center" });
+  flat(ctx, (c) => c.rect(600, 568, 720, 24), "#2b2420");
+  const frac = total > 0 ? Math.min(1, done / total) : 1;
+  flat(ctx, (c) => c.rect(604, 572, 712 * frac, 16), "#d6a13f");
+}
+
 export function drawTitle(ctx: Ctx, g: GameState, A: Assets, F: Fonts, time: number) {
   cover(ctx, A["keyart-full.jpg"]);
-  ctx.fillStyle = "rgba(20,10,4,0.25)";
+  ctx.fillStyle = "rgba(20,10,4,0.28)";
   ctx.fillRect(0, 0, 1920, 1080);
-  logo(ctx, F, 520, 250);
-  text(ctx, "A RUBBER-HOSE TRAGEDY · NEW YEAR'S EVE, 1935", 520, 470, 34, F.hand, { align: "center", color: "#f3e6c8", outline: 7 });
-  menu(ctx, F, titleItems(g), g.menu, 520, 620, 520);
-  if (g.save.bestScore > 0) text(ctx, `BEST ${g.save.bestScore}`, 520, 620 + titleItems(g).length * 68 + 40, 34, F.hand, { align: "center", color: "#f3e6c8", outline: 6 });
-  text(ctx, "PHASE 1 · LEVEL 1 OF 8", 1890, 1060, 26, F.hand, { align: "right", color: "#f3e6c8", outline: 5 });
+  logo(ctx, F, 520, 220);
+  text(ctx, "A RUBBER-HOSE TRAGEDY · NEW YEAR'S EVE, 1935", 520, 434, 34, F.hand, { align: "center", color: "#f3e6c8", outline: 7 });
+  const items = titleItems(g);
+  menu(ctx, F, items, g.menu, 520, 550, 560);
+  if (g.save.bestScore > 0) {
+    text(ctx, `BEST ${g.save.bestScore}`, 520, 550 + items.length * 64 + 36, 34, F.hand, {
+      align: "center",
+      color: "#f3e6c8",
+      outline: 6,
+    });
+  }
+  const cleared = g.save.clearedStages.length;
+  text(ctx, `ALL 8 BOSSES + CHASE · ${cleared}/${CAMPAIGN.length} CLEARED`, 1890, 1060, 26, F.hand, {
+    align: "right",
+    color: "#f3e6c8",
+    outline: 5,
+  });
   void time;
 }
 
+export function drawLevelSelect(ctx: Ctx, g: GameState, F: Fonts) {
+  parchmentBg(ctx);
+  text(ctx, "SELECT STAGE", 960, 110, 82, F.display, { align: "center", color: "#6e2430", outline: 8 });
+  panel(ctx, 260, 148, 1400, 820);
+  CAMPAIGN.forEach((st, i) => {
+    const yy = 216 + i * 74;
+    const unlocked = isStageUnlocked(g, i);
+    const cleared = g.save.clearedStages.includes(st.id);
+    const selected = i === g.menu;
+    if (selected) {
+      flat(ctx, (c) => c.roundRect(284, yy - 46, 1352, 62, 10), unlocked ? "#6e2430" : "#5e5650");
+    }
+    const fg = selected ? "#f3e6c8" : unlocked ? INK : "#6a6258";
+    const prefix = `${String(i + 1).padStart(2, "0")}. `;
+    text(ctx, `${prefix}${st.title}`, 320, yy, 38, F.hand, { color: fg });
+
+    // Explicit text + icon status (never color alone!)
+    if (!unlocked) {
+      // Drawn padlock icon + explicit "LOCKED" word
+      const lx = 1420;
+      inked(ctx, (c) => c.roundRect(lx, yy - 24, 22, 18, 3), "#8e887e", 2.5);
+      ctx.save();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(lx + 11, yy - 24, 7, Math.PI, 0);
+      ctx.stroke();
+      ctx.restore();
+      text(ctx, "LOCKED", 1605, yy, 32, F.hand, { align: "right", color: fg });
+    } else {
+      const tag = cleared ? `CLEARED · ${st.clock}` : st.clock;
+      text(ctx, tag, 1605, yy, 32, F.hand, { align: "right", color: selected ? "#f2c14e" : "#6e2430" });
+    }
+  });
+  text(ctx, `[${label("confirm")}] PLAY STAGE   ·   [${label("back")}] BACK TO TITLE`, 960, 1028, 34, F.hand, {
+    align: "center",
+    color: "#6e2430",
+  });
+}
+
 export function drawControls(ctx: Ctx, F: Fonts) {
-  ctx.fillStyle = "rgba(20,10,4,0.55)";
+  ctx.fillStyle = "rgba(20,10,4,0.58)";
   ctx.fillRect(0, 0, 1920, 1080);
-  panel(ctx, 360, 120, 1200, 840);
-  text(ctx, "HOW TO PLAY", 960, 210, 76, F.display, { align: "center", color: "#6e2430" });
+  panel(ctx, 300, 74, 1320, 930);
+  const devTitle = inputHint.kind === "pad" ? "HOW TO PLAY (GAMEPAD)" : inputHint.kind === "touch" ? "HOW TO PLAY (TOUCH)" : "HOW TO PLAY (KEYBOARD)";
+  text(ctx, devTitle, 960, 152, 62, F.display, { align: "center", color: "#6e2430" });
+  const moveDesc =
+    inputHint.kind === "pad" ? "Left Stick / D-Pad" : inputHint.kind === "touch" ? "Virtual Stick" : "WASD / Arrow Keys";
+  const blockDesc =
+    inputHint.kind === "pad" ? "Hold Down" : inputHint.kind === "touch" ? "Stick Down" : "Hold S / Down";
+  const pauseDesc =
+    inputHint.kind === "pad" ? "START  /  B" : inputHint.kind === "touch" ? "❚❚  /  BACK" : "ESC / P  /  BACKSPACE";
   const rows: [string, string][] = [
-    ["MOVE", "WASD / ARROWS · left stick · touch stick"],
-    ["PUNCH (LIGHT)", "J / left click · X"],
-    ["BOWLING SWING (HEAVY)", "K / right click · Y"],
-    ["TOWEL: HOLD TO CATCH, RELEASE TO THROW", "L or Q · LB / LT"],
-    ["DODGE (INVINCIBLE)", "SPACE / SHIFT · A"],
-    ["BOSS: JUMP / BLOCK", "UP / W  ·  hold DOWN / S"],
-    ["PAUSE", "ESC / P · START"],
+    ["MOVE / AIM", moveDesc],
+    ["PUNCH (LIGHT)", label("light")],
+    ["BOWLING SWING (HEAVY)", label("heavy")],
+    ["TOWEL: HOLD CATCH, RELEASE THROW", label("towel")],
+    ["DODGE (INVINCIBLE)", label("dodge")],
+    ["BOSS: JUMP  /  BLOCK", `${label("jump")}  /  ${blockDesc}`],
+    ["BALL LAUNCHER (AFTER LVL 4)", label("special")],
+    ["CHASE: RAM  /  BRAKE", `${label("ram")}  /  ${label("brake")}`],
+    ["PAUSE / BACK", pauseDesc],
   ];
   rows.forEach(([a, b], i) => {
-    text(ctx, a, 420, 300 + i * 82, 38, F.hand, {});
-    text(ctx, b, 1500, 300 + i * 82, 34, F.hand, { align: "right", color: "#6e2430" });
+    text(ctx, a, 360, 232 + i * 74, 34, F.hand, {});
+    text(ctx, b, 1560, 232 + i * 74, 34, F.hand, { align: "right", color: "#6e2430" });
   });
-  text(ctx, "Catch a projectile just as it arrives for a PERFECT: slow-mo and triple damage.", 960, 890, 30, F.hand, { align: "center" });
-  text(ctx, "PRESS ENTER / J TO GO BACK", 960, 935, 30, F.hand, { align: "center", color: "#6e2430" });
+  text(ctx, "Catch a projectile just as it arrives for a PERFECT: slow-mo, triple damage & bonus Launcher charge.", 960, 916, 28, F.hand, {
+    align: "center",
+  });
+  text(ctx, `PRESS ${label("confirm")} OR ${label("back")} TO GO BACK`, 960, 966, 30, F.hand, {
+    align: "center",
+    color: "#6e2430",
+  });
 }
 
 export function drawSettings(ctx: Ctx, g: GameState, F: Fonts) {
   ctx.fillStyle = "rgba(20,10,4,0.55)";
   ctx.fillRect(0, 0, 1920, 1080);
   text(ctx, "SETTINGS", 960, 260, 80, F.display, { align: "center", color: "#f3e6c8", outline: 12 });
-  menu(ctx, F, settingsItems(g), g.menu, 960, 420, 700);
-  text(ctx, "← → to change", 960, 860, 30, F.hand, { align: "center", color: "#f3e6c8", outline: 5 });
+  menu(ctx, F, settingsItems(g), g.menu, 960, 420, 720);
+  text(ctx, `← → to change  ·  [${label("back")}] back`, 960, 860, 30, F.hand, {
+    align: "center",
+    color: "#f3e6c8",
+    outline: 5,
+  });
 }
 
 export function drawPause(ctx: Ctx, g: GameState, F: Fonts) {
   ctx.fillStyle = "rgba(20,10,4,0.55)";
   ctx.fillRect(0, 0, 1920, 1080);
   text(ctx, "TIME OUT!", 960, 300, 100, F.display, { align: "center", color: "#f3e6c8", outline: 14 });
-  menu(ctx, F, pauseItems(), g.menu, 960, 460, 640);
+  menu(ctx, F, pauseItems(g), g.menu, 960, 460, 640);
 }
 
-/** First-person champagne bubbles, clock at 11:47, then pull back (GDD Level 1 opening). */
+/** Stage Intro cutscene (Level 1 bubbles + pull-back; Levels 2-8 & Chase parchment/ensemble intro cards). */
 export function drawIntro(ctx: Ctx, g: GameState, A: Assets, F: Fonts, drawRoomAtStart: (zoom: number) => void) {
+  const st = getStage(g.stageIndex);
   const f = g.sf;
-  const pull = Math.min(1, Math.max(0, (f - 130) / 120));
-  const zoom = 2.4 - pull * 1.4;
-  drawRoomAtStart(zoom);
-  const fp = 1 - pull;
-  if (fp > 0) {
-    ctx.save();
-    ctx.globalAlpha = fp;
-    const grd = ctx.createLinearGradient(0, 0, 0, 1080);
-    grd.addColorStop(0, "#f3d58a");
-    grd.addColorStop(1, "#d6a13f");
-    ctx.fillStyle = grd;
-    ctx.fillRect(0, 0, 1920, 1080);
-    for (let i = 0; i < 70; i++) {
-      const x = (i * 271) % 1920;
-      const r = 8 + ((i * 37) % 26);
-      const y = 1080 - ((f * (2 + (i % 5)) + i * 97) % 1300);
-      inked(ctx, (c) => ellipsePath(c, x + Math.sin(f * 0.05 + i) * 12, y, r, r), "rgba(255,250,230,0.85)", 2.5);
-      flat(ctx, (c) => ellipsePath(c, x - r * 0.3, y - r * 0.3, r * 0.25, r * 0.2), "#ffffff");
-    }
-    for (let i = 0; i < 40; i++) {
-      const x = (i * 149 + f * 1.5) % 1920;
-      const y = (i * 83 + f * (2 + (i % 3))) % 1080;
+
+  if (st.id === "bertie") {
+    const pull = Math.min(1, Math.max(0, (f - 110) / 110));
+    const fp = 1 - pull;
+    // Perf fix: skip drawing the entire 1920x1080 room underneath while opaque gold bubbles cover 100% (fp >= 1)
+    if (fp < 1) drawRoomAtStart(2.4 - pull * 1.4);
+    if (fp > 0) {
       ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(f * 0.05 + i);
-      flat(ctx, (c) => c.rect(-6, -3, 12, 6), ["#b8323a", "#86e4e0", "#f3e6c8", "#5fa04e"][i % 4]);
+      ctx.globalAlpha = fp;
+      const grd = ctx.createLinearGradient(0, 0, 0, 1080);
+      grd.addColorStop(0, "#f3d58a");
+      grd.addColorStop(1, "#d6a13f");
+      ctx.fillStyle = grd;
+      ctx.fillRect(0, 0, 1920, 1080);
+      for (let i = 0; i < 60; i++) {
+        const x = (i * 271) % 1920;
+        const r = 8 + ((i * 37) % 24);
+        const y = 1080 - ((f * (2 + (i % 5)) + i * 97) % 1300);
+        inked(ctx, (c) => ellipsePath(c, x + Math.sin(f * 0.05 + i) * 12, y, r, r), "rgba(255,250,230,0.85)", 2.5);
+      }
+      text(ctx, "11:47 PM", 960, 490, 120, F.display, { align: "center", color: "#f3e6c8", outline: 16 });
+      text(ctx, st.introSub, 960, 580, 38, F.hand, { align: "center", color: INK });
       ctx.restore();
     }
-    text(ctx, "11:47 PM", 960, 500, 120, F.display, { align: "center", color: "#f3e6c8", outline: 16 });
-    text(ctx, "Thirteen minutes to midnight. Lucy's somewhere in this crowd.", 960, 590, 40, F.hand, { align: "center", color: INK });
-    ctx.restore();
+    if (pull > 0.35) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, (pull - 0.35) * 3);
+      panel(ctx, 700, 760, 520, 250);
+      lettering(ctx, A, "letter-berties", 740, 776, 200, undefined, 440, F.display);
+      ctx.restore();
+    }
+    text(ctx, `[${label("confirm")}] SKIP`, 1890, 1060, 28, F.hand, { align: "right", color: "#f3e6c8", outline: 5 });
+    return;
   }
-  if (pull > 0.4) {
-    ctx.save();
-    ctx.globalAlpha = Math.min(1, (pull - 0.4) * 3);
-    panel(ctx, 700, 760, 520, 250);
-    lettering(ctx, A, "letter-berties", 740, 776, 200);
-    ctx.restore();
+
+  // Levels 2-8 & Bonus Chase: canonical parchment/noir card featuring the pre-cut ens-*.png plate!
+  parchmentBg(ctx);
+  panel(ctx, 180, 110, 1560, 860);
+  text(ctx, `STAGE ${st.index + 1} · ${st.clock}`, 960, 200, 38, F.hand, { align: "center", color: "#6e2430" });
+  text(ctx, st.title, 960, 290, 74, F.display, { align: "center", color: INK });
+  text(ctx, st.introHeadline, 960, 360, 44, F.display, { align: "center", color: "#b8323a" });
+
+  // Feature canonical pre-cut ensemble plate (never mixed with code rigs in combat!)
+  const ensImg = st.ensembleCard ? A[st.ensembleCard as AssetId] : undefined;
+  if (ensImg) {
+    const h = 340;
+    const w = (ensImg.width / ensImg.height) * h;
+    ctx.drawImage(ensImg, 960 - w / 2, 410, w, h);
+  } else {
+    const lucy = A["lucy-rear.png"];
+    if (lucy) {
+      const h = 340;
+      const w = (lucy.width / lucy.height) * h;
+      ctx.drawImage(lucy, 960 - w / 2, 410, w, h);
+    }
   }
-  text(ctx, "ENTER to skip", 1890, 1060, 26, F.hand, { align: "right", color: "#f3e6c8", outline: 5 });
+  text(ctx, st.introSub, 960, 825, 36, F.hand, { align: "center" });
+  text(ctx, `[${label("confirm")}] START`, 960, 912, 36, F.hand, { align: "center", color: "#6e2430" });
 }
 
 export function drawBossCard(ctx: Ctx, g: GameState, A: Assets, F: Fonts, time: number) {
+  const bossId = g.stageId as BossId;
+  const def = getBoss(bossId);
   parchmentBg(ctx);
   const slide = Math.min(1, g.sf / 30);
-  drawBertieCutout(ctx, A, "crossed", 600 + (1 - slide) * -400, 1000, 520, false, Math.sin(time * 0.06) * 0.01);
-  contactShadow(ctx, 600, 1000, 150, 20);
-  lettering(ctx, A, "letter-bertie", 1000, 260, 200);
-  text(ctx, "Level 1 boss · the bartender", 1010, 520, 46, F.hand, {});
-  text(ctx, "\"Last call, pal. You're cut off.\"", 1010, 600, 52, F.hand, { color: "#6e2430" });
-  text(ctx, "Catch his bottles with the towel and send 'em back.", 1010, 700, 34, F.hand, {});
-  text(ctx, "Jump the low glass and the sliding shaker.", 1010, 748, 32, F.hand, {});
-  text(ctx, "Hit him hard when he crosses his arms.", 1010, 792, 32, F.hand, {});
-  if (g.sf > 45) text(ctx, "PRESS ENTER", 1010, 880, 40, F.hand, { color: "#6e2430" });
-}
+  const x = 520 + (1 - slide) * -420;
+  contactShadow(ctx, x, 990, 150, 20);
+  // Display resting pose B on card (never mirrored if text-bearing!)
+  drawBossCutout(ctx, A, bossId, "b", x, 990, Math.min(500, def.heightB), Math.sin(time * 0.06) * 0.01);
 
-function trashCan(ctx: Ctx, x: number, y: number, s: number, lidOpen: number) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(s, s);
-  inked(ctx, (c) => blobPath(c, [[-80, 0], [80, 0], [92, -200], [-92, -200]], 0.05), "#8e9290", 4);
-  for (const lx of [-50, -15, 20, 55]) line(ctx, (c) => {
-    c.moveTo(lx, -10);
-    c.lineTo(lx * 1.12, -190);
-  }, 3, "#5f6361");
-  flat(ctx, (c) => c.rect(-90, -150, 180, 12), "#6f7371");
-  ctx.save();
-  ctx.translate(-96, -204);
-  ctx.rotate(-lidOpen);
-  inked(ctx, (c) => blobPath(c, [[0, 0], [192, 0], [186, -22], [6, -22]], 0.05), "#9a9e9c", 4);
-  inked(ctx, (c) => ellipsePath(c, 96, -30, 22, 9), "#9a9e9c", 3);
-  ctx.restore();
-  ctx.restore();
-}
-
-export function drawFinisher(ctx: Ctx, g: GameState, A: Assets, F: Fonts, time: number) {
-  const f = g.sf;
-  if (g.result !== "fatal") {
-    drawBossStage(ctx, A, time, 59);
-    const fall = Math.min(1, f / 40);
-    ctx.save();
-    ctx.translate(1300, 900);
-    ctx.rotate(fall * 1.45);
-    drawBertieCutout(ctx, A, "crossed", 0, 0, 480, false);
-    ctx.restore();
-    text(ctx, "K.O.!", 960, 360, 160, F.display, { align: "center", color: "#f2c14e", outline: 20 });
-    text(ctx, "Out cold. (Next time: → → J for the real finisher)", 960, 470, 40, F.hand, { align: "center", color: "#f3e6c8", outline: 7 });
-    return;
-  }
-  // FATALITY: "LAST CALL" — three comic panels (GDD: crammed ass-first into a trash can,
-  // folded like an accordion, wheeled out to the alley, ears poking out).
-  ctx.fillStyle = INK;
-  ctx.fillRect(0, 0, 1920, 1080);
-  const panels = [
-    { x: 30, start: 0 },
-    { x: 660, start: 120 },
-    { x: 1290, start: 250 },
-  ];
-  panels.forEach((pn, i) => {
-    if (f < pn.start) return;
-    const lf = f - pn.start;
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(pn.x, 120, 600, 780);
-    ctx.clip();
-    ctx.fillStyle = i === 2 ? "#2a2f3d" : PARCHMENT.base;
-    ctx.fillRect(pn.x, 120, 600, 780);
-    if (i === 0) {
-      // Sonny squares up (plate cutout; not on screen with the code rig in this scene)
-      const img = A["sonny-bowl.png"];
-      if (img) ctx.drawImage(img, pn.x + 20, 420, img.width * 0.85, img.height * 0.85);
-      drawBertieCutout(ctx, A, "juggle", pn.x + 480, 860, 420, true, 0, -0.2 - Math.min(0.3, lf * 0.01));
-      text(ctx, "LAST CALL!", pn.x + 300, 230, 70, F.display, { align: "center", color: "#b8323a", outline: 10 });
-    } else if (i === 1) {
-      trashCan(ctx, pn.x + 300, 870, 1.5, 1.1);
-      const squash = Math.min(1, lf / 70);
-      ctx.save();
-      ctx.translate(pn.x + 300, 600 + squash * 120);
-      ctx.rotate(Math.PI);
-      drawBertieCutout(ctx, A, "crossed", 0, 0, 420 * (1 - squash * 0.55), false, squash * 0.25);
-      ctx.restore();
-      trashCan(ctx, pn.x + 300, 870, 1.5, 1.1);
-      for (let k = 0; k < 5; k++) line(ctx, (c) => {
-        c.moveTo(pn.x + 150 + k * 70, 300);
-        c.lineTo(pn.x + 160 + k * 70, 360);
-      }, 4, INK);
-      text(ctx, "SCRUNCH!", pn.x + 300, 250, 72, F.display, { align: "center", color: "#f2c14e", outline: 10 });
-    } else {
-      // alley at night; can wheeled out, little round ears poking out (plate crop)
-      ctx.fillStyle = "#3d2a24";
-      ctx.fillRect(pn.x, 640, 600, 260);
-      const roll = Math.min(1, lf / 90);
-      const cx = pn.x + 80 + roll * 280;
-      const ears = A["bertie-ears.png"];
-      if (ears) ctx.drawImage(ears, cx - ears.width * 0.45, 900 - 300 * 1.2 - ears.height * 0.55, ears.width * 0.9, ears.height * 0.9);
-      trashCan(ctx, cx, 900, 1.2, 0);
-      for (const wx of [-60, 60]) inked(ctx, (c) => ellipsePath(c, cx + wx, 900, 16, 16), "#2b2420", 3);
-      text(ctx, "...and stay out.", pn.x + 300, 230, 56, F.hand, { align: "center", color: "#f3e6c8", outline: 8 });
-    }
-    ctx.restore();
-    ctx.strokeStyle = PARCHMENT.light;
-    ctx.lineWidth = 8;
-    ctx.strokeRect(pn.x, 120, 600, 780);
+  const letterId = `letter-${bossId}` as LetterId;
+  lettering(ctx, A, letterId, 920, 210, 170, undefined, 820, F.display);
+  text(ctx, def.titleRole, 930, 440, 44, F.hand, { maxWidth: 920 });
+  text(ctx, def.cardQuote, 930, 520, 36, F.hand, { color: "#6e2430", maxWidth: 920 });
+  def.cardTips.forEach((tip, i) => {
+    text(ctx, `• ${tip}`, 930, 620 + i * 58, 32, F.hand, { maxWidth: 920 });
   });
-  if (f > 330) text(ctx, "FATALITY", 960, 1010, 110, F.display, { align: "center", color: "#b8323a", outline: 14 });
-  void FATAL_FRAMES;
+  if (g.sf > 45) text(ctx, `PRESS ${label("confirm")}`, 930, 860, 40, F.hand, { color: "#6e2430" });
 }
 
 export function drawResults(ctx: Ctx, g: GameState, A: Assets, F: Fonts) {
+  const st = getStage(g.stageIndex);
   parchmentBg(ctx);
-  lettering(ctx, A, "letter-berties", 120, 80, 220);
+  if (st.id === "bertie") lettering(ctx, A, "letter-berties", 120, 80, 200, undefined, 760, F.display);
+  else text(ctx, st.title, 140, 180, 74, F.display, { color: "#6e2430" });
+
   const img = A["sonny-rear.png"];
-  if (img) ctx.drawImage(img, 1500, 420, img.width * 1.2, img.height * 1.2);
-  panel(ctx, 160, 360, 1100, 560);
-  const secs = Math.round(g.stats.frames / 60);
+  if (img) ctx.drawImage(img, 1480, 420, img.width * 1.15, img.height * 1.15);
+
+  panel(ctx, 160, 310, 1140, 610);
+  const secs = Math.round(g.stageStats.frames / 60);
   const rows: [string, string][] = [
     ["SCORE", String(g.score.score)],
     ["BEST", String(Math.max(g.save.bestScore, g.score.score))],
-    ["WAITRESSES K.O.'D", String(g.stats.kills)],
-    ["CATCHES (PERFECT)", `${g.stats.catches} (${g.stats.perfects})`],
-    ["FINISHER", g.result === "fatal" ? "FATALITY — LAST CALL" : "K.O."],
+    ["ENEMIES K.O.'D", String(g.stageStats.kills)],
+    ["CATCHES (PERFECT)", `${g.stageStats.catches} (${g.stageStats.perfects})`],
+    [
+      "STAGE CLEAR",
+      st.kind === "chase"
+        ? "T-BONED INTO HARRY'S"
+        : g.result === "fatal"
+          ? `FATALITY — ${getBoss(st.id as BossId).finisherName}`
+          : "K.O.",
+    ],
     ["TIME", `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`],
   ];
   rows.forEach(([a, b], i) => {
-    text(ctx, a, 220, 450 + i * 72, 44, F.hand, {});
-    text(ctx, b, 1200, 450 + i * 72, 44, F.hand, { align: "right", color: "#6e2430" });
+    text(ctx, a, 220, 400 + i * 68, 40, F.hand, {});
+    text(ctx, b, 1240, 400 + i * 68, 40, F.hand, { align: "right", color: "#6e2430" });
   });
-  if (g.sf > 40) text(ctx, "PRESS ENTER", 710, 980, 44, F.hand, { align: "center", color: "#6e2430" });
-}
 
-export function drawNext(ctx: Ctx, g: GameState, A: Assets, F: Fonts, time: number) {
-  ctx.fillStyle = "#1f1a24";
-  ctx.fillRect(0, 0, 1920, 1080);
-  const lucy = A["lucy-rear.png"];
-  const run = Math.min(1, g.sf / 200);
-  if (lucy) {
-    ctx.save();
-    ctx.globalAlpha = 1 - run * 0.6;
-    ctx.drawImage(lucy, 1300 + run * 300, 420 + Math.sin(time * 0.2) * 4, lucy.width * 1.1, lucy.height * 1.1);
-    ctx.restore();
+  if (g.justUnlockedLauncher) {
+    flat(ctx, (c) => c.roundRect(210, 808, 1040, 84, 12), "#6e2430");
+    text(
+      ctx,
+      `BALL LAUNCHER UNLOCKED! Fill the meter & press ${label("special")}!`,
+      730,
+      862,
+      36,
+      F.hand,
+      { align: "center", color: "#f2c14e" },
+    );
   }
-  text(ctx, "SHE KEEPS RUNNING.", 160, 380, 90, F.display, { color: "#f3e6c8", outline: 12 });
-  text(ctx, "YOU KEEP FOLLOWING.", 160, 490, 90, F.display, { color: "#d6a13f", outline: 12 });
-  text(ctx, `NEXT: ${LEVEL.nextTitle}`, 160, 640, 54, F.hand, { color: "#f3e6c8" });
-  text(ctx, "Coming in the next build (Phase 2: all levels and bosses).", 160, 700, 36, F.hand, { color: "#86e4e0" });
-  if (g.sf > 40) text(ctx, "PRESS ENTER FOR THE TITLE", 160, 860, 40, F.hand, { color: "#f3e6c8" });
+
+  if (g.sf > 40) text(ctx, `PRESS ${label("confirm")} FOR CITY MAP`, 730, 990, 42, F.hand, { align: "center", color: "#6e2430" });
 }
 
 export function drawDown(ctx: Ctx, g: GameState, F: Fonts) {
   ctx.fillStyle = "rgba(20,10,4,0.6)";
   ctx.fillRect(0, 0, 1920, 1080);
   text(ctx, "SONNY'S DOWN!", 960, 470, 120, F.display, { align: "center", color: "#f3e6c8", outline: 16 });
-  text(ctx, `${g.lives} ${g.lives === 1 ? "LIFE" : "LIVES"} LEFT · back to the checkpoint`, 960, 560, 44, F.hand, { align: "center", color: "#f3e6c8", outline: 7 });
+  text(ctx, `${g.lives} ${g.lives === 1 ? "LIFE" : "LIVES"} LEFT · back to the checkpoint`, 960, 560, 44, F.hand, {
+    align: "center",
+    color: "#f3e6c8",
+    outline: 7,
+  });
 }
 
 export function drawGameOver(ctx: Ctx, g: GameState, F: Fonts) {
@@ -322,5 +353,4 @@ export function drawGameOver(ctx: Ctx, g: GameState, F: Fonts) {
   text(ctx, "GAME OVER", 960, 330, 150, F.display, { align: "center", color: "#b8323a", outline: 16 });
   text(ctx, "The band plays on without you.", 960, 420, 44, F.hand, { align: "center", color: "#f3e6c8" });
   menu(ctx, F, gameoverItems(), g.menu, 960, 600, 560);
-  void ROOM;
 }

@@ -1,31 +1,43 @@
 /**
- * build-wall.ts — Level 1 back wall from berties-bustling-bubbles-keyart.jpeg (art review #2).
+ * build-wall.ts — Level 1 back wall directly from art/reference/berties-bustling-bubbles-keyart.jpeg.
  *
- * Input: keyart-wallsrc.jpg (key-art crop at ~1:1, 1920 wide) from cut-plates.ts.
  * Output (web/public/game/canon/):
- *   wall-room.jpg     wall layer, crown molding down to the floor line (y 100..735 of the source):
- *                     perspective tin ceiling replaced by a flat cornice band, Bertie + his
- *                     frozen bottles removed (mirror repainted flat, bottle row refilled from the
- *                     plate's own shelves), clock hands painted out (drawn live in code at 11:47),
- *                     booth patrons / plant / sliced tables at both ends replaced by a flat
- *                     wainscot band (code booths and a plant stand in front of it in-game).
- *   wall-barfront.png the bar counter only (polygon mask), so the live Bertie cutout can stand
- *                     between the two layers.
- * Run from web/ after art:cut:  bun scripts/build-wall.ts
+ *   wall-room.jpg     wall layer, crown molding down to the floor line (y 100..735 of 1920-wide wall crop):
+ *                     flat cornice, Bertie + frozen bottles removed, clean bottle row above counter (h=96),
+ *                     clock hands removed (drawn live in code), right window smoke preserved, wainscot ends.
+ *   wall-barfront.png the bar counter only (polygon mask), patched from a straight counter section (no U-end).
+ * Run from web/:  bun scripts/build-wall.ts
  */
 import sharp from "sharp";
+import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 
+const ROOT = resolve(import.meta.dir, "..", "..");
+const KEYART = join(ROOT, "art", "reference", "berties-bustling-bubbles-keyart.jpeg");
 const OUT = resolve(import.meta.dir, "..", "public", "game", "canon");
-const SRC = join(OUT, "keyart-wallsrc.jpg");
+mkdirSync(OUT, { recursive: true });
+
+// Extract the same 1920-wide wall crop directly in memory (no unused keyart-wallsrc.jpg in public/)
+const BOX_SCALE = 2.501818;
+const keyMeta = await sharp(KEYART).metadata();
+const cropRegion = {
+  left: Math.round(196 * BOX_SCALE),
+  top: 0,
+  width: Math.min(keyMeta.width!, Math.round(918 * BOX_SCALE)) - Math.round(196 * BOX_SCALE),
+  height: Math.min(keyMeta.height!, Math.round(302 * BOX_SCALE)),
+};
+const srcPng = await sharp(KEYART)
+  .extract(cropRegion)
+  .resize({ width: 1920, kernel: "lanczos3" })
+  .png()
+  .toBuffer();
+
 const TOP = 100;
 const FLOOR = 735;
-
-const base = sharp(SRC);
-const meta = await base.metadata();
+const meta = await sharp(srcPng).metadata();
 const W = meta.width!;
 const H = meta.height!;
-const raw = await sharp(SRC).raw().toBuffer();
+const raw = await sharp(srcPng).raw().toBuffer();
 const px = (x: number, y: number) => {
   const i = (Math.round(y) * W + Math.round(x)) * 3;
   return `rgb(${raw[i]},${raw[i + 1]},${raw[i + 2]})`;
@@ -36,7 +48,7 @@ const mirror = px(700, 362);
 const face = px(962, 218);
 
 const copy = async (sx: number, sy: number, w: number, h: number, dx: number, dy: number) => ({
-  input: await sharp(SRC).extract({ left: sx, top: sy, width: w, height: h }).toBuffer(),
+  input: await sharp(srcPng).extract({ left: sx, top: sy, width: w, height: h }).toBuffer(),
   left: dx,
   top: dy,
 });
@@ -57,13 +69,15 @@ const svg = `<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">
   <rect x="0" y="${TOP}" width="${W}" height="50" fill="#3a2216"/>
   <line x1="0" y1="${TOP + 48}" x2="${W}" y2="${TOP + 48}" stroke="${INK}" stroke-width="4"/>
   <line x1="0" y1="${TOP + 14}" x2="${W}" y2="${TOP + 14}" stroke="#5a3523" stroke-width="3"/>
-  <!-- mirror repainted flat (removes Bertie's head and the frozen bottles) -->
-  <rect x="672" y="338" width="542" height="202" fill="${mirror}"/>
-  <polygon points="720,520 800,345 850,345 770,520" fill="#ffffff" opacity="0.28"/>
-  <polygon points="1080,520 1150,345 1172,345 1102,520" fill="#ffffff" opacity="0.22"/>
+  <!-- mirror repainted flat (removes Bertie's head and frozen bottles) -->
+  <rect x="672" y="338" width="542" height="222" fill="${mirror}"/>
+  <polygon points="720,540 800,345 850,345 770,540" fill="#ffffff" opacity="0.28"/>
+  <polygon points="1080,540 1150,345 1172,345 1102,540" fill="#ffffff" opacity="0.22"/>
+  <!-- flat dark bar back below bottle shelf (prevents duplicate counter U-end) -->
+  <rect x="672" y="636" width="542" height="${FLOOR - 636}" fill="#4a2614"/>
   <!-- clock hands painted out -->
-  <circle cx="942" cy="198" r="37" fill="${face}"/>
-  <!-- right-edge patron removed: dark wood pilaster over the side-wall junction -->
+  <circle cx="942" cy="198" r="35" fill="${face}"/>
+  <!-- right-edge pilaster over side-wall junction -->
   <rect x="1870" y="${TOP + 48}" width="${W - 1870}" height="${FLOOR - TOP - 48}" fill="#4f2918" stroke="${INK}" stroke-width="4"/>
   <line x1="1886" y1="${TOP + 70}" x2="1886" y2="${FLOOR - 40}" stroke="#7a4429" stroke-width="4"/>
   ${wainscot(0, 472, 594)}
@@ -72,26 +86,36 @@ const svg = `<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">
 
 const composites = [
   { input: Buffer.from(svg), left: 0, top: 0 },
-  // bottle row + back counter refilled with one continuous strip tiled from the plate's own
-  // left run (behind where Bertie stood); after the mirror paint so bottle necks stay whole
-  await copy(490, 540, 270, 160, 672, 540),
-  await copy(490, 540, 272, 160, 942, 540),
-  // clock cap restored over the flat cornice
+  // Bottle row refilled cleanly below mirror (y=558, h=78 -> zero shelf-back white boxes, zero counter U-end)
+  await copy(520, 558, 240, 78, 672, 558),
+  await copy(520, 558, 240, 78, 912, 558),
+  await copy(560, 558, 62, 78, 1152, 558),
+  // Right window bottom-right clean dark glass + silver trim + wood sill continuation (zero seam!)
+  await copy(1560, 544, 84, 52, 1784, 544),
+  // Clock cap restored over flat cornice
   await copy(902, 108, 76, 22, 902, 108),
   await copy(872, 128, 136, 24, 872, 128),
-  // right-edge patron removed: window bottom rebuilt from the same window's left run
-  await copy(1540, 540, 82, 58, 1786, 540),
 ];
-const painted = await sharp(SRC).composite(composites).png().toBuffer();
+const painted = await sharp(srcPng).composite(composites).png().toBuffer();
 await sharp(painted)
   .extract({ left: 0, top: TOP, width: W, height: FLOOR - TOP })
   .jpeg({ quality: 86, mozjpeg: true })
   .toFile(join(OUT, "wall-room.jpg"));
 
-// Bar counter: polygon-masked, with Bertie's arms replaced by counter-top from the left run.
+// Bar counter: polygon-masked, with Bertie's middle arms painted out cleanly as flat cel mahogany counter
 const barTop = 640;
 const barBottom = H;
-const counterSrc = await sharp(SRC).composite([await copy(470, 650, 300, 60, 800, 650)]).png().toBuffer();
+const barPatchSvg = `<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">
+  <!-- dark back bar recess behind counter -->
+  <rect x="780" y="650" width="372" height="44" fill="#502a18"/>
+  <line x1="780" y1="694" x2="1152" y2="694" stroke="${INK}" stroke-width="3.5"/>
+  <!-- flat mahogany counter surface matching key-art tone -->
+  <rect x="780" y="696" width="372" height="24" fill="#7c4627"/>
+</svg>`;
+const counterSrc = await sharp(srcPng)
+  .composite([{ input: Buffer.from(barPatchSvg), left: 0, top: 0 }])
+  .png()
+  .toBuffer();
 const counter = await sharp(counterSrc)
   .extract({ left: 0, top: barTop, width: W, height: barBottom - barTop })
   .ensureAlpha()
@@ -115,6 +139,6 @@ for (let y = 0; y < bh; y++) {
 }
 await sharp(counter, { raw: { width: bw, height: bh, channels: 4 } })
   .extract({ left: 390, top: 0, width: 1110, height: bh })
-  .png({ compressionLevel: 9 })
+  .png({ compressionLevel: 9, palette: true, quality: 92, dither: 0 })
   .toFile(join(OUT, "wall-barfront.png"));
-console.log("ok wall-room.jpg", W, FLOOR - TOP, "| wall-barfront.png 1110x" + bh, "(x offset 390, y offset", barTop - TOP, ")");
+console.log("ok wall-room.jpg", W, FLOOR - TOP, "| wall-barfront.png 1110x" + bh);

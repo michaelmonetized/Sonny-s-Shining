@@ -1,0 +1,47 @@
+import { BTN } from "../../core/input";
+import { DMG_MAJOR, DMG_MINOR } from "../difficulty";
+import type { BossDef } from "../types";
+
+export const HARRY_BOSS: BossDef = {
+  id: "harry",
+  name: "HARRY",
+  titleRole: "Level 6 Boss · Chop-Shop Mechanic",
+  cardQuote: "\"Wrong turn, friend. Time for a tune-up.\"",
+  cardTips: [
+    "Catch Harry's flying mufflers and wrenches with the towel.",
+    "Crouch under the swinging winch hook — catch the trailing wrench.",
+    "Jump or dodge when Harry lunges low with his pipe wrench.",
+  ],
+  enrageText: "BLOWN GASKET!",
+  enrageSub: "full-throttle hangar",
+  hp: 290,
+  sequence: ["juggle", "hook", "charge", "taunt", "juggle", "charge", "hook", "taunt"],
+  enrageAt: 0.5,
+  beat: 26,
+  enrageBeat: 19,
+  telegraph: { juggle: 44, hook: 42, charge: 44, taunt: 0 },
+  tauntFrames: 120,
+  recover: 42,
+  patterns: {
+    juggle: { projKind: "muffler", volley: 3, enrageVolley: 4, flight: 60, gravity: 0.58 },
+    hook: { minY: 152, swingFrames: 64, dmg: DMG_MAJOR, projKind: "wrench", projSpeed: 11.5 },
+    charge: { speed: 18, hitH: 92, hitW: 145, stopX: 280, dmg: DMG_MAJOR },
+  },
+  meleeTaunt: { light: 4, heavy: 9 },
+  meleeChip: 1,
+  contactDmg: DMG_MINOR,
+  hurtbox: { w: 250, h: 450 },
+  startX: 1430,
+  minX: 1160,
+  maxX: 1700,
+  cutoutA: "harry-a.png",
+  cutoutB: "harry-b.png",
+  heightA: 465,
+  heightB: 470,
+  flipA: false,
+  flipB: false,
+  finisher: ["F", "F", BTN.HEAVY],
+  finisherWindow: 210,
+  finisherName: "CHOP SHOP CHOP",
+  koNote: "Out cold on the hangar floor.",
+};

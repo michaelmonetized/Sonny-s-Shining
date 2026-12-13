@@ -37,5 +37,6 @@ export function stepLabel(step: "F" | "B" | number, bossOnRight: boolean): strin
   if (b === BTN.LIGHT) return "J";
   if (b === BTN.HEAVY) return "K";
   if (b === BTN.TOWEL) return "L";
+  if (b === BTN.SPECIAL) return "E";
   return "?";
 }

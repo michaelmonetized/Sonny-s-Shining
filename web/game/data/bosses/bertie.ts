@@ -1,80 +1,57 @@
 import { BTN } from "../../core/input";
-import { DMG_MAJOR, DMG_MINOR } from "../difficulty";
-
-export type PatternId = "juggle" | "slide" | "fan" | "taunt";
-
-/** Data-driven boss definition. Pattern behaviour lives in logic/boss.ts keyed by PatternId. */
-export interface BossDef {
-  id: string;
-  name: string;
-  hp: number;
-  sequence: PatternId[];
-  enrageAt: number;
-  beat: number;
-  enrageBeat: number;
-  volley: number;
-  enrageVolley: number;
-  telegraph: Record<PatternId, number>;
-  tauntFrames: number;
-  recover: number;
-  bottleFlight: number;
-  slideSpeed: number;
-  glassSpeed: number;
-  /** frames between fan shots: >= jump airtime so a jumped low shot is never followed by a hit */
-  fanGap: number;
-  /** fan heights in world px above the floor, with the catchable gold one flagged */
-  fan: { y: number; gold: boolean }[];
-  returnBase: Record<string, number>;
-  meleeTaunt: { light: number; heavy: number };
-  meleeChip: number;
-  contactDmg: number;
-  slideDmg: number;
-  bottleDmg: number;
-  glassDmg: number;
-  hurtbox: { w: number; h: number };
-  startX: number;
-  minX: number;
-  maxX: number;
-  /** finisher input: "F" = toward boss, "B" = away, else a button mask */
-  finisher: ("F" | "B" | number)[];
-  finisherWindow: number;
-  finisherName: string;
-}
+import { DMG_MINOR } from "../difficulty";
+import type { BossDef } from "../types";
 
 export const BERTIE_BOSS: BossDef = {
   id: "bertie",
   name: "BERTIE",
+  titleRole: "Level 1 Boss · The Bartender",
+  cardQuote: "\"Last call, pal. You're cut off.\"",
+  cardTips: [
+    "Catch his bottles with the towel and send 'em back.",
+    "Jump the low glass and the sliding shaker.",
+    "Hit him hard when he crosses his arms.",
+  ],
+  enrageText: "BERTIE'S STEAMED!",
+  enrageSub: "faster rhythm",
   hp: 240,
   sequence: ["juggle", "slide", "fan", "taunt", "juggle", "fan", "slide", "taunt"],
   enrageAt: 0.5,
   beat: 26,
   enrageBeat: 18,
-  volley: 3,
-  enrageVolley: 5,
   telegraph: { juggle: 44, slide: 38, fan: 40, taunt: 0 },
   tauntFrames: 120,
   recover: 40,
-  bottleFlight: 58,
-  slideSpeed: 12,
-  glassSpeed: 11,
-  fanGap: 42,
-  fan: [
-    { y: 46, gold: false },
-    { y: 130, gold: true },
-    { y: 236, gold: false },
-  ],
-  returnBase: { bottle: 4, gold: 6, glass: 3, shaker: 5 },
+  patterns: {
+    juggle: { projKind: "bottle", volley: 3, enrageVolley: 5, flight: 58, gravity: 0.6 },
+    slide: { projKind: "shaker", speed: 12, y: 28, catchable: false },
+    fan: {
+      projKind: "glass",
+      goldKind: "gold",
+      speed: 11,
+      gap: 42,
+      shots: [
+        { y: 46, gold: false },
+        { y: 130, gold: true },
+        { y: 236, gold: false },
+      ],
+    },
+  },
   meleeTaunt: { light: 3, heavy: 7 },
   meleeChip: 1,
   contactDmg: DMG_MINOR,
-  slideDmg: DMG_MAJOR,
-  bottleDmg: DMG_MINOR * 2,
-  glassDmg: DMG_MINOR,
   hurtbox: { w: 230, h: 470 },
   startX: 1420,
   minX: 1150,
   maxX: 1700,
+  cutoutA: "bertie-juggle.png",
+  cutoutB: "bertie-crossed.png",
+  heightA: 520,
+  heightB: 520,
+  flipA: true,
+  flipB: false,
   finisher: ["F", "F", BTN.LIGHT],
   finisherWindow: 210,
   finisherName: "LAST CALL",
+  koNote: "Out cold behind the bar.",
 };

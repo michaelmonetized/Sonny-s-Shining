@@ -83,6 +83,27 @@ export function tryCatch(t: TowelState, kind: string, dmg: number, late = false)
   return q;
 }
 
+/**
+ * Shared catch resolution for room and boss projectiles: resets `proj.inside` whenever a
+ * projectile exits the catch radius (so oscillating/curving projectiles never inherit stale
+ * late flags), and caps late-press reactions (`proj.inside > 0`) at `"good"`.
+ */
+export function resolveCatch(
+  t: TowelState,
+  proj: { kind: string; dmg: number; catchable: boolean; inside?: number },
+  inRadius: boolean,
+): CatchQuality | null {
+  if (!proj.catchable || !inRadius) {
+    proj.inside = 0;
+    return null;
+  }
+  if (t.phase === "open") {
+    return tryCatch(t, proj.kind, proj.dmg, (proj.inside ?? 0) > 0);
+  }
+  proj.inside = (proj.inside ?? 0) + 1;
+  return null;
+}
+
 export function clearHeld(t: TowelState) {
   t.heldKind = null;
   t.heldQuality = null;

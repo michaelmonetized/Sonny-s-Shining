@@ -12,6 +12,7 @@ export const BTN = {
   DOWN: 512,
   LEFT: 1024,
   RIGHT: 2048,
+  SPECIAL: 4096,
 } as const;
 export type ButtonName = keyof typeof BTN;
 
@@ -43,13 +44,15 @@ export class InputLatch {
   axisY = 0;
 
   press(b: number) {
-    if (!(this.down & b)) this.pressedLatch |= b;
+    const newly = b & ~this.down;
+    if (newly) this.pressedLatch |= newly;
     this.down |= b;
     this.tapped |= b;
   }
 
   release(b: number) {
-    if (this.down & b) this.releasedLatch |= b;
+    const rel = this.down & b;
+    if (rel) this.releasedLatch |= rel;
     this.down &= ~b;
   }
 

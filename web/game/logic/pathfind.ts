@@ -1,4 +1,4 @@
-import type { LevelDef } from "../data/levels/bertie";
+import type { LevelDef } from "../data/types";
 import { resolveObstacle } from "./room";
 
 export const CELL = 40;
@@ -9,7 +9,7 @@ export interface NavGrid {
   blocked: Uint8Array;
 }
 
-/** Walkability grid for a level at a given body radius (static obstacles + permanent glass). */
+/** Walkability grid for a level at a given body radius (static obstacles + permanent damage hazards). */
 export function buildGrid(level: LevelDef, radius: number): NavGrid {
   const cols = Math.ceil(level.width / CELL);
   const rows = Math.ceil(level.depth / CELL);
@@ -27,7 +27,7 @@ export function buildGrid(level: LevelDef, radius: number): NavGrid {
       }
       for (const h of level.hazards) {
         if (b) break;
-        if (h.kind === "glass" && Math.hypot(x - h.x, y - h.y) < h.r + radius) b = true;
+        if ((h.kind === "glass" || h.kind === "wire") && Math.hypot(x - h.x, y - h.y) < h.r + radius) b = true;
       }
       blocked[r * cols + c] = b ? 1 : 0;
     }
@@ -79,6 +79,11 @@ export function findPath(g: NavGrid, sx: number, sy: number, tx: number, ty: num
   }
   path.reverse();
   return path;
+}
+
+/** Fast check whether two points lie in the same walkable connected component (used by soft-lock guard). */
+export function isReachable(g: NavGrid, sx: number, sy: number, tx: number, ty: number): boolean {
+  return findPath(g, sx, sy, tx, ty) !== null;
 }
 
 function nearestOpen(g: NavGrid, idx: number): number {
