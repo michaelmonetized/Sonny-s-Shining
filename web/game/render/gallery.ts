@@ -16,7 +16,7 @@ import { drawOverhaulClip, drawOverhaulFrame } from "./atlas";
 import { CLIPS } from "./atlasData";
 import { text, type Fonts } from "./hud";
 import { contactShadow, type Ctx } from "./ink";
-import { drawLevel1BossBackdrop, drawLevel1ForegroundOverlay } from "./level1Layer";
+import { drawLevel1BossBackdrop } from "./level1Layer";
 import { drawPostLayer, drawTitleCard } from "./postfx";
 
 export type GalleryStripMode = null | "run" | "dash";
@@ -93,7 +93,6 @@ export function drawGallery(ctx: Ctx, st: GalleryState, O: OverhaulImages | unde
       }
     }
     drawOverhaulClip(ctx, O, clipId, st.tick, sx, fy, { height: 295 });
-    drawLevel1ForegroundOverlay(ctx, O, st.tick, (960 - sx) * 0.04, 0);
     drawPostLayer(ctx, O, st.tick, st.filmGrain, st.reducedFlashing);
 
     // Subtle top technical strip label proving 60fps tick & drawn-on-twos cel index
@@ -123,19 +122,23 @@ export function drawGallery(ctx: Ctx, st: GalleryState, O: OverhaulImages | unde
   ctx.restore();
 
   const titles = [
-    "PAGE 1/3 · SONNY (ALL VIEWS & COMBAT ACTIONS — DRAWN ON TWOS)",
+    "PAGE 1/3 · SONNY (ALL VIEWS & COMBAT — ON TWOS)",
     "PAGE 2/3 · BOSS BERTIE (FRAME-BY-FRAME) & LEVEL 1 CAST",
-    "PAGE 3/3 · SHARED FX, PROJECTILES, PAINTED PROPS & 1935 TITLE CARDS",
+    "PAGE 3/3 · SHARED FX, PROJECTILES, PROPS & 1935 TITLE CARDS",
   ];
 
-  // Top Header Bar
-  if (O?.["hud-cards"]) {
-    drawOverhaulFrame(ctx, O, "hud-cards", "hud_plaque", 36, 16, { height: 76, scaleX: 5.5 });
-  }
-  text(ctx, `SONNY'S SHINING ART GALLERY  —  ${titles[st.page]}`, 960, 62, 34, F.display, {
+  // Clean Art Deco gold-trimmed top header bar (guaranteed centered inside 1920px viewport)
+  ctx.save();
+  ctx.fillStyle = "rgba(18, 12, 8, 0.86)";
+  ctx.fillRect(36, 16, 1848, 76);
+  ctx.strokeStyle = "#d6a13f";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(36, 16, 1848, 76);
+  ctx.restore();
+  text(ctx, `SONNY'S SHINING GALLERY  —  ${titles[st.page]}`, 960, 64, 30, F.display, {
     align: "center",
     color: "#f2c14e",
-    outline: 7,
+    outline: 6,
   });
 
   if (st.page === 0) {
@@ -173,7 +176,7 @@ export function drawGallery(ctx: Ctx, st: GalleryState, O: OverhaulImages | unde
     ];
     for (const item of row2) {
       const fy = 865;
-      const t = item.muzzle ? st.tick % 18 : item.clip === "sonny_jump_rise" ? st.tick % 20 : item.clip === "sonny_land" ? st.tick % 16 : item.clip === "sonny_ko" ? st.tick % 32 : st.tick;
+      const t = item.muzzle ? st.tick % 18 : item.clip === "sonny_jump_rise" ? st.tick % 20 : item.clip === "sonny_land" ? st.tick % 16 : item.clip === "sonny_ko" ? 10 : st.tick;
       contactShadow(ctx, item.x, fy, 44, 11);
       drawOverhaulClip(ctx, O, item.clip, t, item.x, fy, { height: 220 });
       if (item.muzzle && t < 4) {
@@ -276,8 +279,7 @@ export function drawGallery(ctx: Ctx, st: GalleryState, O: OverhaulImages | unde
     drawBadge(ctx, O, 1615, 795, 340, 54, "1935 TITLE CARDS", "flicker on twos (0Hz reduced)", F);
   }
 
-  // Layer 2 foreground framing + Global Film Grain / Vignette Post Layer
-  drawLevel1ForegroundOverlay(ctx, O, st.tick, 0, 0);
+  // Global Film Grain / Vignette Post Layer (no opaque corner curtain over gallery showcase cards!)
   drawPostLayer(ctx, O, st.tick, st.filmGrain, st.reducedFlashing);
 
   // Footer controls bar (drawn cleanly above post layer)

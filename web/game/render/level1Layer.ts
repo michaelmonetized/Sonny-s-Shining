@@ -131,18 +131,31 @@ export function drawLevel1ForegroundOverlay(
   }
 
   // Dark silhouetted left & right bottom-corner foreground framing sprites (Layer 2 parallax!)
+  // Smooth organic theatre-corner clip prevents any rectangular sprite-box edge from cutting across gameplay.
   if (O["level1-props"]) {
-    const lx = -12 + parallaxX * 1.15;
-    const rx = 1932 + parallaxX * 1.15;
-    const fy = 1094 + Math.max(-18, Math.min(18, parallaxY * 0.03));
+    const lx = -32 + parallaxX * 1.1;
+    const rx = 1952 + parallaxX * 1.1;
+    const fy = 1098 + Math.max(-14, Math.min(14, parallaxY * 0.03));
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(-10, 1095, 290, 230, 0, 0, Math.PI * 2);
+    ctx.clip();
     drawOverhaulFrame(ctx, O, "level1-props", "fg_left", lx, fy, {
-      height: 310,
-      alpha: 0.78,
+      height: 255,
+      alpha: 0.62,
     });
+    ctx.restore();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(1930, 1095, 290, 230, 0, 0, Math.PI * 2);
+    ctx.clip();
     drawOverhaulFrame(ctx, O, "level1-props", "fg_right", rx, fy, {
-      height: 310,
-      alpha: 0.78,
+      height: 255,
+      alpha: 0.62,
     });
+    ctx.restore();
   }
 }
 

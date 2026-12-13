@@ -191,7 +191,7 @@ export function drawBoss(
     walkT: p.walkT,
     animTick,
     vy: p.vy,
-    height: SONNY_H,
+    height: Math.round(SONNY_H * 1.18),
     flashAlpha: !reduced && p.state === "hurt" ? 0.5 : 0,
     landSquash: fx.track.landSquash,
   });
