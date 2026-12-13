@@ -8,15 +8,24 @@ import type { GameState } from "../logic/game";
 import { activeBeat } from "../logic/patterns";
 import { BOSS_FLOOR_Y, drawBossStageBackdrop } from "./backdrops";
 import { drawBertieBoss } from "./bertie";
+import { drawBessieBoss } from "./bessie";
+import { drawCharlieBoss } from "./charlie";
+import { drawDesiBoss } from "./desi";
 import { drawFx, type Fx } from "./fx";
 import { finisherStepLabel, launcherHud, lettering, panel, playerHud, text, type Fonts, type LetterId } from "./hud";
 import { contactShadow, ellipsePath, inked, line, type Ctx } from "./ink";
-import { drawLevel1BossBackdrop, drawLevel1ForegroundOverlay, drawLevel1Projectile } from "./level1Layer";
+import { drawLevel1BossBackdrop, drawLevel1ForegroundOverlay } from "./level1Layer";
+import { drawLevel2BossBackdrop, drawLevel2ForegroundOverlay } from "./level2Layer";
+import { drawLevel3BossBackdrop, drawLevel3ForegroundOverlay } from "./level3Layer";
+import { drawLevel4BossBackdrop, drawLevel4ForegroundOverlay } from "./level4Layer";
+import { drawLevel5BossBackdrop, drawLevel5ForegroundOverlay } from "./level5Layer";
+import { drawStageProjectile } from "./overhaulShared";
 import { INK, ROOM } from "./palette";
 import { drawProjectile } from "./props";
 import { drawBossCutout } from "./roomView";
 import { drawSonny, type SonnyAction } from "./sonny";
 import { drawSonnyOverhaul } from "./sonnySprite";
+import { drawTippiBoss } from "./tippi";
 
 export const FLOOR_Y = BOSS_FLOOR_Y;
 const SONNY_H = 236;
@@ -42,9 +51,15 @@ export function drawBoss(
   const p = s.player;
   const reduced = g.save.settings.reducedFlashing;
   const animTick = fx.track.animTick;
-  const isBertieOverhaul = def.id === "bertie" && Boolean(overhaul?.["level1-bg-boss"]);
+  const inIntro = s.phase === "intro";
 
-  if (!isBertieOverhaul || !drawLevel1BossBackdrop(ctx, overhaul, p.x, 58 + s.frame / 3600, animTick, reduced)) {
+  const paintedArena =
+    (def.id === "bertie" && drawLevel1BossBackdrop(ctx, overhaul, p.x, 58 + s.frame / 3600, animTick, reduced)) ||
+    (def.id === "charlie" && drawLevel2BossBackdrop(ctx, overhaul, p.x, animTick, reduced)) ||
+    (def.id === "desi" && drawLevel3BossBackdrop(ctx, overhaul, p.x, animTick, reduced)) ||
+    (def.id === "tippi" && drawLevel4BossBackdrop(ctx, overhaul, p.x, animTick, reduced)) ||
+    (def.id === "bessie" && drawLevel5BossBackdrop(ctx, overhaul, p.x, animTick, reduced));
+  if (!paintedArena) {
     drawBossStageBackdrop(ctx, def.id, A, 58 + s.frame / 3600);
   }
 
@@ -73,9 +88,9 @@ export function drawBoss(
     }, 9, "#c4c9cf");
   }
 
-  // Bessie's persistent DJ booth anchored on the right whenever she steps out for `taunt`!
+  // Legacy persistent booth cutout only for un-overhauled bosses (Bessie renders her own un-mirrored painted DJ booth!)
   const poseKey: "a" | "b" = b.pose === "juggle" ? "a" : "b";
-  if (def.boothCutout && poseKey === "b") {
+  if (def.id !== "bessie" && def.boothCutout && poseKey === "b") {
     const booth = A[def.boothCutout as AssetId];
     if (booth) {
       ctx.drawImage(booth, def.startX + 40 - booth.width * 0.45, FLOOR_Y - booth.height * 0.92, booth.width * 0.92, booth.height * 0.92);
@@ -106,21 +121,19 @@ export function drawBoss(
   const bossFeetY = FLOOR_Y - b.yOffset + bob * 0.3;
 
   contactShadow(ctx, b.x, FLOOR_Y, Math.max(70, 150 - b.yOffset * 0.35), 22);
-  if (def.id === "bertie") {
-    // Frame-by-frame animated Bertie (static cutout version completely removed from play!)
-    drawBertieBoss(
-      ctx,
-      overhaul,
-      b,
-      beat,
-      b.x,
-      FLOOR_Y - b.yOffset,
-      Math.min(500, def.heightA),
-      animTick,
-      fx.track.enrageRecoil,
-      reduced,
-    );
-  } else {
+  const drewOverhaulBoss =
+    (def.id === "bertie" &&
+      drawBertieBoss(ctx, overhaul, b, beat, b.x, FLOOR_Y - b.yOffset, Math.min(500, def.heightA), animTick, fx.track.enrageRecoil, reduced, inIntro)) ||
+    (def.id === "charlie" &&
+      drawCharlieBoss(ctx, overhaul, b, beat, b.x, FLOOR_Y - b.yOffset, Math.min(430, def.heightA), animTick, fx.track.enrageRecoil, reduced, inIntro)) ||
+    (def.id === "desi" &&
+      drawDesiBoss(ctx, overhaul, b, beat, b.x, FLOOR_Y - b.yOffset, Math.min(480, def.heightA), animTick, fx.track.enrageRecoil, reduced, inIntro)) ||
+    (def.id === "tippi" &&
+      drawTippiBoss(ctx, overhaul, b, beat, b.x, FLOOR_Y - b.yOffset, Math.min(470, def.heightA), animTick, fx.track.enrageRecoil, reduced, inIntro)) ||
+    (def.id === "bessie" &&
+      drawBessieBoss(ctx, overhaul, b, beat, b.x, FLOOR_Y - b.yOffset, Math.min(460, def.heightA), animTick, fx.track.enrageRecoil, reduced, inIntro));
+
+  if (!drewOverhaulBoss) {
     drawBossCutout(ctx, A, def.id, poseKey, b.x + shake, bossFeetY, bossH + bob, squash, lean, b.form);
     if (b.flash > 0 && !reduced) {
       ctx.save();
@@ -214,22 +227,27 @@ export function drawBoss(
     ctx.restore();
   }
   if (s.towel.phase === "holding" && s.towel.heldKind) {
-    if (!drawLevel1Projectile(ctx, overhaul, s.towel.heldKind, p.x + 10, FLOOR_Y - p.y - SONNY_H - 30, 0, 1, animTick)) {
+    if (!drawStageProjectile(ctx, overhaul, def.id, s.towel.heldKind, p.x + 10, FLOOR_Y - p.y - SONNY_H - 30, 0, 1, animTick, false, reduced)) {
       drawProjectile(ctx, A, s.towel.heldKind, p.x + 10, FLOOR_Y - p.y - SONNY_H - 30, 0);
     }
   }
 
   for (const pr of s.projectiles) {
     contactShadow(ctx, pr.x, FLOOR_Y, 16, 5);
-    if (!drawLevel1Projectile(ctx, overhaul, pr.kind, pr.x, FLOOR_Y - pr.y, pr.spin, 1, animTick)) {
+    if (!drawStageProjectile(ctx, overhaul, def.id, pr.kind, pr.x, FLOOR_Y - pr.y, pr.spin, 1, animTick, pr.catchable, reduced)) {
       drawProjectile(ctx, A, pr.kind, pr.x, FLOOR_Y - pr.y, pr.spin);
     }
   }
   drawFx(ctx, fx, "boss", (x, y) => [x, FLOOR_Y - y], F.display, overhaul);
 
-  // Layer 2 (Near Foreground Overlay) with subtle horizontal parallax for Bertie Boss Arena
-  if (isBertieOverhaul) {
-    drawLevel1ForegroundOverlay(ctx, overhaul, animTick, (960 - p.x) * 0.045, 0);
+  // Layer 2 (Near Foreground Overlay) with subtle horizontal parallax across Levels 1-5 Boss Arenas
+  const fgPx = (960 - p.x) * 0.045;
+  if (paintedArena) {
+    if (def.id === "bertie") drawLevel1ForegroundOverlay(ctx, overhaul, animTick, fgPx, 0);
+    else if (def.id === "charlie") drawLevel2ForegroundOverlay(ctx, overhaul, animTick, fgPx, 0);
+    else if (def.id === "desi") drawLevel3ForegroundOverlay(ctx, overhaul, animTick, fgPx, 0);
+    else if (def.id === "tippi") drawLevel4ForegroundOverlay(ctx, overhaul, fgPx, 0);
+    else if (def.id === "bessie") drawLevel5ForegroundOverlay(ctx, overhaul, fgPx, 0);
   }
 
   // HUD: player bar + Ball Launcher meter + segmented Boss HP bar with clamped plate lettering

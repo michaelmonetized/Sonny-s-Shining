@@ -124,6 +124,9 @@ export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: str
     const gallery = params.get("gallery") === "1";
     const rawStrip = params.get("strip");
     const galleryStrip = rawStrip === "run" || rawStrip === "dash" ? rawStrip : null;
+    const rawPage = params.get("page");
+    const parsedPage = rawPage !== null && rawPage.trim() !== "" ? Number(rawPage) : NaN;
+    const galleryPage = Number.isFinite(parsedPage) ? Math.floor(parsedPage) - 1 : 0;
 
     void (async () => {
       try {
@@ -145,6 +148,7 @@ export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: str
           unlockAll,
           gallery,
           galleryStrip,
+          galleryPage,
           onUiState: (next) => {
             if (!disposed) setUi(next);
           },
@@ -167,6 +171,7 @@ export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: str
   }, [fontDisplay, fontHand, releaseAllTouch]);
 
   const cyclePreset = () => {
+    if (isGalleryUi) return;
     const idx = PAD_PRESETS.indexOf(padPreset);
     const next = PAD_PRESETS[(idx + 1) % PAD_PRESETS.length];
     setPadPreset(next);

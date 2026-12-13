@@ -13,6 +13,7 @@ import { drawRoomBackdrop, drawRoomVignette } from "./backdrops";
 import { drawBertieBar } from "./bertie";
 import { getLightmap } from "./cache";
 import { drawCouple, drawMusician, drawPatronBust } from "./crowd";
+import { drawDesiCornice } from "./desi";
 import { drawEnemy } from "./enemies";
 import { drawFx, strobeAlpha, type Fx } from "./fx";
 import { label, panel, playerHud, text, type Fonts } from "./hud";
@@ -22,11 +23,38 @@ import {
   drawLevel1ForegroundOverlay,
   drawLevel1Musician,
   drawLevel1Patron,
-  drawLevel1Projectile,
   drawLevel1Prop,
   drawLevel1RoomBackdrop,
   drawWaitressOverhaul,
 } from "./level1Layer";
+import {
+  drawKitchenRatOverhaul,
+  drawLevel2ForegroundOverlay,
+  drawLevel2Prop,
+  drawLevel2RoomBackdrop,
+} from "./level2Layer";
+import {
+  drawLevel3ForegroundOverlay,
+  drawLevel3Prop,
+  drawLevel3RoomBackdrop,
+  drawTenantOverhaul,
+  level3WallParallax,
+} from "./level3Layer";
+import {
+  drawLevel4ForegroundOverlay,
+  drawLevel4Prop,
+  drawLevel4RoomBackdrop,
+  drawPatronEnemyOverhaul,
+} from "./level4Layer";
+import {
+  drawBouncerOverhaul,
+  drawLevel5Dancer,
+  drawLevel5ForegroundOverlay,
+  drawLevel5Patron,
+  drawLevel5Prop,
+  drawLevel5RoomBackdrop,
+} from "./level5Layer";
+import { drawSharedRoomProp, drawStageProjectile } from "./overhaulShared";
 import { ROOM } from "./palette";
 import {
   drawBoothBack,
@@ -135,6 +163,12 @@ export function drawRoom(
   const reduced = g.save.settings.reducedFlashing;
   const animTick = fx.track.animTick;
   const isLevel1Overhaul = L.id === "bertie" && Boolean(overhaul?.["level1-bg-room-wall"]);
+  const isLevel2Overhaul = L.id === "charlie" && Boolean(overhaul?.["level2-bg-room-wall"]);
+  const isLevel3Overhaul = L.id === "desi" && Boolean(overhaul?.["level3-bg-room-wall"]);
+  const isLevel4Overhaul = L.id === "tippi" && Boolean(overhaul?.["level4-bg-room-wall"]);
+  const isLevel5Overhaul = L.id === "bessie" && Boolean(overhaul?.["level5-bg-room-wall"]);
+  const isStageOverhaul =
+    isLevel1Overhaul || isLevel2Overhaul || isLevel3Overhaul || isLevel4Overhaul || isLevel5Overhaul;
 
   ctx.save();
   // Visual yacht deck tilt on Kewpie's Klipper scales with settings.shake (0 when shake OFF; never touches sim!)
@@ -148,39 +182,67 @@ export function drawRoom(
   ctx.fillStyle = ROOM.tileBlack;
   ctx.fillRect(0, 0, 1920, 1080);
 
-  // Layer 0 + Layer 1 straight-on wall + floor backdrop (painted raster layers for Level 1!)
+  // Layer 0 + Layer 1 straight-on wall + floor backdrop (painted raster layers for Levels 1-5!)
   const paintedBg =
-    L.id === "bertie" && drawLevel1RoomBackdrop(ctx, overhaul, L, camY, 47 + room.frame / 1500, animTick, reduced);
+    (L.id === "bertie" && drawLevel1RoomBackdrop(ctx, overhaul, L, camY, 47 + room.frame / 1500, animTick, reduced)) ||
+    (L.id === "charlie" && drawLevel2RoomBackdrop(ctx, overhaul, L, camY, animTick, reduced)) ||
+    (L.id === "desi" && drawLevel3RoomBackdrop(ctx, overhaul, L, camY, animTick, reduced)) ||
+    (L.id === "tippi" && drawLevel4RoomBackdrop(ctx, overhaul, L, camY, animTick, reduced)) ||
+    (L.id === "bessie" && drawLevel5RoomBackdrop(ctx, overhaul, L, camY, animTick, reduced));
   if (!paintedBg) {
     drawRoomBackdrop(ctx, L, A, camY, 47 + room.frame / 1500);
   }
 
-  // Non-bar back-wall lobbers (Desi at roof cornice, Ivy at container tower top)
+  // Non-bar back-wall lobbers (Desi at roof cornice -> animated overhaul sprite; Ivy -> legacy cutout)
   if (L.lobber && L.id !== "bertie") {
     const lob = L.lobber;
-    const throwing = room.lobWind > 0;
-    const bob = Math.sin(time * 0.07) * 3;
-    drawBossCutout(ctx, A, lob.bossId, throwing ? "a" : "b", lob.x, L.wallBase - 120 - camY + bob, 260, throwing ? 0.04 : 0);
+    if (lob.bossId === "desi") {
+      const corniceY = L.wallBase - 120 - camY + level3WallParallax(camY);
+      if (!drawDesiCornice(ctx, overhaul, lob.x, corniceY, 265, room.lobWind, animTick)) {
+        const throwing = room.lobWind > 0;
+        drawBossCutout(ctx, A, lob.bossId, throwing ? "a" : "b", lob.x, L.wallBase - 120 - camY, 260, throwing ? 0.04 : 0);
+      }
+    } else {
+      const throwing = room.lobWind > 0;
+      const bob = Math.sin(time * 0.07) * 3;
+      drawBossCutout(ctx, A, lob.bossId, throwing ? "a" : "b", lob.x, L.wallBase - 120 - camY + bob, 260, throwing ? 0.04 : 0);
+    }
   }
 
-  // Floor hazards
+  const items: Drawable[] = [];
+
+  // Floor hazards (shared puddle/glass from fx-shared across Levels 1-5; Charlie active steam plume Y-sorted!)
   for (const h of room.hazards) {
     const hy = sy(h.y);
     if (hy < -120 || hy > 1200) continue;
     if (h.kind === "puddle") {
-      if (!isLevel1Overhaul || !drawLevel1Prop(ctx, overhaul, "puddle", h.x, hy)) {
+      if (!isStageOverhaul || !drawSharedRoomProp(ctx, overhaul, "puddle", h.x, hy)) {
         drawPuddle(ctx, h.x, hy, h.r, h.r * FLOOR_SY, time);
       }
     } else if (h.kind === "oil") drawOilSlick(ctx, h.x, hy, h.r, h.r * FLOOR_SY);
     else if (h.kind === "glass") {
-      if (!isLevel1Overhaul || !drawLevel1Prop(ctx, overhaul, "glass", h.x, hy)) {
+      if (!isStageOverhaul || !drawSharedRoomProp(ctx, overhaul, "glass", h.x, hy)) {
         drawGlassShards(ctx, h.x, hy, h.r, Math.round(h.x + h.y));
       }
     } else if (h.kind === "wire") drawSparkWire(ctx, h.x, hy, h.r, time, reduced);
-    else if (h.kind === "steam") drawSteamVent(ctx, h.x, hy, h.r, isSteamActive(h, room.frame), isSteamWarning(h, room.frame), time);
+    else if (h.kind === "steam") {
+      const active = isSteamActive(h, room.frame);
+      const warning = isSteamWarning(h, room.frame);
+      if (isLevel2Overhaul && drawLevel2Prop(ctx, overhaul, "steamGrate", h.x, hy, { r: h.r, active, warning, animTick, reducedFlashing: reduced })) {
+        if (active) {
+          items.push({
+            y: h.y,
+            draw: () => {
+              drawLevel2Prop(ctx, overhaul, "steamPlume", h.x, hy, { r: h.r, animTick, reducedFlashing: reduced });
+            },
+          });
+        }
+      } else {
+        drawSteamVent(ctx, h.x, hy, h.r, active, warning, time);
+      }
+    }
   }
 
-  const items: Drawable[] = [];
   const p = room.player;
 
   for (const o of L.obstacles) {
@@ -191,19 +253,24 @@ export function drawRoom(
         draw: () => {
           const x = o.x;
           const y = sy(o.y);
-          if (!isLevel1Overhaul || !drawLevel1Prop(ctx, overhaul, "tableBack", x, y)) {
-            drawTableBack(ctx, x, y);
-          }
+          const drewBack =
+            (isLevel1Overhaul && drawLevel1Prop(ctx, overhaul, "tableBack", x, y)) ||
+            (isLevel5Overhaul && drawLevel5Prop(ctx, overhaul, "tableBack", x, y));
+          if (!drewBack) drawTableBack(ctx, x, y);
           const pats = o.patrons ?? [];
           pats.forEach((v, i) => {
             const px = pats.length === 1 ? x : x + (i === 0 ? -36 : 36);
-            if (!isLevel1Overhaul || !drawLevel1Patron(ctx, overhaul, px, y - 56, v, animTick, p.x > px)) {
-              drawPatronBust(ctx, px, y - 56, v, 0.95, time, p.x > px ? 1 : -1);
-            }
+            const drewPat =
+              (isLevel1Overhaul && drawLevel1Patron(ctx, overhaul, px, y - 56, v, animTick, p.x > px)) ||
+              (isLevel5Overhaul && drawLevel5Patron(ctx, overhaul, px, y - 56, v, animTick, p.x > px));
+            if (!drewPat) drawPatronBust(ctx, px, y - 56, v, 0.95, time, p.x > px ? 1 : -1);
           });
-          if (!isLevel1Overhaul || !drawLevel1Prop(ctx, overhaul, "tableFront", x, y, { animTick, seed: Math.round(o.x / 10) })) {
-            drawTableFront(ctx, x, y, time, Math.round(o.x / 10));
-          }
+          const drewFront =
+            (isLevel1Overhaul &&
+              drawLevel1Prop(ctx, overhaul, "tableFront", x, y, { animTick, seed: Math.round(o.x / 10), reducedFlashing: reduced })) ||
+            (isLevel5Overhaul &&
+              drawLevel5Prop(ctx, overhaul, "tableFront", x, y, { animTick, seed: Math.round(o.x / 10), reducedFlashing: reduced }));
+          if (!drewFront) drawTableFront(ctx, x, y, time, Math.round(o.x / 10));
         },
       });
     } else if (o.kind === "stool") {
@@ -230,6 +297,8 @@ export function drawRoom(
           const bottom = sy(o.y + (o.h ?? 0));
           if (isLevel1Overhaul && drawLevel1Prop(ctx, overhaul, "booth", o.x + 6, bottom, { w: (o.w ?? 0) - 12 })) {
             (o.patrons ?? []).forEach((v, i) => drawLevel1Patron(ctx, overhaul, o.x + 56 + i * 56, bottom - 68, v, animTick, true));
+          } else if (isLevel4Overhaul && drawLevel4Prop(ctx, overhaul, "booth", o.x, bottom, { w: o.w ?? 155 })) {
+            /* painted crimson velvet cabaret lounge */
           } else {
             drawBoothBack(ctx, o.x + 6, top, (o.w ?? 0) - 12, 0);
             (o.patrons ?? []).forEach((v, i) => drawPatronBust(ctx, o.x + 52 + i * 62, bottom - 74, v, 0.9, time, 1));
@@ -285,19 +354,76 @@ export function drawRoom(
         },
       });
     } else if (o.kind === "dumpster") {
-      items.push({ y: o.y + (o.h ?? 0), draw: () => drawDumpster(ctx, o.x, sy(o.y + (o.h ?? 0)), o.w ?? 0, (o.h ?? 0) * FLOOR_SY) });
+      items.push({
+        y: o.y + (o.h ?? 0),
+        draw: () => {
+          const dy = sy(o.y + (o.h ?? 0));
+          const dh = (o.h ?? 0) * FLOOR_SY;
+          if (!isLevel2Overhaul || !drawLevel2Prop(ctx, overhaul, "dumpster", o.x, dy, { w: o.w ?? 0, h: dh })) {
+            drawDumpster(ctx, o.x, dy, o.w ?? 0, dh);
+          }
+        },
+      });
     } else if (o.kind === "boxStack") {
-      items.push({ y: o.y, draw: () => drawBoxStack(ctx, o.x, sy(o.y), o.r ?? 50) });
+      items.push({
+        y: o.y,
+        draw: () => {
+          if (!isLevel2Overhaul || !drawLevel2Prop(ctx, overhaul, "boxStack", o.x, sy(o.y), { r: o.r ?? 50 })) {
+            drawBoxStack(ctx, o.x, sy(o.y), o.r ?? 50);
+          }
+        },
+      });
     } else if (o.kind === "railing") {
-      if ((o.h ?? 0) < 400) items.push({ y: o.y + (o.h ?? 0), draw: () => drawRailing(ctx, o.x, sy(o.y + (o.h ?? 0)), o.w ?? 0) });
+      if ((o.h ?? 0) < 400) {
+        items.push({
+          y: o.y + (o.h ?? 0),
+          draw: () => {
+            const ry = sy(o.y + (o.h ?? 0));
+            if (!isLevel3Overhaul || !drawLevel3Prop(ctx, overhaul, "railing", o.x, ry, { w: o.w ?? 0 })) {
+              drawRailing(ctx, o.x, ry, o.w ?? 0);
+            }
+          },
+        });
+      }
     } else if (o.kind === "cage") {
-      items.push({ y: o.y + (o.h ?? 0), draw: () => drawCage(ctx, o.x, sy(o.y + (o.h ?? 0)), o.w ?? 0, (o.h ?? 0) * FLOOR_SY) });
+      items.push({
+        y: o.y + (o.h ?? 0),
+        draw: () => {
+          const cy = sy(o.y + (o.h ?? 0));
+          const ch = (o.h ?? 0) * FLOOR_SY;
+          if (!isLevel4Overhaul || !drawLevel4Prop(ctx, overhaul, "cage", o.x, cy, { w: o.w ?? 0, h: ch })) {
+            drawCage(ctx, o.x, cy, o.w ?? 0, ch);
+          }
+        },
+      });
     } else if (o.kind === "pole") {
-      items.push({ y: o.y, draw: () => drawPole(ctx, o.x, sy(o.y)) });
+      items.push({
+        y: o.y,
+        draw: () => {
+          if (!isLevel4Overhaul || !drawLevel4Prop(ctx, overhaul, "pole", o.x, sy(o.y))) {
+            drawPole(ctx, o.x, sy(o.y));
+          }
+        },
+      });
     } else if (o.kind === "pillar") {
-      items.push({ y: o.y, draw: () => drawPillar(ctx, o.x, sy(o.y), o.r ?? 50) });
+      items.push({
+        y: o.y,
+        draw: () => {
+          if (!isLevel5Overhaul || !drawLevel5Prop(ctx, overhaul, "pillar", o.x, sy(o.y), { r: o.r ?? 50 })) {
+            drawPillar(ctx, o.x, sy(o.y), o.r ?? 50);
+          }
+        },
+      });
     } else if (o.kind === "velvetRope") {
-      items.push({ y: o.y + (o.h ?? 0), draw: () => drawVelvetRope(ctx, o.x, sy(o.y + (o.h ?? 0) / 2), o.w ?? 0) });
+      items.push({
+        y: o.y + (o.h ?? 0),
+        draw: () => {
+          const ry = sy(o.y + (o.h ?? 0) / 2);
+          if (!isLevel5Overhaul || !drawLevel5Prop(ctx, overhaul, "velvetRope", o.x, ry, { w: o.w ?? 0 })) {
+            drawVelvetRope(ctx, o.x, ry, o.w ?? 0);
+          }
+        },
+      });
     } else if (o.kind === "carWreck") {
       items.push({ y: o.y + (o.h ?? 0), draw: () => drawCarWreck(ctx, o.x, sy(o.y + (o.h ?? 0)), o.w ?? 0, (o.h ?? 0) * FLOOR_SY) });
     } else if (o.kind === "tireStack") {
@@ -317,7 +443,10 @@ export function drawRoom(
     items.push({
       y: d.y,
       draw: () => {
-        if (!isLevel1Overhaul || !drawLevel1Dancer(ctx, overhaul, d.x, sy(d.y), d.phase, 195, animTick)) {
+        const drew =
+          (isLevel1Overhaul && drawLevel1Dancer(ctx, overhaul, d.x, sy(d.y), d.phase, 195, animTick)) ||
+          (isLevel5Overhaul && drawLevel5Dancer(ctx, overhaul, d.x, sy(d.y), d.phase, 195, animTick));
+        if (!drew) {
           drawCouple(ctx, d.x, sy(d.y), d.phase, 190, time);
         }
       },
@@ -331,11 +460,11 @@ export function drawRoom(
         const bob = Math.sin(animTick * 0.1 + k.id) * 4;
         contactShadow(ctx, k.x, sy(k.y), 24, 7);
         if (k.kind === "pie") {
-          if (!isLevel1Overhaul || !drawLevel1Prop(ctx, overhaul, "pie", k.x, sy(k.y, 18) + bob)) {
+          if (!isStageOverhaul || !drawSharedRoomProp(ctx, overhaul, "pie", k.x, sy(k.y, 18) + bob)) {
             drawPie(ctx, k.x, sy(k.y, 18) + bob, 1);
           }
         } else {
-          if (!isLevel1Overhaul || !drawLevel1Prop(ctx, overhaul, "hotdog", k.x, sy(k.y, 18) + bob)) {
+          if (!isStageOverhaul || !drawSharedRoomProp(ctx, overhaul, "hotdog", k.x, sy(k.y, 18) + bob)) {
             drawHotdog(ctx, k.x, sy(k.y, 18) + bob, 1);
           }
         }
@@ -371,20 +500,24 @@ export function drawRoom(
         ctx.save();
         if (e.state === "ko") ctx.globalAlpha = Math.max(0, 1 - e.sf / 50);
         const recoilDir: 1 | -1 = e.vx >= 0 ? 1 : -1;
-        const drewOverhaulWaitress =
-          e.kind === "waitress" &&
-          drawWaitressOverhaul(ctx, overhaul, x, y, {
-            view: look.view,
-            dir: look.dir,
-            pose,
-            walkT: e.walkT,
-            sf: e.sf,
-            animTick: animTick + e.id * 11,
-            height: def.height,
-            hitFlash: e.hitFlash,
-            reducedFlashing: reduced,
-          });
-        if (!drewOverhaulWaitress) {
+        const commonEnemyOpts = {
+          view: look.view,
+          dir: look.dir,
+          pose,
+          walkT: e.walkT,
+          sf: e.sf,
+          animTick: animTick + e.id * 11,
+          height: def.height,
+          hitFlash: e.hitFlash,
+          reducedFlashing: reduced,
+        };
+        const drewOverhaulEnemy =
+          (e.kind === "waitress" && drawWaitressOverhaul(ctx, overhaul, x, y, commonEnemyOpts)) ||
+          (e.kind === "kitchen" && drawKitchenRatOverhaul(ctx, overhaul, x, y, commonEnemyOpts)) ||
+          (e.kind === "tenant" && drawTenantOverhaul(ctx, overhaul, x, y, { ...commonEnemyOpts, id: e.id })) ||
+          (e.kind === "patron" && drawPatronEnemyOverhaul(ctx, overhaul, x, y, commonEnemyOpts)) ||
+          (e.kind === "bouncer" && drawBouncerOverhaul(ctx, overhaul, x, y, commonEnemyOpts));
+        if (!drewOverhaulEnemy) {
           drawEnemy(ctx, x, y, {
             kind: e.kind,
             id: e.id,
@@ -481,7 +614,7 @@ export function drawRoom(
       }
       ctx.restore();
       if (room.towel.phase === "holding" && room.towel.heldKind) {
-        if (!drawLevel1Projectile(ctx, overhaul, room.towel.heldKind, x, y - SONNY_H - 30, 0, 1, animTick)) {
+        if (!drawStageProjectile(ctx, overhaul, L.id, room.towel.heldKind, x, y - SONNY_H - 30, 0, 1, animTick, false, reduced)) {
           drawProjectile(ctx, A, room.towel.heldKind, x, y - SONNY_H - 30, 0, 1);
         }
       }
@@ -493,7 +626,7 @@ export function drawRoom(
       y: pr.y,
       draw: () => {
         contactShadow(ctx, pr.x, sy(pr.y), 18 * Math.max(0.4, 1 - pr.z / 400), 6);
-        if (!drawLevel1Projectile(ctx, overhaul, pr.kind, pr.x, sy(pr.y, pr.z + 40), pr.spin, 1, animTick)) {
+        if (!drawStageProjectile(ctx, overhaul, L.id, pr.kind, pr.x, sy(pr.y, pr.z + 40), pr.spin, 1, animTick, pr.catchable, reduced)) {
           drawProjectile(ctx, A, pr.kind, pr.x, sy(pr.y, pr.z + 40), pr.spin, 1);
         }
       },
@@ -503,11 +636,11 @@ export function drawRoom(
   items.sort((a, b) => a.y - b.y);
   for (const it of items) it.draw();
 
-  // Level 5 Bessie's Ballroom: capped flat-cel gel light pools (<= 0.16 alpha, <= 1.25 Hz or static 0 Hz when reducedFlashing ON)
+  // Level 5 Bessie's Ballroom: capped flat-cel gel light pools (<= 0.16 alpha, <= 1.25 Hz on animTick so freezes on pause, static 0 Hz when reducedFlashing ON)
   if (L.strobe) {
-    const a = strobeAlpha(time, reduced);
+    const a = strobeAlpha(animTick, reduced);
     const cols = ["rgba(148,72,216,", "rgba(242,193,78,", "rgba(110,206,204,"];
-    const shift = reduced ? 0 : Math.floor(time / 48) % 3;
+    const shift = reduced ? 0 : Math.floor(animTick / 48) % 3;
     ctx.save();
     for (let i = 0; i < 3; i++) {
       const cx = 360 + i * 600;
@@ -553,13 +686,21 @@ export function drawRoom(
       ctx.fillStyle = "rgba(14,18,34,0.38)";
       ctx.fillRect(0, 0, 1920, 1080);
     }
-  } else if (!isLevel1Overhaul || !g.save.settings.filmGrain) {
+  } else if (!isStageOverhaul || !g.save.settings.filmGrain) {
     drawRoomVignette(ctx, L.id === "bertie" || L.id === "kewpie");
   }
 
-  // Layer 2 (Near Foreground Overlay): cropped silhouetted corners + drifting smoke wisps (Level 1 parallax!)
+  // Layer 2 (Near Foreground Overlay): cropped silhouetted corners & atmosphere across Levels 1-5
   if (isLevel1Overhaul) {
     drawLevel1ForegroundOverlay(ctx, overhaul, animTick, 0, camY);
+  } else if (isLevel2Overhaul) {
+    drawLevel2ForegroundOverlay(ctx, overhaul, animTick, 0, camY);
+  } else if (isLevel3Overhaul) {
+    drawLevel3ForegroundOverlay(ctx, overhaul, animTick, 0, camY);
+  } else if (isLevel4Overhaul) {
+    drawLevel4ForegroundOverlay(ctx, overhaul, 0, camY);
+  } else if (isLevel5Overhaul) {
+    drawLevel5ForegroundOverlay(ctx, overhaul, 0, camY);
   }
 
   // Draw crisp enemy eye glints (in dark wharf) & attack telegraphs AFTER lighting/darkness so always 100% readable!

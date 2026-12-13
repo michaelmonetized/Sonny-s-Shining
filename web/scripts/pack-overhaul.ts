@@ -41,6 +41,8 @@ interface ExtractSpec {
   refH?: number;
   /** Strip translucent outer pink/magenta glow halos up to dark ink outlines (e.g. lamp glow, dash ghosting) */
   stripHalo?: boolean;
+  /** Optional max width cap (px) keeping wide combat sprites <= 620px for 640x640 hit-flash scratch while preserving apparent scale via refH */
+  maxW?: number;
 }
 
 function gridBox(cols: number, rows: number, col: number, row: number, padX = 0.004, padY = 0.004): [number, number, number, number] {
@@ -410,15 +412,27 @@ async function extractSprite(spec: ExtractSpec): Promise<CutSprite> {
   x1 = Math.min(cw - 1, x1 + 1);
   y1 = Math.min(ch - 1, y1 + 1);
 
+  const trimW = x1 - x0 + 1;
+  const trimH = y1 - y0 + 1;
   let pipe = sharp(rgba, { raw: { width: cw, height: ch, channels: 4 } }).extract({
     left: x0,
     top: y0,
-    width: x1 - x0 + 1,
-    height: y1 - y0 + 1,
+    width: trimW,
+    height: trimH,
   });
   if (spec.flipX) pipe = pipe.flop();
+  let effectiveH = spec.targetH;
+  let effectiveRefH = spec.refH ?? spec.targetH;
+  if (spec.maxW) {
+    const estW = Math.round((trimW * spec.targetH) / Math.max(1, trimH));
+    if (estW > spec.maxW) {
+      const k = spec.maxW / estW;
+      effectiveH = Math.max(16, Math.round(spec.targetH * k));
+      effectiveRefH = Math.max(16, Math.round(effectiveRefH * k));
+    }
+  }
   const resized = await pipe
-    .resize({ height: spec.targetH, kernel: "lanczos3" })
+    .resize({ height: effectiveH, kernel: "lanczos3" })
     .ensureAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true });
@@ -482,7 +496,7 @@ async function extractSprite(spec: ExtractSpec): Promise<CutSprite> {
     buf: pngBuf,
     w: rw,
     h: rh,
-    refH: spec.refH ?? spec.targetH,
+    refH: effectiveRefH,
     pivotX,
     pivotY,
   };
@@ -791,7 +805,8 @@ const level1ActorSpecs: ExtractSpec[] = [
   { id: "musician_drums", src: "level1_crowd_sheet.png", box: gridBox(4, 2, 3, 1), chroma: "magenta", targetH: 240, pivot: "sole" },
 ];
 
-// 5. Level 1 Painted Props, Pickups, Barfront & Layer 2 Cropped Edge Foreground Silhouettes
+// 5. Level 1 Painted Props, Barfront & Layer 2 Cropped Edge Foreground Silhouettes
+// (Shared pickups/hazards prop_puddle/prop_glass/prop_hotdog/prop_pie live in fx-shared for all stages 1-5!)
 const level1PropSpecs: ExtractSpec[] = [
   { id: "prop_table", src: "level1_props_sheet.png", box: gridBox(4, 2, 0, 0), chroma: "magenta", targetH: 185, pivot: "sole", stripHalo: true },
   { id: "prop_chairs", src: "level1_props_sheet.png", box: gridBox(4, 2, 1, 0), chroma: "magenta", targetH: 180, pivot: "sole" },
@@ -799,18 +814,19 @@ const level1PropSpecs: ExtractSpec[] = [
   { id: "prop_stool", src: "level1_props_sheet.png", box: gridBox(4, 2, 3, 0), chroma: "magenta", targetH: 120, pivot: "sole" },
   { id: "prop_plant", src: "level1_props_sheet.png", box: [0.005, 0.505, 0.245, 0.995], chroma: "magenta", targetH: 220, pivot: "sole" },
   { id: "prop_stage", src: "level1_props_sheet.png", box: [0.245, 0.505, 0.50, 0.995], chroma: "magenta", targetH: 300, pivot: "sole" },
+  // Bar counter front & Layer 2 dark silhouetted foreground corners (targetH=300 saves ~2.2 MB RGBA while staying >1:1 at height=255!)
+  { id: "prop_barfront", src: "level1_fg_and_barfront.png", box: [0.005, 0.02, 0.495, 0.49], chroma: "magenta", targetH: 280, pivot: "sole" },
+  { id: "fg_left", src: "level1_fg_and_barfront.png", box: [0.505, 0.005, 0.995, 0.495], chroma: "magenta", targetH: 300, pivot: "bottomLeft" },
+  { id: "fg_right", src: "level1_fg_and_barfront.png", box: [0.005, 0.505, 0.495, 0.995], chroma: "magenta", targetH: 300, pivot: "bottomRight" },
+];
+
+// 6. Shared FX, Shared Pickups/Hazards, Shared Projectiles & Smoke Wisps
+const fxSharedSpecs: ExtractSpec[] = [
+  // Shared Room Pickups & Floor Hazards (available across Levels 1-5 even after Stage 1 LRU eviction!)
   { id: "prop_puddle", src: "level1_props_sheet.png", box: [0.502, 0.52, 0.642, 0.98], chroma: "magenta", targetH: 80, pivot: "center", keepSmall: true },
   { id: "prop_glass", src: "level1_props_sheet.png", box: [0.644, 0.52, 0.748, 0.98], chroma: "magenta", targetH: 90, pivot: "center", keepSmall: true },
   { id: "prop_hotdog", src: "level1_props_sheet.png", box: [0.752, 0.52, 0.872, 0.98], chroma: "magenta", targetH: 96, pivot: "center" },
   { id: "prop_pie", src: "level1_props_sheet.png", box: [0.874, 0.52, 0.995, 0.98], chroma: "magenta", targetH: 108, pivot: "center", keepSmall: true },
-  // Bar counter front & Layer 2 dark silhouetted foreground corners (cropped edge sprites!)
-  { id: "prop_barfront", src: "level1_fg_and_barfront.png", box: [0.005, 0.02, 0.495, 0.49], chroma: "magenta", targetH: 280, pivot: "sole" },
-  { id: "fg_left", src: "level1_fg_and_barfront.png", box: [0.505, 0.005, 0.995, 0.495], chroma: "magenta", targetH: 480, pivot: "bottomLeft" },
-  { id: "fg_right", src: "level1_fg_and_barfront.png", box: [0.005, 0.505, 0.495, 0.995], chroma: "magenta", targetH: 480, pivot: "bottomRight" },
-];
-
-// 6. Shared FX & Projectiles & Smoke Wisps
-const fxSharedSpecs: ExtractSpec[] = [
   // 4 distinct muzzle flashes (all pointing cleanly right; col 3 flipped!)
   { id: "fx_muzzle_0", src: "fx_muzzle_hit_dust.png", box: gridBox(4, 2, 0, 0), chroma: "magenta", targetH: 180, pivot: "center" },
   { id: "fx_muzzle_1", src: "fx_muzzle_hit_dust.png", box: gridBox(4, 2, 1, 0), chroma: "magenta", targetH: 180, pivot: "center" },
@@ -971,21 +987,566 @@ const bossArenaBuf = await sharp(join(GEN, "level1_bg_boss_arena.png"))
   .toBuffer();
 atlases["level1-bg-boss"] = await packOpaqueImage("level1-bg-boss", bossArenaBuf);
 
-// Budget & Mobile RAM report
-let totalBytes = 0;
-let totalRgbaBytes = 0;
+/* ================================================================ LEVELS 2-5 ATLASES */
+
+// Periodic multi-octave 2D value-noise helper shared across seamless gouache floor & brick bakers
+function makePeriodicNoise(W: number, H: number) {
+  const hash2 = (ix: number, iy: number, seed: number): number => {
+    let h = ((ix * 374761393 + iy * 668265263 + seed * 1442695041) | 0) >>> 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+    return ((h ^ (h >>> 16)) & 0xffff) / 65535 - 0.5;
+  };
+  const noise = (x: number, y: number, px: number, py: number, seed: number): number => {
+    const fx = (x / W) * px;
+    const fy = (y / H) * py;
+    const x0 = Math.floor(fx);
+    const y0 = Math.floor(fy);
+    const tx = fx - x0;
+    const ty = fy - y0;
+    const sx = tx * tx * (3 - 2 * tx);
+    const sy = ty * ty * (3 - 2 * ty);
+    const ix0 = ((x0 % px) + px) % px;
+    const ix1 = (ix0 + 1) % px;
+    const iy0 = ((y0 % py) + py) % py;
+    const iy1 = (iy0 + 1) % py;
+    const a = hash2(ix0, iy0, seed);
+    const b = hash2(ix1, iy0, seed);
+    const c = hash2(ix0, iy1, seed);
+    const d = hash2(ix1, iy1, seed);
+    return (a * (1 - sx) + b * sx) * (1 - sy) + (c * (1 - sx) + d * sx) * sy;
+  };
+  return { hash2, noise };
+}
+
+/** Level 2: seamless 1920x480 wet moonlit alley cobblestones with warm center tungsten pool. */
+async function bakeLevel2CobblesFloor(): Promise<Buffer> {
+  const W = 1920;
+  const H = 480;
+  const { hash2, noise } = makePeriodicNoise(W, H);
+  const raw = Buffer.alloc(W * H * 3);
+  const rowH = 40;
+  const colW = 80;
+  for (let y = 0; y < H; y++) {
+    const row = Math.floor(y / rowH);
+    const ly = y % rowH;
+    const xShift = (row % 2) * (colW / 2);
+    for (let x = 0; x < W; x++) {
+      const sx = (x + xShift) % W;
+      const col = Math.floor(sx / colW);
+      const lx = sx % colW;
+      const brush =
+        noise(x, y, 32, 16, 201) * 20 +
+        noise(x, y, 96, 36, 211) * 11 +
+        noise(x, y, 240, 80, 223) * 6;
+      const wob = Math.round(noise(x, y, 96, 48, 227) * 1.8);
+      const mortar = lx + wob <= 2 || lx + wob >= colW - 2 || ly + wob <= 2 || ly + wob >= rowH - 2;
+      const stoneVar = hash2(col, row, 229) * 24;
+      const centerDist = Math.abs(x - 960) / 960;
+      const moonWarm = Math.max(0, 1 - centerDist * centerDist * 1.25);
+      const wetSpec = ly > 3 && ly < 11 && lx > 6 && lx < colW - 8 ? 14 : 0;
+
+      let r: number;
+      let g: number;
+      let b: number;
+      if (mortar) {
+        r = 22 + brush * 0.2;
+        g = 25 + brush * 0.2;
+        b = 34 + brush * 0.25;
+      } else {
+        const base = 60 + stoneVar + brush * 0.7 + wetSpec;
+        r = base * 0.92 + moonWarm * 22;
+        g = base * 0.98 + moonWarm * 17;
+        b = base * 1.18 + moonWarm * 4;
+      }
+      const idx = (y * W + x) * 3;
+      raw[idx] = Math.max(12, Math.min(230, Math.round(r)));
+      raw[idx + 1] = Math.max(14, Math.min(228, Math.round(g)));
+      raw[idx + 2] = Math.max(18, Math.min(238, Math.round(b)));
+    }
+  }
+  return sharp(raw, { raw: { width: W, height: H, channels: 3 } }).png().toBuffer();
+}
+
+/** Level 3: seamless 1920x480 painted wrought-iron fire-escape grating over moonlit shadow. */
+async function bakeLevel3GratingFloor(): Promise<Buffer> {
+  const W = 1920;
+  const H = 480;
+  const { noise } = makePeriodicNoise(W, H);
+  const raw = Buffer.alloc(W * H * 3);
+  for (let y = 0; y < H; y++) {
+    const gy = y % 24;
+    const isHBar = gy < 5 || gy === 12;
+    for (let x = 0; x < W; x++) {
+      const gx = x % 48;
+      const isVBar = gx < 6 || (gx >= 23 && gx <= 26);
+      const brush = noise(x, y, 48, 24, 307) * 14 + noise(x, y, 160, 64, 311) * 7;
+      const centerGlow = 1 - Math.pow((x - 960) / 960, 2) * 0.25;
+      let r: number;
+      let g: number;
+      let b: number;
+      if (isHBar || isVBar) {
+        const hi = gy === 1 || gx === 1 ? 18 : 0;
+        r = (58 + hi + brush * 0.5) * centerGlow;
+        g = (65 + hi + brush * 0.5) * centerGlow;
+        b = (78 + hi + brush * 0.6) * centerGlow;
+      } else {
+        // Deep blue-slate moonlit shadow beneath iron slats
+        r = 24 + brush * 0.3;
+        g = 29 + brush * 0.3;
+        b = 42 + brush * 0.4;
+      }
+      const idx = (y * W + x) * 3;
+      raw[idx] = Math.max(10, Math.min(180, Math.round(r)));
+      raw[idx + 1] = Math.max(12, Math.min(185, Math.round(g)));
+      raw[idx + 2] = Math.max(18, Math.min(205, Math.round(b)));
+    }
+  }
+  return sharp(raw, { raw: { width: W, height: H, channels: 3 } }).png().toBuffer();
+}
+
+/** Level 3: standalone seamless 640x180 painted brownstone brick tile for interior switchback void bands (zero atlas bleed!). */
+async function bakeLevel3BrickTile(): Promise<Buffer> {
+  const W = 640;
+  const H = 180;
+  const { hash2, noise } = makePeriodicNoise(W, H);
+  const raw = Buffer.alloc(W * H * 3);
+  const bh = 30;
+  const bw = 80;
+  for (let y = 0; y < H; y++) {
+    const row = Math.floor(y / bh);
+    const ly = y % bh;
+    const xOff = (row % 2) * (bw / 2);
+    for (let x = 0; x < W; x++) {
+      const sx = (x + xOff) % W;
+      const col = Math.floor(sx / bw);
+      const lx = sx % bw;
+      const brush = noise(x, y, 16, 8, 353) * 18 + noise(x, y, 64, 24, 359) * 10;
+      const mortar = lx <= 2 || ly <= 2;
+      const tint = hash2(col, row, 367) * 26;
+      let r: number;
+      let g: number;
+      let b: number;
+      if (mortar) {
+        r = 44 + brush * 0.25;
+        g = 28 + brush * 0.2;
+        b = 22 + brush * 0.2;
+      } else {
+        r = 122 + tint + brush * 0.7;
+        g = 68 + tint * 0.6 + brush * 0.45;
+        b = 48 + tint * 0.4 + brush * 0.35;
+      }
+      const idx = (y * W + x) * 3;
+      raw[idx] = Math.max(18, Math.min(210, Math.round(r)));
+      raw[idx + 1] = Math.max(12, Math.min(150, Math.round(g)));
+      raw[idx + 2] = Math.max(10, Math.min(120, Math.round(b)));
+    }
+  }
+  return sharp(raw, { raw: { width: W, height: H, channels: 3 } }).png().toBuffer();
+}
+
+/** Level 4: seamless 1920x480 lacquered crimson-mahogany cabaret dancefloor planks with warm central spotlight sheen. */
+async function bakeLevel4CabaretFloor(): Promise<Buffer> {
+  const W = 1920;
+  const H = 480;
+  const { hash2, noise } = makePeriodicNoise(W, H);
+  const raw = Buffer.alloc(W * H * 3);
+  const plankH = 40;
+  const plankW = 240;
+  for (let y = 0; y < H; y++) {
+    const row = Math.floor(y / plankH);
+    const ly = y % plankH;
+    const xOff = (row % 2) * 120;
+    for (let x = 0; x < W; x++) {
+      const sx = (x + xOff) % W;
+      const col = Math.floor(sx / plankW);
+      const lx = sx % plankW;
+      const grain = noise(x, y, 16, 48, 401) * 18 + noise(x, y, 48, 120, 409) * 10;
+      const seam = ly <= 1 || lx <= 1;
+      const pVar = hash2(col, row, 419) * 20;
+      const cd = Math.abs(x - 960) / 960;
+      const spot = 1 - cd * cd * 0.42;
+      let r: number;
+      let g: number;
+      let b: number;
+      if (seam) {
+        r = 28;
+        g = 11;
+        b = 14;
+      } else {
+        r = (118 + pVar + grain) * (0.78 + spot * 0.44);
+        g = (42 + pVar * 0.45 + grain * 0.4) * (0.72 + spot * 0.42);
+        b = (48 + pVar * 0.4 + grain * 0.35) * (0.72 + spot * 0.35);
+      }
+      const idx = (y * W + x) * 3;
+      raw[idx] = Math.max(12, Math.min(220, Math.round(r)));
+      raw[idx + 1] = Math.max(6, Math.min(130, Math.round(g)));
+      raw[idx + 2] = Math.max(8, Math.min(120, Math.round(b)));
+    }
+  }
+  return sharp(raw, { raw: { width: W, height: H, channels: 3 } }).png().toBuffer();
+}
+
+/** Level 5: seamless 1920x480 Art Deco royal-plum & midnight-violet checkered ballroom floor with subtle brass grout. */
+async function bakeLevel5BallroomFloor(): Promise<Buffer> {
+  const W = 1920;
+  const H = 480;
+  const { hash2, noise } = makePeriodicNoise(W, H);
+  const raw = Buffer.alloc(W * H * 3);
+  const tile = 120;
+  for (let y = 0; y < H; y++) {
+    const ty = Math.floor(y / tile);
+    const ly = y % tile;
+    for (let x = 0; x < W; x++) {
+      const tx = Math.floor(x / tile);
+      const lx = x % tile;
+      const isLight = (tx + ty) % 2 === 0;
+      const brush = noise(x, y, 24, 12, 503) * 20 + noise(x, y, 72, 28, 509) * 11 + noise(x, y, 200, 80, 521) * 5;
+      const wob = Math.round(noise(x, y, 96, 48, 523) * 1.4);
+      const seam = lx + wob <= 1 || lx + wob >= tile - 2 || ly + wob <= 1 || ly + wob >= tile - 2;
+      const cd = Math.abs(x - 960) / 960;
+      const pool = 1 - cd * cd * 0.32;
+      const tTint = hash2(tx, ty, 541) * 14;
+      let r: number;
+      let g: number;
+      let b: number;
+      if (seam) {
+        r = 74 * pool;
+        g = 56 * pool;
+        b = 42 * pool;
+      } else if (isLight) {
+        const sc = brush + tTint;
+        r = (118 + sc) * pool;
+        g = (76 + sc * 0.75) * pool;
+        b = (154 + sc * 0.95) * pool;
+      } else {
+        const sc = brush * 0.55 + tTint * 0.4;
+        r = (42 + sc) * (0.85 + pool * 0.22);
+        g = (28 + sc * 0.7) * (0.85 + pool * 0.22);
+        b = (64 + sc * 0.95) * (0.85 + pool * 0.22);
+      }
+      const idx = (y * W + x) * 3;
+      raw[idx] = Math.max(12, Math.min(220, Math.round(r)));
+      raw[idx + 1] = Math.max(10, Math.min(185, Math.round(g)));
+      raw[idx + 2] = Math.max(18, Math.min(235, Math.round(b)));
+    }
+  }
+  return sharp(raw, { raw: { width: W, height: H, channels: 3 } }).png().toBuffer();
+}
+
+// --- LEVEL 2: CHARLIE'S CRACKING CANTINA ---
+const CHARLIE_H = 360;
+const charlieSpecs: ExtractSpec[] = [
+  // Idle & Taunt (Row 1 of charlie_boss_idle_windup — natively faces LEFT!)
+  { id: "charlie_idle_0", src: "charlie_boss_idle_windup.png", box: gridBox(4, 2, 0, 0), chroma: "magenta", targetH: CHARLIE_H, maxW: 540, pivot: "sole" },
+  { id: "charlie_idle_1", src: "charlie_boss_idle_windup.png", box: gridBox(4, 2, 1, 0), chroma: "magenta", targetH: Math.round(CHARLIE_H * 0.92), refH: CHARLIE_H, maxW: 540, pivot: "sole" },
+  { id: "charlie_idle_2", src: "charlie_boss_idle_windup.png", box: gridBox(4, 2, 2, 0), chroma: "magenta", targetH: CHARLIE_H, maxW: 540, pivot: "sole" },
+  { id: "charlie_idle_3", src: "charlie_boss_idle_windup.png", box: gridBox(4, 2, 3, 0), chroma: "magenta", targetH: CHARLIE_H, maxW: 540, pivot: "sole" },
+  // Skillet juggle windups + low foaming scuttle-charge/wave crouch (Row 2 -> flipX: true to face LEFT cleanly!)
+  { id: "charlie_windup_0", src: "charlie_boss_idle_windup.png", box: gridBox(4, 2, 0, 1), chroma: "magenta", targetH: CHARLIE_H, maxW: 540, pivot: "sole", flipX: true },
+  { id: "charlie_windup_1", src: "charlie_boss_idle_windup.png", box: gridBox(4, 2, 1, 1), chroma: "magenta", targetH: CHARLIE_H, maxW: 540, pivot: "sole", flipX: true },
+  { id: "charlie_charge_wind_0", src: "charlie_boss_idle_windup.png", box: gridBox(4, 2, 2, 1), chroma: "magenta", targetH: Math.round(CHARLIE_H * 0.80), refH: CHARLIE_H, maxW: 540, pivot: "sole", flipX: true },
+  { id: "charlie_charge_wind_1", src: "charlie_boss_idle_windup.png", box: gridBox(4, 2, 3, 1), chroma: "magenta", targetH: Math.round(CHARLIE_H * 0.78), refH: CHARLIE_H, maxW: 540, pivot: "sole", flipX: true, keepSmall: true },
+  // Active Attacks, Reactions & Stock-Pot Fatality (charlie_boss_attacks_reactions -> flipX: true so all face LEFT!)
+  { id: "charlie_throw", src: "charlie_boss_attacks_reactions.png", box: gridBox(4, 2, 0, 0), chroma: "magenta", targetH: CHARLIE_H, maxW: 540, pivot: "sole", flipX: true },
+  { id: "charlie_charge_0", src: "charlie_boss_attacks_reactions.png", box: gridBox(4, 2, 1, 0), chroma: "magenta", targetH: Math.round(CHARLIE_H * 0.76), refH: CHARLIE_H, maxW: 560, pivot: "sole", flipX: true, keepSmall: true },
+  { id: "charlie_charge_1", src: "charlie_boss_attacks_reactions.png", box: gridBox(4, 2, 2, 0), chroma: "magenta", targetH: Math.round(CHARLIE_H * 0.74), refH: CHARLIE_H, maxW: 560, pivot: "sole", flipX: true, keepSmall: true },
+  { id: "charlie_foam_roar", src: "charlie_boss_attacks_reactions.png", box: gridBox(4, 2, 3, 0), chroma: "magenta", targetH: Math.round(CHARLIE_H * 0.96), refH: CHARLIE_H, maxW: 580, pivot: "sole", flipX: true, keepSmall: true },
+  { id: "charlie_hurt", src: "charlie_boss_attacks_reactions.png", box: gridBox(4, 2, 0, 1), chroma: "magenta", targetH: CHARLIE_H, maxW: 540, pivot: "sole", flipX: true, keepSmall: true },
+  { id: "charlie_enrage", src: "charlie_boss_attacks_reactions.png", box: gridBox(4, 2, 1, 1), chroma: "magenta", targetH: CHARLIE_H, maxW: 540, pivot: "sole", flipX: true, keepSmall: true },
+  { id: "charlie_ko", src: "charlie_boss_attacks_reactions.png", box: gridBox(4, 2, 2, 1), chroma: "magenta", targetH: Math.round(CHARLIE_H * 0.90), refH: CHARLIE_H, maxW: 540, pivot: "sole", flipX: true },
+  { id: "charlie_stockpot", src: "charlie_boss_attacks_reactions.png", box: gridBox(4, 2, 3, 1), chroma: "magenta", targetH: Math.round(CHARLIE_H * 0.88), refH: CHARLIE_H, maxW: 520, pivot: "sole", keepSmall: true },
+];
+
+const RAT_H = 250;
+const level2ActorSpecs: ExtractSpec[] = [
+  { id: "rat_idle", src: "kitchen_rat_sheet.png", box: gridBox(4, 2, 0, 0), chroma: "magenta", targetH: RAT_H, maxW: 420, pivot: "sole" },
+  { id: "rat_walk_0", src: "kitchen_rat_sheet.png", box: gridBox(4, 2, 1, 0), chroma: "magenta", targetH: RAT_H, maxW: 420, pivot: "sole" },
+  { id: "rat_walk_1", src: "kitchen_rat_sheet.png", box: gridBox(4, 2, 2, 0), chroma: "magenta", targetH: RAT_H, maxW: 420, pivot: "sole" },
+  { id: "rat_walk_front", src: "kitchen_rat_sheet.png", box: gridBox(4, 2, 3, 0), chroma: "magenta", targetH: RAT_H, maxW: 420, pivot: "sole", keepSmall: true },
+  { id: "rat_windup", src: "kitchen_rat_sheet.png", box: gridBox(4, 2, 0, 1), chroma: "magenta", targetH: Math.round(RAT_H * 1.06), refH: RAT_H, maxW: 440, pivot: "sole" },
+  { id: "rat_swing", src: "kitchen_rat_sheet.png", box: gridBox(4, 2, 1, 1), chroma: "magenta", targetH: Math.round(RAT_H * 0.92), refH: RAT_H, maxW: 460, pivot: "sole" },
+  { id: "rat_throw_wind", src: "kitchen_rat_sheet.png", box: gridBox(4, 2, 2, 1), chroma: "magenta", targetH: Math.round(RAT_H * 1.04), refH: RAT_H, maxW: 440, pivot: "sole" },
+  { id: "rat_hurt", src: "kitchen_rat_sheet.png", box: gridBox(4, 2, 3, 1), chroma: "magenta", targetH: RAT_H, maxW: 440, pivot: "sole", keepSmall: true },
+];
+
+const level2PropSpecs: ExtractSpec[] = [
+  { id: "prop_dumpster", src: "level2_props_and_fg.png", box: [0.01, 0.05, 0.27, 0.45], chroma: "magenta", targetH: 220, pivot: "sole" },
+  { id: "prop_boxstack", src: "level2_props_and_fg.png", box: [0.27, 0.05, 0.53, 0.45], chroma: "magenta", targetH: 195, pivot: "sole" },
+  { id: "prop_steam_grate", src: "level2_props_and_fg.png", box: [0.54, 0.05, 0.76, 0.45], chroma: "magenta", targetH: 135, pivot: "center", keepSmall: true },
+  { id: "proj_pan", src: "level2_props_and_fg.png", box: [0.77, 0.02, 0.99, 0.23], chroma: "magenta", targetH: 96, pivot: "center", keepSmall: true },
+  { id: "proj_gold_pan", src: "level2_props_and_fg.png", box: [0.77, 0.23, 0.99, 0.48], chroma: "magenta", targetH: 102, pivot: "center", keepSmall: true, stripHalo: true },
+  { id: "prop_truck", src: "level2_props_and_fg.png", box: [0.01, 0.52, 0.39, 0.96], chroma: "magenta", targetH: 260, pivot: "sole" },
+  { id: "proj_foam", src: "level2_props_and_fg.png", box: [0.39, 0.54, 0.58, 0.92], chroma: "magenta", targetH: 118, pivot: "center", keepSmall: true },
+  { id: "l2_fg_left", src: "level2_props_and_fg.png", box: [0.58, 0.47, 0.79, 0.97], chroma: "magenta", targetH: 300, pivot: "bottomLeft" },
+  { id: "l2_fg_right", src: "level2_props_and_fg.png", box: [0.80, 0.47, 0.995, 0.97], chroma: "magenta", targetH: 300, pivot: "bottomRight" },
+];
+
+// --- LEVEL 3: DESI'S DARLING DWELLINGS (ALL combat sprites face LEFT natively with forward "DDD.", allowMirror: false!) ---
+const DESI_H = 380;
+const desiSpecs: ExtractSpec[] = [
+  // Left-facing Idle, Taunt & Windups (desi_left_a.png — flopped col order, forward "DDD.")
+  { id: "desi_idle_0", src: "desi_left_a.png", box: gridBox(4, 2, 3, 0), chroma: "magenta", targetH: DESI_H, maxW: 520, pivot: "sole" },
+  { id: "desi_idle_1", src: "desi_left_a.png", box: gridBox(4, 2, 2, 0), chroma: "magenta", targetH: Math.round(DESI_H * 0.93), refH: DESI_H, maxW: 520, pivot: "sole" },
+  { id: "desi_idle_2", src: "desi_left_a.png", box: gridBox(4, 2, 1, 0), chroma: "magenta", targetH: DESI_H, maxW: 520, pivot: "sole" },
+  { id: "desi_rain_wind", src: "desi_left_a.png", box: gridBox(4, 2, 0, 0), chroma: "magenta", targetH: DESI_H, maxW: 520, pivot: "sole" },
+  { id: "desi_crow_inhale", src: "desi_left_a.png", box: gridBox(4, 2, 3, 1), chroma: "magenta", targetH: DESI_H, maxW: 520, pivot: "sole" },
+  { id: "desi_swoop_wind", src: "desi_left_a.png", box: gridBox(4, 2, 2, 1), chroma: "magenta", targetH: Math.round(DESI_H * 0.86), refH: DESI_H, maxW: 540, pivot: "sole" },
+  { id: "desi_crow_roar", src: "desi_left_a.png", box: gridBox(4, 2, 1, 1), chroma: "magenta", targetH: Math.round(DESI_H * 0.94), refH: DESI_H, maxW: 540, pivot: "sole", keepSmall: true },
+  { id: "desi_vase_throw", src: "desi_left_a.png", box: gridBox(4, 2, 0, 1), chroma: "magenta", targetH: Math.round(DESI_H * 0.96), refH: DESI_H, maxW: 540, pivot: "sole" },
+  // Left-facing Swoops, Hurt, Enrage, KO & Cornice Lobber (desi_left_b.png — forward "DDD.")
+  { id: "desi_swoop_0", src: "desi_left_b.png", box: gridBox(4, 2, 1, 0), chroma: "magenta", targetH: Math.round(DESI_H * 0.86), refH: DESI_H, maxW: 560, pivot: "sole" },
+  { id: "desi_swoop_1", src: "desi_left_b.png", box: gridBox(4, 2, 2, 0), chroma: "magenta", targetH: Math.round(DESI_H * 0.62), refH: DESI_H, maxW: 580, pivot: "sole" },
+  { id: "desi_hurt", src: "desi_left_b.png", box: gridBox(4, 2, 3, 0), chroma: "magenta", targetH: DESI_H, maxW: 540, pivot: "sole", keepSmall: true },
+  { id: "desi_enrage", src: "desi_left_b.png", box: gridBox(4, 2, 0, 1), chroma: "magenta", targetH: DESI_H, maxW: 540, pivot: "sole", keepSmall: true },
+  { id: "desi_ko", src: "desi_left_b.png", box: gridBox(4, 2, 1, 1), chroma: "magenta", targetH: Math.round(DESI_H * 0.96), refH: DESI_H, maxW: 520, pivot: "sole", keepSmall: true },
+  { id: "desi_cornice_wind", src: "desi_left_b.png", box: gridBox(4, 2, 2, 1), chroma: "magenta", targetH: DESI_H, maxW: 500, pivot: "sole" },
+  { id: "desi_cornice_throw", src: "desi_left_b.png", box: gridBox(4, 2, 3, 1), chroma: "magenta", targetH: Math.round(DESI_H * 0.92), refH: DESI_H, maxW: 540, pivot: "sole" },
+  // Dedicated un-mirrored RIGHT-facing Boss Card portrait + Fatality "LINE DRY" gags (forward "DDD."!)
+  { id: "desi_card_right", src: "desi_boss_idle_windup.png", box: gridBox(4, 2, 2, 0), chroma: "magenta", targetH: DESI_H, maxW: 520, pivot: "sole" },
+  { id: "desi_zipline", src: "desi_boss_attacks_reactions.png", box: gridBox(4, 2, 2, 1), chroma: "magenta", targetH: Math.round(DESI_H * 0.88), refH: DESI_H, maxW: 560, pivot: "center" },
+  { id: "desi_robe_fall", src: "desi_boss_attacks_reactions.png", box: gridBox(4, 2, 3, 1), chroma: "magenta", targetH: Math.round(DESI_H * 0.72), refH: DESI_H, maxW: 460, pivot: "center" },
+];
+
+const TENANT_H = 245;
+const level3ActorSpecs: ExtractSpec[] = [
+  // Raccoon Tenant (8 full poses)
+  { id: "raccoon_idle", src: "tenant_sheet.png", box: gridBox(4, 2, 0, 0), chroma: "magenta", targetH: TENANT_H, maxW: 420, pivot: "sole" },
+  { id: "raccoon_walk_0", src: "tenant_sheet.png", box: gridBox(4, 2, 1, 0), chroma: "magenta", targetH: TENANT_H, maxW: 420, pivot: "sole" },
+  { id: "raccoon_walk_1", src: "tenant_sheet.png", box: gridBox(4, 2, 2, 0), chroma: "magenta", targetH: TENANT_H, maxW: 420, pivot: "sole" },
+  { id: "raccoon_walk_front", src: "tenant_sheet.png", box: gridBox(4, 2, 3, 0), chroma: "magenta", targetH: TENANT_H, maxW: 420, pivot: "sole" },
+  { id: "raccoon_windup", src: "tenant_sheet.png", box: gridBox(4, 2, 0, 1), chroma: "magenta", targetH: Math.round(TENANT_H * 1.06), refH: TENANT_H, maxW: 440, pivot: "sole" },
+  { id: "raccoon_swing", src: "tenant_sheet.png", box: gridBox(4, 2, 1, 1), chroma: "magenta", targetH: Math.round(TENANT_H * 0.90), refH: TENANT_H, maxW: 460, pivot: "sole" },
+  { id: "raccoon_throw_wind", src: "tenant_sheet.png", box: gridBox(4, 2, 2, 1), chroma: "magenta", targetH: Math.round(TENANT_H * 1.06), refH: TENANT_H, maxW: 440, pivot: "sole" },
+  { id: "raccoon_hurt", src: "tenant_sheet.png", box: gridBox(4, 2, 3, 1), chroma: "magenta", targetH: TENANT_H, maxW: 440, pivot: "sole", keepSmall: true },
+  // Striped-Pajama Tabby Cat & Pink-Cap Pigeon variants (green chroma protects pigeon pink nightcap & rose sheen!)
+  { id: "cat_idle", src: "tenant_variants_sheet.png", box: gridBox(4, 2, 0, 0), chroma: "green", targetH: TENANT_H, maxW: 420, pivot: "sole" },
+  { id: "cat_walk", src: "tenant_variants_sheet.png", box: gridBox(4, 2, 1, 0), chroma: "green", targetH: TENANT_H, maxW: 420, pivot: "sole" },
+  { id: "cat_swing", src: "tenant_variants_sheet.png", box: gridBox(4, 2, 2, 0), chroma: "green", targetH: Math.round(TENANT_H * 1.05), refH: TENANT_H, maxW: 460, pivot: "sole" },
+  { id: "cat_hurt", src: "tenant_variants_sheet.png", box: gridBox(4, 2, 3, 0), chroma: "green", targetH: TENANT_H, maxW: 440, pivot: "sole", keepSmall: true },
+  { id: "pigeon_idle", src: "tenant_variants_sheet.png", box: gridBox(4, 2, 0, 1), chroma: "green", targetH: Math.round(TENANT_H * 0.92), refH: TENANT_H, maxW: 420, pivot: "sole" },
+  { id: "pigeon_walk", src: "tenant_variants_sheet.png", box: gridBox(4, 2, 1, 1), chroma: "green", targetH: Math.round(TENANT_H * 0.92), refH: TENANT_H, maxW: 420, pivot: "sole" },
+  { id: "pigeon_swing", src: "tenant_variants_sheet.png", box: gridBox(4, 2, 2, 1), chroma: "green", targetH: Math.round(TENANT_H * 0.96), refH: TENANT_H, maxW: 460, pivot: "sole" },
+  { id: "pigeon_hurt", src: "tenant_variants_sheet.png", box: gridBox(4, 2, 3, 1), chroma: "green", targetH: Math.round(TENANT_H * 0.96), refH: TENANT_H, maxW: 440, pivot: "sole", keepSmall: true },
+];
+
+const level3PropSpecs: ExtractSpec[] = [
+  { id: "prop_railing", src: "level3_props_and_fg.png", box: gridBox(4, 2, 0, 0), chroma: "magenta", targetH: 135, pivot: "sole" },
+  { id: "proj_vase", src: "level3_props_and_fg.png", box: gridBox(4, 2, 1, 0), chroma: "magenta", targetH: 108, pivot: "center" },
+  { id: "proj_note", src: "level3_props_and_fg.png", box: gridBox(4, 2, 2, 0), chroma: "magenta", targetH: 110, pivot: "center", stripHalo: true },
+  { id: "proj_crow_wave", src: "level3_props_and_fg.png", box: gridBox(4, 2, 3, 0), chroma: "magenta", targetH: 120, pivot: "center", keepSmall: true, flipX: true },
+  { id: "prop_window", src: "level3_props_and_fg.png", box: gridBox(4, 2, 0, 1), chroma: "magenta", targetH: 155, pivot: "center" },
+  { id: "l3_fg_left", src: "level3_props_and_fg.png", box: [0.255, 0.49, 0.50, 0.96], chroma: "magenta", targetH: 300, pivot: "bottomLeft" },
+  { id: "l3_fg_right", src: "level3_props_and_fg.png", box: [0.55, 0.49, 0.745, 0.96], chroma: "magenta", targetH: 300, pivot: "bottomRight" },
+  { id: "prop_clothesline", src: "level3_props_and_fg.png", box: [0.745, 0.50, 0.998, 0.96], chroma: "magenta", targetH: 165, pivot: "center", keepSmall: true },
+];
+
+// --- LEVEL 4: TIPPI'S TANTALIZING TANGO (green chroma protects violet-lavender raven plumage; flipX normalizes ALL combat poses to face LEFT!) ---
+const TIPPI_H = 360;
+const tippiSpecs: ExtractSpec[] = [
+  { id: "tippi_idle_0", src: "tippi_boss_idle_windup.png", box: gridBox(4, 2, 0, 0), chroma: "green", targetH: TIPPI_H, maxW: 520, pivot: "sole", flipX: true },
+  { id: "tippi_idle_1", src: "tippi_boss_idle_windup.png", box: gridBox(4, 2, 1, 0), chroma: "green", targetH: Math.round(TIPPI_H * 0.90), refH: TIPPI_H, maxW: 520, pivot: "sole", flipX: true },
+  { id: "tippi_idle_2", src: "tippi_boss_idle_windup.png", box: gridBox(4, 2, 2, 0), chroma: "green", targetH: TIPPI_H, maxW: 520, pivot: "sole", flipX: true },
+  { id: "tippi_idle_3", src: "tippi_boss_idle_windup.png", box: gridBox(4, 2, 3, 0), chroma: "green", targetH: TIPPI_H, maxW: 540, pivot: "sole", flipX: true },
+  { id: "tippi_fan_wind", src: "tippi_boss_idle_windup.png", box: [0.01, 0.50, 0.25, 0.99], chroma: "green", targetH: TIPPI_H, maxW: 540, pivot: "sole", flipX: true },
+  { id: "tippi_juggle_wind", src: "tippi_boss_idle_windup.png", box: [0.25, 0.50, 0.43, 0.99], chroma: "green", targetH: Math.round(TIPPI_H * 0.96), refH: TIPPI_H, maxW: 520, pivot: "sole", flipX: true },
+  { id: "tippi_swoop_wind", src: "tippi_boss_idle_windup.png", box: [0.42, 0.50, 0.78, 0.99], chroma: "green", targetH: Math.round(TIPPI_H * 0.96), refH: TIPPI_H, maxW: 580, pivot: "sole", flipX: true },
+  { id: "tippi_flourish_wind", src: "tippi_boss_idle_windup.png", box: [0.78, 0.50, 0.99, 0.99], chroma: "green", targetH: TIPPI_H, maxW: 520, pivot: "sole" },
+  { id: "tippi_kick", src: "tippi_boss_attacks_reactions.png", box: [0.01, 0.01, 0.24, 0.49], chroma: "green", targetH: TIPPI_H, maxW: 540, pivot: "sole", flipX: true },
+  { id: "tippi_follow", src: "tippi_boss_attacks_reactions.png", box: [0.24, 0.01, 0.44, 0.49], chroma: "green", targetH: TIPPI_H, maxW: 540, pivot: "sole", flipX: true },
+  { id: "tippi_swoop_0", src: "tippi_boss_attacks_reactions.png", box: [0.44, 0.01, 0.77, 0.49], chroma: "green", targetH: Math.round(TIPPI_H * 0.94), refH: TIPPI_H, maxW: 580, pivot: "sole", flipX: true },
+  { id: "tippi_swoop_1", src: "tippi_boss_attacks_reactions.png", box: [0.765, 0.01, 0.995, 0.49], chroma: "green", targetH: Math.round(TIPPI_H * 0.88), refH: TIPPI_H, maxW: 580, pivot: "sole", flipX: true },
+  { id: "tippi_hurt", src: "tippi_boss_attacks_reactions.png", box: [0.01, 0.50, 0.24, 0.99], chroma: "green", targetH: TIPPI_H, maxW: 520, pivot: "sole", flipX: true, keepSmall: true },
+  { id: "tippi_enrage", src: "tippi_boss_attacks_reactions.png", box: [0.24, 0.46, 0.55, 0.99], chroma: "green", targetH: TIPPI_H, maxW: 560, pivot: "sole", flipX: true },
+  { id: "tippi_ko", src: "tippi_boss_attacks_reactions.png", box: [0.54, 0.49, 0.75, 0.99], chroma: "green", targetH: TIPPI_H, maxW: 520, pivot: "sole", flipX: true, keepSmall: true },
+  { id: "tippi_pole", src: "tippi_boss_attacks_reactions.png", box: [0.76, 0.43, 0.96, 0.99], chroma: "green", targetH: Math.round(TIPPI_H * 1.05), refH: TIPPI_H, maxW: 480, pivot: "sole" },
+];
+
+// SHARED BY LEVELS 4 & 5: Noir Club Patron (Fedora Trenchcoat cohesive cast) + proj_stiletto!
+const PATRON_H = 255;
+const patronActorSpecs: ExtractSpec[] = [
+  { id: "patron_enemy_idle", src: "patron_enemy_sheet.png", box: [0.02, 0.02, 0.19, 0.49], chroma: "magenta", targetH: PATRON_H, maxW: 420, pivot: "sole" },
+  { id: "patron_enemy_walk_0", src: "patron_enemy_sheet.png", box: [0.20, 0.02, 0.35, 0.49], chroma: "magenta", targetH: PATRON_H, maxW: 420, pivot: "sole" },
+  { id: "patron_enemy_walk_1", src: "patron_enemy_sheet.png", box: [0.35, 0.02, 0.51, 0.49], chroma: "magenta", targetH: PATRON_H, maxW: 420, pivot: "sole" },
+  { id: "patron_enemy_walk_front", src: "patron_enemy_sheet.png", box: [0.80, 0.02, 0.97, 0.49], chroma: "magenta", targetH: PATRON_H, maxW: 420, pivot: "sole" },
+  { id: "patron_enemy_windup", src: "patron_enemy_sheet.png", box: [0.02, 0.51, 0.21, 0.98], chroma: "magenta", targetH: PATRON_H, maxW: 440, pivot: "sole" },
+  { id: "patron_enemy_swing", src: "patron_enemy_sheet.png", box: [0.21, 0.51, 0.60, 0.98], chroma: "magenta", targetH: Math.round(PATRON_H * 0.92), refH: PATRON_H, maxW: 520, pivot: "sole" },
+  { id: "patron_enemy_throw_wind", src: "patron_enemy_sheet.png", box: [0.59, 0.50, 0.77, 0.98], chroma: "magenta", targetH: Math.round(PATRON_H * 1.06), refH: PATRON_H, maxW: 440, pivot: "sole" },
+  { id: "patron_enemy_hurt", src: "patron_enemy_sheet.png", box: [0.77, 0.51, 0.98, 0.98], chroma: "magenta", targetH: PATRON_H, maxW: 440, pivot: "sole", keepSmall: true },
+  // Stiletto projectile packed right into shared patron-actors so BOTH Level 4 & Level 5 have it even after LRU eviction!
+  { id: "proj_stiletto", src: "level4_props_and_fg.png", box: [0.76, 0.04, 0.98, 0.46], chroma: "green", targetH: 100, pivot: "center", keepSmall: true },
+];
+
+const level4PropSpecs: ExtractSpec[] = [
+  { id: "prop_cage", src: "level4_props_and_fg.png", box: [0.02, 0.00, 0.23, 0.48], chroma: "green", targetH: 270, pivot: "sole" },
+  { id: "prop_pole", src: "level4_props_and_fg.png", box: [0.28, 0.01, 0.46, 0.49], chroma: "green", targetH: 300, pivot: "sole" },
+  { id: "prop_tippi_booth", src: "level4_props_and_fg.png", box: [0.50, 0.05, 0.75, 0.46], chroma: "green", targetH: 200, pivot: "sole" },
+  { id: "proj_gold_stiletto", src: "level4_props_and_fg.png", box: [0.03, 0.52, 0.24, 0.95], chroma: "green", targetH: 104, pivot: "center", keepSmall: true },
+  { id: "prop_tippi_sconce", src: "level4_props_and_fg.png", box: [0.28, 0.52, 0.47, 0.95], chroma: "green", targetH: 140, pivot: "center" },
+  { id: "l4_fg_left", src: "level4_props_and_fg.png", box: [0.52, 0.51, 0.74, 0.98], chroma: "green", targetH: 300, pivot: "bottomLeft" },
+  { id: "l4_fg_right", src: "level4_props_and_fg.png", box: [0.77, 0.51, 0.98, 0.98], chroma: "green", targetH: 300, pivot: "bottomRight" },
+];
+
+// --- LEVEL 5: BESSIE'S BOUNCING BALLROOM (green chroma protects purple sequins, pink vinyl labels & purple boots!) ---
+const BESSIE_H = 365;
+const bessieSpecs: ExtractSpec[] = [
+  // Bessie poses normalized to face LEFT (no text on Bessie!)
+  { id: "bessie_idle_0", src: "bessie_boss_idle_windup.png", box: gridBox(4, 2, 0, 0), chroma: "green", targetH: BESSIE_H, maxW: 500, pivot: "sole" },
+  { id: "bessie_idle_1", src: "bessie_boss_idle_windup.png", box: gridBox(4, 2, 1, 0), chroma: "green", targetH: Math.round(BESSIE_H * 0.92), refH: BESSIE_H, maxW: 500, pivot: "sole", flipX: true },
+  { id: "bessie_idle_2", src: "bessie_boss_idle_windup.png", box: gridBox(4, 2, 2, 0), chroma: "green", targetH: BESSIE_H, maxW: 500, pivot: "sole", flipX: true },
+  { id: "bessie_idle_3", src: "bessie_boss_idle_windup.png", box: gridBox(4, 2, 3, 0), chroma: "green", targetH: BESSIE_H, maxW: 500, pivot: "sole", flipX: true },
+  { id: "bessie_scratch_wind", src: "bessie_boss_idle_windup.png", box: gridBox(4, 2, 0, 1), chroma: "green", targetH: Math.round(BESSIE_H * 0.95), refH: BESSIE_H, maxW: 520, pivot: "sole", flipX: true, keepSmall: true },
+  { id: "bessie_record_wind", src: "bessie_boss_idle_windup.png", box: gridBox(4, 2, 1, 1), chroma: "green", targetH: Math.round(BESSIE_H * 1.04), refH: BESSIE_H, maxW: 520, pivot: "sole", flipX: true },
+  { id: "bessie_bass_wind", src: "bessie_boss_idle_windup.png", box: gridBox(4, 2, 2, 1), chroma: "green", targetH: BESSIE_H, maxW: 520, pivot: "sole", flipX: true },
+  { id: "bessie_fan_wind", src: "bessie_boss_idle_windup.png", box: gridBox(4, 2, 3, 1), chroma: "green", targetH: BESSIE_H, maxW: 520, pivot: "sole", flipX: true },
+  { id: "bessie_record_throw", src: "bessie_boss_attacks_reactions.png", box: [0.01, 0.04, 0.34, 0.48], chroma: "green", targetH: Math.round(BESSIE_H * 0.96), refH: BESSIE_H, maxW: 560, pivot: "sole", flipX: true, keepSmall: true },
+  { id: "bessie_bass_slam", src: "bessie_boss_attacks_reactions.png", box: [0.34, 0.04, 0.52, 0.48], chroma: "green", targetH: Math.round(BESSIE_H * 0.88), refH: BESSIE_H, maxW: 500, pivot: "sole", flipX: true },
+  { id: "bessie_fan_follow", src: "bessie_boss_attacks_reactions.png", box: [0.53, 0.04, 0.72, 0.48], chroma: "green", targetH: BESSIE_H, maxW: 520, pivot: "sole" },
+  // STANDALONE UN-MIRRORED DJ BOOTH ("Bessie's BOUNCING BALLROOM" — NEVER flipX, allowMirror: false in CLIPS!)
+  { id: "bessie_booth", src: "bessie_boss_attacks_reactions.png", box: [0.72, 0.06, 0.99, 0.48], chroma: "green", targetH: 265, pivot: "sole" },
+  { id: "bessie_hurt", src: "bessie_boss_attacks_reactions.png", box: gridBox(4, 2, 0, 1), chroma: "green", targetH: BESSIE_H, maxW: 520, pivot: "sole", flipX: true, keepSmall: true },
+  { id: "bessie_enrage", src: "bessie_boss_attacks_reactions.png", box: gridBox(4, 2, 1, 1), chroma: "green", targetH: BESSIE_H, maxW: 520, pivot: "sole", flipX: true, keepSmall: true },
+  { id: "bessie_ko", src: "bessie_boss_attacks_reactions.png", box: gridBox(4, 2, 2, 1), chroma: "green", targetH: Math.round(BESSIE_H * 0.96), refH: BESSIE_H, maxW: 520, pivot: "sole", flipX: true, keepSmall: true },
+  { id: "bessie_final_spin", src: "bessie_boss_attacks_reactions.png", box: gridBox(4, 2, 3, 1), chroma: "green", targetH: Math.round(BESSIE_H * 0.94), refH: BESSIE_H, maxW: 520, pivot: "center" },
+];
+
+const BOUNCER_H = 290;
+const level5ActorSpecs: ExtractSpec[] = [
+  // Gorilla Bouncer (8 poses on magenta chroma)
+  { id: "bouncer_idle", src: "bouncer_sheet.png", box: gridBox(4, 2, 0, 0), chroma: "magenta", targetH: BOUNCER_H, maxW: 460, pivot: "sole" },
+  { id: "bouncer_walk_0", src: "bouncer_sheet.png", box: gridBox(4, 2, 1, 0), chroma: "magenta", targetH: BOUNCER_H, maxW: 460, pivot: "sole" },
+  { id: "bouncer_walk_1", src: "bouncer_sheet.png", box: gridBox(4, 2, 2, 0), chroma: "magenta", targetH: BOUNCER_H, maxW: 460, pivot: "sole" },
+  { id: "bouncer_walk_front", src: "bouncer_sheet.png", box: gridBox(4, 2, 3, 0), chroma: "magenta", targetH: BOUNCER_H, maxW: 460, pivot: "sole" },
+  { id: "bouncer_windup", src: "bouncer_sheet.png", box: [0.01, 0.50, 0.27, 0.99], chroma: "magenta", targetH: Math.round(BOUNCER_H * 1.05), refH: BOUNCER_H, maxW: 480, pivot: "sole" },
+  { id: "bouncer_swing", src: "bouncer_sheet.png", box: [0.23, 0.50, 0.55, 0.99], chroma: "magenta", targetH: Math.round(BOUNCER_H * 0.96), refH: BOUNCER_H, maxW: 540, pivot: "sole" },
+  { id: "bouncer_guard", src: "bouncer_sheet.png", box: [0.54, 0.50, 0.74, 0.99], chroma: "magenta", targetH: BOUNCER_H, maxW: 460, pivot: "sole" },
+  { id: "bouncer_hurt", src: "bouncer_sheet.png", box: [0.71, 0.50, 0.99, 0.99], chroma: "magenta", targetH: BOUNCER_H, maxW: 480, pivot: "sole", keepSmall: true },
+  // Art Deco Ballroom Seated Patrons & Dancing Couples (green chroma!)
+  { id: "bessie_patron_0", src: "level5_crowd_sheet.png", box: gridBox(4, 2, 0, 0), chroma: "green", targetH: 150, pivot: "sole" },
+  { id: "bessie_patron_1", src: "level5_crowd_sheet.png", box: gridBox(4, 2, 1, 0), chroma: "green", targetH: 155, pivot: "sole" },
+  { id: "bessie_patron_2", src: "level5_crowd_sheet.png", box: gridBox(4, 2, 2, 0), chroma: "green", targetH: 150, pivot: "sole" },
+  { id: "bessie_patron_3", src: "level5_crowd_sheet.png", box: gridBox(4, 2, 3, 0), chroma: "green", targetH: 155, pivot: "sole", keepSmall: true },
+  { id: "bessie_dancer_0", src: "level5_crowd_sheet.png", box: gridBox(4, 2, 0, 1), chroma: "green", targetH: 245, pivot: "sole" },
+  { id: "bessie_dancer_1", src: "level5_crowd_sheet.png", box: gridBox(4, 2, 1, 1), chroma: "green", targetH: 245, pivot: "sole", keepSmall: true },
+];
+
+const level5PropSpecs: ExtractSpec[] = [
+  { id: "prop_pillar", src: "level5_props_and_fg.png", box: gridBox(4, 2, 0, 0), chroma: "green", targetH: 260, pivot: "sole" },
+  { id: "prop_velvet_rope", src: "level5_props_and_fg.png", box: gridBox(4, 2, 1, 0), chroma: "green", targetH: 145, pivot: "sole" },
+  { id: "prop_bessie_table", src: "level5_props_and_fg.png", box: gridBox(4, 2, 2, 0), chroma: "green", targetH: 185, pivot: "sole", keepSmall: true },
+  { id: "proj_record", src: "level5_props_and_fg.png", box: [0.76, 0.03, 0.99, 0.27], chroma: "green", targetH: 96, pivot: "center", keepSmall: true },
+  { id: "proj_gold_record", src: "level5_props_and_fg.png", box: [0.76, 0.27, 0.99, 0.49], chroma: "green", targetH: 102, pivot: "center", keepSmall: true },
+  { id: "proj_bass", src: "level5_props_and_fg.png", box: gridBox(4, 2, 0, 1), chroma: "green", targetH: 120, pivot: "center", keepSmall: true },
+  { id: "proj_glass_clear", src: "level5_props_and_fg.png", box: gridBox(4, 2, 1, 1), chroma: "green", targetH: 112, pivot: "center", keepSmall: true },
+  { id: "l5_fg_left", src: "level5_props_and_fg.png", box: gridBox(4, 2, 2, 1), chroma: "green", targetH: 300, pivot: "bottomLeft", keepSmall: true },
+  { id: "l5_fg_right", src: "level5_props_and_fg.png", box: gridBox(4, 2, 3, 1), chroma: "green", targetH: 300, pivot: "bottomRight" },
+  { id: "prop_bessie_chairs", src: "level5_crowd_sheet.png", box: gridBox(4, 2, 2, 1), chroma: "green", targetH: 175, pivot: "sole" },
+  { id: "prop_shattered_doors", src: "level5_crowd_sheet.png", box: gridBox(4, 2, 3, 1), chroma: "green", targetH: 260, pivot: "sole" },
+];
+
+// Pack Levels 2-5 sprite atlases
+atlases["charlie"] = await packAtlas("charlie", charlieSpecs);
+atlases["level2-actors"] = await packAtlas("level2-actors", level2ActorSpecs);
+atlases["level2-props"] = await packAtlas("level2-props", level2PropSpecs);
+atlases["desi"] = await packAtlas("desi", desiSpecs);
+atlases["level3-actors"] = await packAtlas("level3-actors", level3ActorSpecs);
+atlases["level3-props"] = await packAtlas("level3-props", level3PropSpecs);
+atlases["tippi"] = await packAtlas("tippi", tippiSpecs);
+atlases["patron-actors"] = await packAtlas("patron-actors", patronActorSpecs);
+atlases["level4-props"] = await packAtlas("level4-props", level4PropSpecs);
+atlases["bessie"] = await packAtlas("bessie", bessieSpecs);
+atlases["level5-actors"] = await packAtlas("level5-actors", level5ActorSpecs);
+atlases["level5-props"] = await packAtlas("level5-props", level5PropSpecs);
+
+// Pack Levels 2-5 painted room walls, baked seamless floors/brick & boss arenas
+async function packWallCropped(key: string, file: string, leftFrac: number, topFrac: number, widthFrac: number, heightFrac: number) {
+  const m = await sharp(join(GEN, file)).metadata();
+  const buf = await sharp(join(GEN, file))
+    .extract({
+      left: Math.round(m.width! * leftFrac),
+      top: Math.round(m.height! * topFrac),
+      width: Math.round(m.width! * widthFrac),
+      height: Math.round(m.height! * heightFrac),
+    })
+    .resize({ width: 1920, height: 640, fit: "fill", kernel: "lanczos3" })
+    .png()
+    .toBuffer();
+  return packOpaqueImage(key, buf);
+}
+async function packBossArena(key: string, file: string) {
+  const buf = await sharp(join(GEN, file))
+    .resize({ width: 1920, height: 1080, fit: "fill", kernel: "lanczos3" })
+    .png()
+    .toBuffer();
+  return packOpaqueImage(key, buf);
+}
+
+// Level 2 wall: crop 3.4% parchment margin off outer frame so 100% full-bleed down to curb!
+atlases["level2-bg-room-wall"] = await packWallCropped("level2-bg-room-wall", "level2_bg_room_wall.png", 0.034, 0.034, 0.932, 0.805);
+atlases["level2-bg-room-floor"] = await packOpaqueImage("level2-bg-room-floor", await bakeLevel2CobblesFloor());
+atlases["level2-bg-boss"] = await packBossArena("level2-bg-boss", "level2_bg_boss_arena.png");
+
+atlases["level3-bg-room-wall"] = await packWallCropped("level3-bg-room-wall", "level3_bg_room_wall.png", 0, 0, 1, 0.88);
+atlases["level3-bg-room-floor"] = await packOpaqueImage("level3-bg-room-floor", await bakeLevel3GratingFloor());
+atlases["level3-bg-brick"] = await packOpaqueImage("level3-bg-brick", await bakeLevel3BrickTile());
+atlases["level3-bg-boss"] = await packBossArena("level3-bg-boss", "level3_bg_boss_arena.png");
+
+atlases["level4-bg-room-wall"] = await packWallCropped("level4-bg-room-wall", "level4_bg_room_wall.png", 0, 0, 1, 0.91);
+atlases["level4-bg-room-floor"] = await packOpaqueImage("level4-bg-room-floor", await bakeLevel4CabaretFloor());
+atlases["level4-bg-boss"] = await packBossArena("level4-bg-boss", "level4_bg_boss_arena.png");
+
+atlases["level5-bg-room-wall"] = await packWallCropped("level5-bg-room-wall", "level5_bg_room_wall.png", 0, 0, 1, 0.845);
+atlases["level5-bg-room-floor"] = await packOpaqueImage("level5-bg-room-floor", await bakeLevel5BallroomFloor());
+atlases["level5-bg-boss"] = await packBossArena("level5-bg-boss", "level5_bg_boss_arena.png");
+
+const SHARED_KEYS = ["sonny-a", "sonny-b", "fx-shared", "hud-cards", "post-grain"] as const;
+const STAGE_MAP: Record<string, readonly string[]> = {
+  bertie: ["bertie", "level1-actors", "level1-props", "level1-bg-room-wall", "level1-bg-room-floor", "level1-bg-boss"],
+  charlie: ["charlie", "level2-actors", "level2-props", "level2-bg-room-wall", "level2-bg-room-floor", "level2-bg-boss"],
+  desi: ["desi", "level3-actors", "level3-props", "level3-bg-room-wall", "level3-bg-room-floor", "level3-bg-brick", "level3-bg-boss"],
+  tippi: ["tippi", "patron-actors", "level4-props", "level4-bg-room-wall", "level4-bg-room-floor", "level4-bg-boss"],
+  bessie: ["bessie", "patron-actors", "level5-actors", "level5-props", "level5-bg-room-wall", "level5-bg-room-floor", "level5-bg-boss"],
+};
+
+// Budget & Mobile RAM report (hard per-atlas cap <= 2048x2048, per-stage disk < 5.2 MB, every 2-stage LRU pair RGBA < 128 MB!)
+let grandBytes = 0;
 for (const [k, a] of Object.entries(atlases)) {
-  totalBytes += a.bytes;
-  totalRgbaBytes += a.width * a.height * 4;
+  grandBytes += a.bytes;
   if (a.width > 2048 || a.height > 2048) {
     throw new Error(`Texture cap exceeded on ${k}: ${a.width}x${a.height}`);
   }
 }
+const stageIds = Object.keys(STAGE_MAP);
+console.log("\nPER-STAGE ACTIVE PAYLOADS (Shared + Stage):");
+for (const sid of stageIds) {
+  const keys = new Set<string>([...SHARED_KEYS, ...STAGE_MAP[sid]]);
+  let bytes = 0;
+  let rgba = 0;
+  for (const k of keys) {
+    bytes += atlases[k].bytes;
+    rgba += atlases[k].width * atlases[k].height * 4;
+  }
+  console.log(`  ${sid.padEnd(8)} -> ${(bytes / 1024 / 1024).toFixed(2)} MB disk | ${(rgba / 1024 / 1024).toFixed(1)} MB RGBA`);
+  if (bytes > 5_200_000) throw new Error(`Per-stage disk budget exceeded on ${sid}: ${bytes} > 5.2 MB`);
+}
+let worstPairRgba = 0;
+let worstPairName = "";
+for (let i = 0; i < stageIds.length; i++) {
+  for (let j = i + 1; j < stageIds.length; j++) {
+    const keys = new Set<string>([...SHARED_KEYS, ...STAGE_MAP[stageIds[i]], ...STAGE_MAP[stageIds[j]]]);
+    let rgba = 0;
+    for (const k of keys) rgba += atlases[k].width * atlases[k].height * 4;
+    if (rgba > worstPairRgba) {
+      worstPairRgba = rgba;
+      worstPairName = `${stageIds[i]}+${stageIds[j]}`;
+    }
+    if (rgba > 128 * 1024 * 1024) {
+      throw new Error(`2-stage LRU RGBA budget exceeded on ${stageIds[i]}+${stageIds[j]}: ${(rgba / 1024 / 1024).toFixed(1)} MB > 128 MB`);
+    }
+  }
+}
 console.log(
-  `\nTOTAL OVERHAUL WEIGHT: ${(totalBytes / 1024 / 1024).toFixed(2)} MB disk | ${(totalRgbaBytes / 1024 / 1024).toFixed(1)} MB decoded RGBA`,
+  `\nALL 5 STAGES CDN TOTAL: ${(grandBytes / 1024 / 1024).toFixed(2)} MB across ${Object.keys(atlases).length} WebPs | WORST 2-STAGE LRU PAIR (${worstPairName}): ${(worstPairRgba / 1024 / 1024).toFixed(1)} MB / 128 MB RGBA`,
 );
-if (totalBytes > 5_200_000) throw new Error(`Disk budget exceeded: ${totalBytes} > 5.2 MB`);
-if (totalRgbaBytes > 128 * 1024 * 1024) throw new Error(`RGBA RAM budget exceeded: ${totalRgbaBytes}`);
 
 // Emit strongly-typed web/game/render/atlasData.ts
 const filesObj: Record<string, string> = {};
@@ -1028,6 +1589,40 @@ export const STAGE_OVERHAUL_KEYS: Partial<Record<StageId, readonly OverhaulAtlas
     "level1-bg-room-wall",
     "level1-bg-room-floor",
     "level1-bg-boss",
+  ],
+  charlie: [
+    "charlie",
+    "level2-actors",
+    "level2-props",
+    "level2-bg-room-wall",
+    "level2-bg-room-floor",
+    "level2-bg-boss",
+  ],
+  desi: [
+    "desi",
+    "level3-actors",
+    "level3-props",
+    "level3-bg-room-wall",
+    "level3-bg-room-floor",
+    "level3-bg-brick",
+    "level3-bg-boss",
+  ],
+  tippi: [
+    "tippi",
+    "patron-actors",
+    "level4-props",
+    "level4-bg-room-wall",
+    "level4-bg-room-floor",
+    "level4-bg-boss",
+  ],
+  bessie: [
+    "bessie",
+    "patron-actors",
+    "level5-actors",
+    "level5-props",
+    "level5-bg-room-wall",
+    "level5-bg-room-floor",
+    "level5-bg-boss",
   ],
 };
 
@@ -1435,6 +2030,344 @@ export const CLIPS: Record<string, ClipDef> = {
     loop: false,
     allowMirror: true,
   },
+
+  // --- BOSS CHARLIE & LEVEL 2 CAST ---
+  charlie_idle: {
+    id: "charlie_idle",
+    atlas: "charlie",
+    frames: ["charlie_idle_0", "charlie_idle_1", "charlie_idle_2", "charlie_idle_3", "charlie_idle_2", "charlie_idle_1"],
+    hold: 4,
+    loop: true,
+    allowMirror: true,
+  },
+  charlie_juggle_windup: {
+    id: "charlie_juggle_windup",
+    atlas: "charlie",
+    frames: ["charlie_windup_0", "charlie_windup_1", "charlie_windup_0", "charlie_windup_1"],
+    hold: [8, 10, 8, 18],
+    loop: false,
+    allowMirror: true,
+  },
+  charlie_juggle_throw: {
+    id: "charlie_juggle_throw",
+    atlas: "charlie",
+    frames: ["charlie_throw", "charlie_windup_0", "charlie_windup_1"],
+    hold: [6, 6, 7],
+    loop: true,
+    allowMirror: true,
+    events: { 0: "hit" },
+  },
+  charlie_charge_windup: {
+    id: "charlie_charge_windup",
+    atlas: "charlie",
+    frames: ["charlie_charge_wind_0", "charlie_charge_wind_1", "charlie_charge_wind_0", "charlie_charge_wind_1"],
+    hold: [8, 8, 8, 20],
+    loop: false,
+    allowMirror: true,
+  },
+  charlie_charge_run: {
+    id: "charlie_charge_run",
+    atlas: "charlie",
+    frames: ["charlie_charge_0", "charlie_charge_1"],
+    hold: 3,
+    loop: true,
+    allowMirror: true,
+  },
+  charlie_wave_roar: {
+    id: "charlie_wave_roar",
+    atlas: "charlie",
+    frames: ["charlie_foam_roar", "charlie_charge_wind_1", "charlie_foam_roar", "charlie_charge_wind_0"],
+    hold: [6, 6, 6, 6],
+    loop: true,
+    allowMirror: true,
+  },
+  charlie_hurt: {
+    id: "charlie_hurt",
+    atlas: "charlie",
+    frames: ["charlie_hurt"],
+    hold: 4,
+    loop: false,
+    allowMirror: true,
+  },
+  charlie_enrage: {
+    id: "charlie_enrage",
+    atlas: "charlie",
+    frames: ["charlie_enrage", "charlie_charge_wind_1", "charlie_enrage"],
+    hold: [4, 2, 4],
+    loop: false,
+    allowMirror: true,
+    events: { 0: "steam" },
+  },
+  charlie_ko: {
+    id: "charlie_ko",
+    atlas: "charlie",
+    frames: ["charlie_ko", "charlie_hurt"],
+    hold: [10, 6],
+    loop: true,
+    allowMirror: true,
+  },
+  rat_idle: { id: "rat_idle", atlas: "level2-actors", frames: ["rat_idle", "rat_walk_front"], hold: [14, 6], loop: true, allowMirror: true },
+  rat_walk_side: { id: "rat_walk_side", atlas: "level2-actors", frames: ["rat_walk_0", "rat_walk_1", "rat_walk_front", "rat_walk_1"], hold: 3, loop: true, allowMirror: true },
+  rat_walk_front: { id: "rat_walk_front", atlas: "level2-actors", frames: ["rat_walk_front", "rat_idle", "rat_walk_0", "rat_idle"], hold: 3, loop: true, allowMirror: true },
+  rat_windup: { id: "rat_windup", atlas: "level2-actors", frames: ["rat_windup"], hold: 4, loop: true, allowMirror: true },
+  rat_swing: { id: "rat_swing", atlas: "level2-actors", frames: ["rat_swing", "rat_walk_0"], hold: [6, 6], loop: false, allowMirror: true },
+  rat_throw_wind: { id: "rat_throw_wind", atlas: "level2-actors", frames: ["rat_throw_wind"], hold: 4, loop: true, allowMirror: true },
+  rat_hurt: { id: "rat_hurt", atlas: "level2-actors", frames: ["rat_hurt"], hold: 4, loop: true, allowMirror: true },
+
+  // --- BOSS DESI & LEVEL 3 CAST (ALL Desi clips enforce allowMirror: false for forward "DDD." monogram!) ---
+  desi_idle: {
+    id: "desi_idle",
+    atlas: "desi",
+    frames: ["desi_idle_0", "desi_idle_1", "desi_idle_2", "desi_idle_1"],
+    hold: 5,
+    loop: true,
+    allowMirror: false,
+  },
+  desi_card_right: {
+    id: "desi_card_right",
+    atlas: "desi",
+    frames: ["desi_card_right"],
+    hold: 8,
+    loop: true,
+    allowMirror: false,
+  },
+  desi_rain_windup: {
+    id: "desi_rain_windup",
+    atlas: "desi",
+    frames: ["desi_rain_wind", "desi_cornice_wind", "desi_rain_wind"],
+    hold: [10, 12, 24],
+    loop: false,
+    allowMirror: false,
+  },
+  desi_rain_throw: {
+    id: "desi_rain_throw",
+    atlas: "desi",
+    frames: ["desi_vase_throw", "desi_cornice_throw", "desi_idle_2"],
+    hold: [6, 8, 12],
+    loop: false,
+    allowMirror: false,
+  },
+  desi_wave_windup: {
+    id: "desi_wave_windup",
+    atlas: "desi",
+    frames: ["desi_idle_1", "desi_crow_inhale"],
+    hold: [8, 32],
+    loop: false,
+    allowMirror: false,
+  },
+  desi_wave_roar: {
+    id: "desi_wave_roar",
+    atlas: "desi",
+    frames: ["desi_crow_roar", "desi_crow_inhale", "desi_crow_roar", "desi_idle_2"],
+    hold: [6, 6, 6, 6],
+    loop: true,
+    allowMirror: false,
+  },
+  desi_swoop_windup: {
+    id: "desi_swoop_windup",
+    atlas: "desi",
+    frames: ["desi_idle_1", "desi_swoop_wind"],
+    hold: [8, 34],
+    loop: false,
+    allowMirror: false,
+  },
+  desi_swoop_fly: {
+    id: "desi_swoop_fly",
+    atlas: "desi",
+    frames: ["desi_swoop_0", "desi_swoop_1"],
+    hold: 4,
+    loop: true,
+    allowMirror: false,
+  },
+  desi_cornice_wind: {
+    id: "desi_cornice_wind",
+    atlas: "desi",
+    frames: ["desi_cornice_wind"],
+    hold: 6,
+    loop: true,
+    allowMirror: false,
+  },
+  desi_cornice_throw: {
+    id: "desi_cornice_throw",
+    atlas: "desi",
+    frames: ["desi_cornice_throw", "desi_vase_throw"],
+    hold: [6, 6],
+    loop: false,
+    allowMirror: false,
+  },
+  desi_hurt: { id: "desi_hurt", atlas: "desi", frames: ["desi_hurt"], hold: 4, loop: false, allowMirror: false },
+  desi_enrage: {
+    id: "desi_enrage",
+    atlas: "desi",
+    frames: ["desi_enrage", "desi_rain_wind", "desi_enrage"],
+    hold: [4, 2, 4],
+    loop: false,
+    allowMirror: false,
+    events: { 0: "steam" },
+  },
+  desi_ko: { id: "desi_ko", atlas: "desi", frames: ["desi_ko", "desi_hurt"], hold: [10, 6], loop: true, allowMirror: false },
+  raccoon_idle: { id: "raccoon_idle", atlas: "level3-actors", frames: ["raccoon_idle", "raccoon_walk_front"], hold: [14, 6], loop: true, allowMirror: true },
+  raccoon_walk_side: { id: "raccoon_walk_side", atlas: "level3-actors", frames: ["raccoon_walk_0", "raccoon_walk_1", "raccoon_walk_front", "raccoon_walk_1"], hold: 3, loop: true, allowMirror: true },
+  raccoon_walk_front: { id: "raccoon_walk_front", atlas: "level3-actors", frames: ["raccoon_walk_front", "raccoon_idle", "raccoon_walk_0", "raccoon_idle"], hold: 3, loop: true, allowMirror: true },
+  raccoon_windup: { id: "raccoon_windup", atlas: "level3-actors", frames: ["raccoon_windup"], hold: 4, loop: true, allowMirror: true },
+  raccoon_swing: { id: "raccoon_swing", atlas: "level3-actors", frames: ["raccoon_swing", "raccoon_walk_0"], hold: [6, 6], loop: false, allowMirror: true },
+  raccoon_throw_wind: { id: "raccoon_throw_wind", atlas: "level3-actors", frames: ["raccoon_throw_wind"], hold: 4, loop: true, allowMirror: true },
+  raccoon_hurt: { id: "raccoon_hurt", atlas: "level3-actors", frames: ["raccoon_hurt"], hold: 4, loop: true, allowMirror: true },
+  cat_idle: { id: "cat_idle", atlas: "level3-actors", frames: ["cat_idle"], hold: 8, loop: true, allowMirror: true },
+  cat_walk: { id: "cat_walk", atlas: "level3-actors", frames: ["cat_walk", "cat_idle"], hold: 4, loop: true, allowMirror: true },
+  cat_swing: { id: "cat_swing", atlas: "level3-actors", frames: ["cat_swing", "cat_walk"], hold: [6, 6], loop: false, allowMirror: true },
+  cat_hurt: { id: "cat_hurt", atlas: "level3-actors", frames: ["cat_hurt"], hold: 4, loop: true, allowMirror: true },
+  pigeon_idle: { id: "pigeon_idle", atlas: "level3-actors", frames: ["pigeon_idle"], hold: 8, loop: true, allowMirror: true },
+  pigeon_walk: { id: "pigeon_walk", atlas: "level3-actors", frames: ["pigeon_walk", "pigeon_idle"], hold: 4, loop: true, allowMirror: true },
+  pigeon_swing: { id: "pigeon_swing", atlas: "level3-actors", frames: ["pigeon_swing", "pigeon_walk"], hold: [6, 6], loop: false, allowMirror: true },
+  pigeon_hurt: { id: "pigeon_hurt", atlas: "level3-actors", frames: ["pigeon_hurt"], hold: 4, loop: true, allowMirror: true },
+
+  // --- BOSS TIPPI & SHARED CLUB PATRONS (LEVELS 4 & 5) ---
+  tippi_idle: {
+    id: "tippi_idle",
+    atlas: "tippi",
+    frames: ["tippi_idle_0", "tippi_idle_1", "tippi_idle_2", "tippi_idle_3", "tippi_idle_2", "tippi_idle_1"],
+    hold: 4,
+    loop: true,
+    allowMirror: true,
+  },
+  tippi_fan_windup: {
+    id: "tippi_fan_windup",
+    atlas: "tippi",
+    frames: ["tippi_flourish_wind", "tippi_fan_wind"],
+    hold: [10, 32],
+    loop: false,
+    allowMirror: true,
+  },
+  tippi_juggle_windup: {
+    id: "tippi_juggle_windup",
+    atlas: "tippi",
+    frames: ["tippi_juggle_wind", "tippi_flourish_wind", "tippi_juggle_wind"],
+    hold: [10, 10, 22],
+    loop: false,
+    allowMirror: true,
+  },
+  tippi_throw: {
+    id: "tippi_throw",
+    atlas: "tippi",
+    frames: ["tippi_kick", "tippi_follow", "tippi_flourish_wind"],
+    hold: [6, 6, 6],
+    loop: true,
+    allowMirror: true,
+    events: { 0: "hit" },
+  },
+  tippi_swoop_windup: {
+    id: "tippi_swoop_windup",
+    atlas: "tippi",
+    frames: ["tippi_flourish_wind", "tippi_swoop_wind"],
+    hold: [10, 32],
+    loop: false,
+    allowMirror: true,
+  },
+  tippi_swoop_fly: {
+    id: "tippi_swoop_fly",
+    atlas: "tippi",
+    frames: ["tippi_swoop_0", "tippi_swoop_1"],
+    hold: 4,
+    loop: true,
+    allowMirror: true,
+  },
+  tippi_hurt: { id: "tippi_hurt", atlas: "tippi", frames: ["tippi_hurt"], hold: 4, loop: false, allowMirror: true },
+  tippi_enrage: {
+    id: "tippi_enrage",
+    atlas: "tippi",
+    frames: ["tippi_enrage", "tippi_swoop_wind", "tippi_enrage"],
+    hold: [4, 2, 4],
+    loop: false,
+    allowMirror: true,
+    events: { 0: "steam" },
+  },
+  tippi_ko: { id: "tippi_ko", atlas: "tippi", frames: ["tippi_ko", "tippi_hurt"], hold: [10, 6], loop: true, allowMirror: true },
+  patron_enemy_idle: { id: "patron_enemy_idle", atlas: "patron-actors", frames: ["patron_enemy_idle", "patron_enemy_walk_front"], hold: [16, 6], loop: true, allowMirror: true },
+  patron_enemy_walk_side: { id: "patron_enemy_walk_side", atlas: "patron-actors", frames: ["patron_enemy_walk_0", "patron_enemy_walk_1", "patron_enemy_walk_front", "patron_enemy_walk_1"], hold: 3, loop: true, allowMirror: true },
+  patron_enemy_walk_front: { id: "patron_enemy_walk_front", atlas: "patron-actors", frames: ["patron_enemy_walk_front", "patron_enemy_idle", "patron_enemy_walk_0", "patron_enemy_idle"], hold: 3, loop: true, allowMirror: true },
+  patron_enemy_windup: { id: "patron_enemy_windup", atlas: "patron-actors", frames: ["patron_enemy_windup"], hold: 4, loop: true, allowMirror: true },
+  patron_enemy_swing: { id: "patron_enemy_swing", atlas: "patron-actors", frames: ["patron_enemy_swing", "patron_enemy_walk_0"], hold: [6, 6], loop: false, allowMirror: true },
+  patron_enemy_throw_wind: { id: "patron_enemy_throw_wind", atlas: "patron-actors", frames: ["patron_enemy_throw_wind"], hold: 4, loop: true, allowMirror: true },
+  patron_enemy_hurt: { id: "patron_enemy_hurt", atlas: "patron-actors", frames: ["patron_enemy_hurt"], hold: 4, loop: true, allowMirror: true },
+
+  // --- BOSS BESSIE & LEVEL 5 CAST (bessie_booth strictly allowMirror: false!) ---
+  bessie_booth: {
+    id: "bessie_booth",
+    atlas: "bessie",
+    frames: ["bessie_booth"],
+    hold: 8,
+    loop: true,
+    allowMirror: false,
+  },
+  bessie_idle: {
+    id: "bessie_idle",
+    atlas: "bessie",
+    frames: ["bessie_idle_0", "bessie_idle_1", "bessie_idle_2", "bessie_idle_3", "bessie_idle_2", "bessie_idle_1"],
+    hold: 4,
+    loop: true,
+    allowMirror: true,
+  },
+  bessie_wave_windup: {
+    id: "bessie_wave_windup",
+    atlas: "bessie",
+    frames: ["bessie_scratch_wind", "bessie_record_wind", "bessie_scratch_wind", "bessie_record_wind"],
+    hold: [8, 8, 8, 16],
+    loop: false,
+    allowMirror: true,
+  },
+  bessie_record_throw: {
+    id: "bessie_record_throw",
+    atlas: "bessie",
+    frames: ["bessie_record_throw", "bessie_fan_follow", "bessie_scratch_wind", "bessie_record_wind"],
+    hold: [6, 6, 6, 6],
+    loop: true,
+    allowMirror: true,
+    events: { 0: "hit" },
+  },
+  bessie_slide_windup: {
+    id: "bessie_slide_windup",
+    atlas: "bessie",
+    frames: ["bessie_scratch_wind", "bessie_bass_wind"],
+    hold: [8, 30],
+    loop: false,
+    allowMirror: true,
+  },
+  bessie_slide_slam: {
+    id: "bessie_slide_slam",
+    atlas: "bessie",
+    frames: ["bessie_bass_slam", "bessie_fan_follow", "bessie_scratch_wind"],
+    hold: [6, 6, 6],
+    loop: false,
+    allowMirror: true,
+    events: { 0: "dust" },
+  },
+  bessie_fan_windup: {
+    id: "bessie_fan_windup",
+    atlas: "bessie",
+    frames: ["bessie_fan_wind", "bessie_record_wind"],
+    hold: [10, 30],
+    loop: false,
+    allowMirror: true,
+  },
+  bessie_hurt: { id: "bessie_hurt", atlas: "bessie", frames: ["bessie_hurt"], hold: 4, loop: false, allowMirror: true },
+  bessie_enrage: {
+    id: "bessie_enrage",
+    atlas: "bessie",
+    frames: ["bessie_enrage", "bessie_scratch_wind", "bessie_enrage"],
+    hold: [4, 2, 4],
+    loop: false,
+    allowMirror: true,
+    events: { 0: "steam" },
+  },
+  bessie_ko: { id: "bessie_ko", atlas: "bessie", frames: ["bessie_ko", "bessie_hurt"], hold: [10, 6], loop: true, allowMirror: true },
+  bouncer_idle: { id: "bouncer_idle", atlas: "level5-actors", frames: ["bouncer_idle", "bouncer_guard"], hold: [14, 10], loop: true, allowMirror: true },
+  bouncer_walk_side: { id: "bouncer_walk_side", atlas: "level5-actors", frames: ["bouncer_walk_0", "bouncer_walk_1", "bouncer_walk_front", "bouncer_walk_1"], hold: 4, loop: true, allowMirror: true },
+  bouncer_walk_front: { id: "bouncer_walk_front", atlas: "level5-actors", frames: ["bouncer_walk_front", "bouncer_idle", "bouncer_walk_0", "bouncer_idle"], hold: 4, loop: true, allowMirror: true },
+  bouncer_windup: { id: "bouncer_windup", atlas: "level5-actors", frames: ["bouncer_windup"], hold: 4, loop: true, allowMirror: true },
+  bouncer_swing: { id: "bouncer_swing", atlas: "level5-actors", frames: ["bouncer_swing", "bouncer_guard"], hold: [8, 6], loop: false, allowMirror: true },
+  bouncer_hurt: { id: "bouncer_hurt", atlas: "level5-actors", frames: ["bouncer_hurt"], hold: 4, loop: true, allowMirror: true },
+  bessie_crowd_dancer: { id: "bessie_crowd_dancer", atlas: "level5-actors", frames: ["bessie_dancer_0", "bessie_dancer_1"], hold: 14, loop: true, allowMirror: false },
 };
 `;
 

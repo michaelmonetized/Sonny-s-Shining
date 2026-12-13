@@ -7,16 +7,25 @@ import type { BossId } from "../data/types";
 import type { Assets } from "../engine/assets";
 import type { OverhaulImages } from "../engine/overhaulAssets";
 import type { GameState } from "../logic/game";
+import { drawOverhaulFrame } from "./atlas";
 import { drawBossStageBackdrop } from "./backdrops";
 import { drawBertieFatality } from "./bertie";
+import { drawBessieFatality } from "./bessie";
+import { drawCharlieFatality } from "./charlie";
+import { drawDesiFatality } from "./desi";
 import { flashAmp } from "./fx";
 import { finisherSequenceText, text, type Fonts } from "./hud";
 import { blobPath, ellipsePath, flat, inked, line, type Ctx } from "./ink";
 import { drawLevel1BossBackdrop } from "./level1Layer";
+import { drawLevel2BossBackdrop } from "./level2Layer";
+import { drawLevel3BossBackdrop } from "./level3Layer";
+import { drawLevel4BossBackdrop } from "./level4Layer";
+import { drawLevel5BossBackdrop } from "./level5Layer";
 import { INK, PARCHMENT } from "./palette";
 import { drawTitleCard } from "./postfx";
 import { drawBossCutout } from "./roomView";
 import { drawSonnyOverhaul } from "./sonnySprite";
+import { drawTippiFatality } from "./tippi";
 
 function stockPot(ctx: Ctx, x: number, y: number, s: number) {
   ctx.save();
@@ -64,16 +73,25 @@ export function drawFinisher(
 
   // Lesser K.O. (player missed finisher window)
   if (g.result !== "fatal") {
+    const red = g.save.settings.reducedFlashing;
     const painted =
-      bossId === "bertie" && drawLevel1BossBackdrop(ctx, overhaul, 960, 59, time, g.save.settings.reducedFlashing);
+      (bossId === "bertie" && drawLevel1BossBackdrop(ctx, overhaul, 960, 59, time, red)) ||
+      (bossId === "charlie" && drawLevel2BossBackdrop(ctx, overhaul, 960, time, red)) ||
+      (bossId === "desi" && drawLevel3BossBackdrop(ctx, overhaul, 960, time, red)) ||
+      (bossId === "tippi" && drawLevel4BossBackdrop(ctx, overhaul, 960, time, red)) ||
+      (bossId === "bessie" && drawLevel5BossBackdrop(ctx, overhaul, 960, time, red));
     if (!painted) drawBossStageBackdrop(ctx, bossId, A, 59);
     const fall = Math.min(1, f / 40);
     ctx.save();
     ctx.translate(1320, 900);
     ctx.rotate(fall * 1.45);
-    if (bossId === "bertie") {
-      drawBertieFatality(ctx, overhaul, "ko", 0, 0, Math.min(480, def.heightB), { mirror: true });
-    } else {
+    const drewKo =
+      (bossId === "bertie" && drawBertieFatality(ctx, overhaul, "ko", 0, 0, Math.min(480, def.heightB), { mirror: true })) ||
+      (bossId === "charlie" && drawCharlieFatality(ctx, overhaul, "ko", 0, 0, Math.min(430, def.heightB), { mirror: false })) ||
+      (bossId === "desi" && drawDesiFatality(ctx, overhaul, "ko", 0, 0, Math.min(470, def.heightB))) ||
+      (bossId === "tippi" && drawTippiFatality(ctx, overhaul, "ko", 0, 0, Math.min(460, def.heightB), { mirror: false })) ||
+      (bossId === "bessie" && drawBessieFatality(ctx, overhaul, "ko", 0, 0, Math.min(460, def.heightB), { mirror: false }));
+    if (!drewKo) {
       drawBossCutout(ctx, A, bossId, "b", 0, 0, Math.min(480, def.heightB), 0, 0, def.forms ? 1 : 0);
     }
     ctx.restore();
@@ -165,20 +183,31 @@ export function drawFinisher(
       ctx.fillStyle = i === 2 ? "#1e2432" : PARCHMENT.base;
       ctx.fillRect(pn.x, 120, 600, 780);
       if (i === 0) {
-        drawSonnyCutout(ctx, A, pn.x + 10, 430, 0.78);
-        drawBossCutout(ctx, A, "charlie", "a", pn.x + 440, 860, 310, 0.08, -0.18);
+        if (!drawSonnyOverhaul(ctx, overhaul, pn.x + 170, 860, { view: "side", dir: 1, action: "heavy", sf: Math.min(20, Math.floor(lf / 2)), walkT: 0, animTick: lf, height: 320 })) {
+          drawSonnyCutout(ctx, A, pn.x + 10, 430, 0.78);
+        }
+        if (!drawCharlieFatality(ctx, overhaul, "hurt", pn.x + 440, 860, 320, { rot: -0.1 - Math.min(0.18, lf * 0.006) })) {
+          drawBossCutout(ctx, A, "charlie", "a", pn.x + 440, 860, 310, 0.08, -0.18);
+        }
         text(ctx, "TIE 'EM UP!", pn.x + 300, 225, 64, F.display, { align: "center", color: "#b8323a", outline: 10 });
       } else if (i === 1) {
         const drop = Math.min(1, lf / 65);
-        drawBossCutout(ctx, A, "charlie", "b", pn.x + 300, 560 + drop * 180, 290 * (1 - drop * 0.25), 0.12);
-        stockPot(ctx, pn.x + 300, 860, 1.4);
+        if (!drawCharlieFatality(ctx, overhaul, "stockpot", pn.x + 300, 760 + drop * 115, 390, { scaleX: 1 + drop * 0.08, scaleY: 1 - drop * 0.08 })) {
+          drawBossCutout(ctx, A, "charlie", "b", pn.x + 300, 560 + drop * 180, 290 * (1 - drop * 0.25), 0.12);
+          stockPot(ctx, pn.x + 300, 860, 1.4);
+        }
         text(ctx, "INTO THE POT!", pn.x + 300, 225, 62, F.display, { align: "center", color: "#f2c14e", outline: 10 });
       } else {
-        // Garbage truck compactor driving off
         const drive = Math.min(1, lf / 95);
-        inked(ctx, (c) => c.rect(pn.x + 120 + drive * 260, 520, 380, 260), "#2e4638", 4);
-        for (const wx of [180, 410]) inked(ctx, (c) => ellipsePath(c, pn.x + wx + drive * 260, 790, 34, 34), "#1c1c20", 4);
-        stockPot(ctx, pn.x + 170 + drive * 260, 660, 0.65);
+        const tx = pn.x + 210 + drive * 250;
+        const drewTruck = drawOverhaulFrame(ctx, overhaul, "level2-props", "prop_truck", tx, 845, { height: 280 });
+        if (drewTruck) {
+          drawCharlieFatality(ctx, overhaul, "stockpot", tx - 105, 640, 150, { rot: Math.sin(drive * Math.PI * 4) * 0.06 });
+        } else {
+          inked(ctx, (c) => c.rect(pn.x + 120 + drive * 260, 520, 380, 260), "#2e4638", 4);
+          for (const wx of [180, 410]) inked(ctx, (c) => ellipsePath(c, pn.x + wx + drive * 260, 790, 34, 34), "#1c1c20", 4);
+          stockPot(ctx, pn.x + 170 + drive * 260, 660, 0.65);
+        }
         text(ctx, "CRUNCH!", pn.x + 300, 240, 78, F.display, { align: "center", color: "#f2c14e", outline: 10 });
         text(ctx, "Special of the day.", pn.x + 300, 320, 44, F.hand, { align: "center", color: "#f3e6c8", outline: 6 });
       }
@@ -186,24 +215,38 @@ export function drawFinisher(
       ctx.fillStyle = i === 0 ? PARCHMENT.base : "#1a2238";
       ctx.fillRect(pn.x, 120, 600, 780);
       if (i === 0) {
-        drawSonnyCutout(ctx, A, pn.x + 10, 420, 0.78);
-        drawBossCutout(ctx, A, "desi", "a", pn.x + 450, 860, 380, 0, -0.15);
+        if (!drawSonnyOverhaul(ctx, overhaul, pn.x + 170, 860, { view: "side", dir: 1, action: "heavy", sf: Math.min(20, Math.floor(lf / 2)), walkT: 0, animTick: lf, height: 320 })) {
+          drawSonnyCutout(ctx, A, pn.x + 10, 420, 0.78);
+        }
+        if (!drawDesiFatality(ctx, overhaul, "hurt", pn.x + 445, 860, 390, { rot: -0.1 - Math.min(0.16, lf * 0.005) })) {
+          drawBossCutout(ctx, A, "desi", "a", pn.x + 450, 860, 380, 0, -0.15);
+        }
         text(ctx, "GOING DOWN?", pn.x + 300, 225, 64, F.display, { align: "center", color: "#b8323a", outline: 10 });
       } else if (i === 1) {
         const zip = Math.min(1, lf / 85);
-        line(ctx, (c) => {
-          c.moveTo(pn.x, 340);
-          c.lineTo(pn.x + 600, 470);
-        }, 5, PARCHMENT.light);
-        const dx = pn.x + 90 + zip * 420;
-        const dy = 360 + zip * 92;
-        drawBossCutout(ctx, A, "desi", "a", dx, dy + 310, 300, 0, 0.25);
+        drawOverhaulFrame(ctx, overhaul, "level3-props", "prop_clothesline", pn.x + 300, 395, { height: 185, rot: 0.14 });
+        const dx = pn.x + 110 + zip * 380;
+        const dy = 480 + zip * 92;
+        if (!drawDesiFatality(ctx, overhaul, "zipline", dx, dy, 350, { rot: 0.12 })) {
+          line(ctx, (c) => {
+            c.moveTo(pn.x, 340);
+            c.lineTo(pn.x + 600, 470);
+          }, 5, PARCHMENT.light);
+          drawBossCutout(ctx, A, "desi", "a", dx, dy + 160, 300, 0, 0.25);
+        }
         text(ctx, "ZIIIIIP!", pn.x + 300, 225, 74, F.display, { align: "center", color: "#f2c14e", outline: 10 });
       } else {
-        // Moonlit sky; teal robe fluttering gently down
-        inked(ctx, (c) => ellipsePath(c, pn.x + 460, 250, 56, 56), PARCHMENT.light, 3);
+        const skyImg = overhaul?.["level3-bg-boss"];
+        if (skyImg) {
+          ctx.drawImage(skyImg, 1080, 0, 760, 680, pn.x, 120, 600, 780);
+        } else {
+          inked(ctx, (c) => ellipsePath(c, pn.x + 460, 250, 56, 56), PARCHMENT.light, 3);
+        }
         const fall = Math.min(1, lf / 90);
-        inked(ctx, (c) => blobPath(c, [[pn.x + 220, 440 + fall * 240], [pn.x + 370, 420 + fall * 240], [pn.x + 340, 560 + fall * 240], [pn.x + 250, 540 + fall * 240]], 0.25), "#146672", 4);
+        const sway = Math.sin(fall * Math.PI * 3) * 26;
+        if (!drawDesiFatality(ctx, overhaul, "robe", pn.x + 300 + sway, 460 + fall * 270, 260, { rot: Math.sin(fall * Math.PI * 3) * 0.14 })) {
+          inked(ctx, (c) => blobPath(c, [[pn.x + 220, 440 + fall * 240], [pn.x + 370, 420 + fall * 240], [pn.x + 340, 560 + fall * 240], [pn.x + 250, 540 + fall * 240]], 0.25), "#146672", 4);
+        }
         text(ctx, "SPLAT.", pn.x + 300, 260, 84, F.display, { align: "center", color: "#b8323a", outline: 10 });
         text(ctx, "Noise complaint resolved.", pn.x + 300, 340, 40, F.hand, { align: "center", color: "#f3e6c8", outline: 6 });
       }
@@ -211,27 +254,34 @@ export function drawFinisher(
       ctx.fillStyle = i === 2 ? "#1c1828" : "#5c1824";
       ctx.fillRect(pn.x, 120, 600, 780);
       if (i === 0) {
-        drawSonnyCutout(ctx, A, pn.x + 15, 420, 0.8);
-        inked(ctx, (c) => c.rect(pn.x + 420, 260, 18, 620), "#cfd6db", 3.5);
-        drawBossCutout(ctx, A, "tippi", "b", pn.x + 430, 860, 410);
+        if (!drawSonnyOverhaul(ctx, overhaul, pn.x + 170, 860, { view: "side", dir: 1, action: "heavy", sf: Math.min(20, Math.floor(lf / 2)), walkT: 0, animTick: lf, height: 320 })) {
+          drawSonnyCutout(ctx, A, pn.x + 15, 420, 0.8);
+        }
+        if (!drawTippiFatality(ctx, overhaul, "pole", pn.x + 435, 865, 420)) {
+          inked(ctx, (c) => c.rect(pn.x + 420, 260, 18, 620), "#cfd6db", 3.5);
+          drawBossCutout(ctx, A, "tippi", "b", pn.x + 430, 860, 410);
+        }
         text(ctx, "SPECIAL DELIVERY!", pn.x + 300, 225, 52, F.display, { align: "center", color: "#f2c14e", outline: 10 });
       } else if (i === 1) {
         const launch = Math.min(1, lf / 70);
         ctx.save();
-        ctx.translate(pn.x + 140 + launch * 340, 640 - launch * 240);
-        ctx.rotate(-0.55);
-        inked(ctx, (c) => c.rect(-240, -10, 480, 20), "#cfd6db", 3.5);
-        drawBossCutout(ctx, A, "tippi", "a", 0, 120, 260);
+        ctx.translate(pn.x + 150 + launch * 310, 720 - launch * 240);
+        ctx.rotate(-0.62);
+        if (!drawTippiFatality(ctx, overhaul, "pole", 0, 160, 350)) {
+          inked(ctx, (c) => c.rect(-240, -10, 480, 20), "#cfd6db", 3.5);
+          drawBossCutout(ctx, A, "tippi", "a", 0, 120, 260);
+        }
         ctx.restore();
         text(ctx, "CRASH!", pn.x + 300, 235, 76, F.display, { align: "center", color: "#f3e6c8", outline: 10 });
       } else {
-        // Distant silhouette spinning down past fourth-floor window
         const spin = lf * 0.14;
         ctx.save();
-        ctx.translate(pn.x + 300, 360 + Math.min(340, lf * 3.5));
+        ctx.translate(pn.x + 300, 370 + Math.min(340, lf * 3.5));
         ctx.rotate(spin);
-        inked(ctx, (c) => c.rect(-140, -6, 280, 12), "#cfd6db", 2.5);
-        drawBossCutout(ctx, A, "tippi", "a", 0, 70, 150);
+        if (!drawTippiFatality(ctx, overhaul, "pole", 0, 110, 220)) {
+          inked(ctx, (c) => c.rect(-140, -6, 280, 12), "#cfd6db", 2.5);
+          drawBossCutout(ctx, A, "tippi", "a", 0, 70, 150);
+        }
         ctx.restore();
         text(ctx, "THUNK.", pn.x + 300, 230, 72, F.display, { align: "center", color: "#f2c14e", outline: 10 });
         text(ctx, "Elevator's free.", pn.x + 300, 305, 42, F.hand, { align: "center", color: "#f3e6c8", outline: 6 });
@@ -240,25 +290,38 @@ export function drawFinisher(
       ctx.fillStyle = i === 2 ? "#1a1826" : "#2e2040";
       ctx.fillRect(pn.x, 120, 600, 780);
       if (i === 0) {
-        drawSonnyCutout(ctx, A, pn.x + 10, 420, 0.8);
-        drawBossCutout(ctx, A, "bessie", "b", pn.x + 440, 860, 400);
+        if (!drawSonnyOverhaul(ctx, overhaul, pn.x + 170, 860, { view: "side", dir: 1, action: "heavy", sf: Math.min(20, Math.floor(lf / 2)), walkT: 0, animTick: lf, height: 320 })) {
+          drawSonnyCutout(ctx, A, pn.x + 10, 420, 0.8);
+        }
+        if (!drawBessieFatality(ctx, overhaul, "hurt", pn.x + 440, 860, 395, { rot: -0.1 - Math.min(0.16, lf * 0.005) })) {
+          drawBossCutout(ctx, A, "bessie", "b", pn.x + 440, 860, 400);
+        }
         text(ctx, "FINAL SPIN!", pn.x + 300, 225, 68, F.display, { align: "center", color: "#f2c14e", outline: 10 });
       } else if (i === 1) {
         const roll = Math.min(1, lf / 65);
-        ctx.save();
-        ctx.translate(pn.x + 120 + roll * 360, 680 - Math.sin(roll * Math.PI) * 140);
-        ctx.rotate(roll * 6);
-        inked(ctx, (c) => ellipsePath(c, 0, 0, 110, 110), "#1b1624", 4);
-        inked(ctx, (c) => ellipsePath(c, 0, 0, 56, 56), "#76389c", 3);
-        ctx.restore();
+        const rx = pn.x + 140 + roll * 330;
+        const ry = 670 - Math.sin(roll * Math.PI) * 120;
+        if (!drawBessieFatality(ctx, overhaul, "finalSpin", rx, ry, 340, { rot: roll * 5.2 })) {
+          ctx.save();
+          ctx.translate(rx, ry);
+          ctx.rotate(roll * 6);
+          inked(ctx, (c) => ellipsePath(c, 0, 0, 110, 110), "#1b1624", 4);
+          inked(ctx, (c) => ellipsePath(c, 0, 0, 56, 56), "#76389c", 3);
+          ctx.restore();
+        }
         text(ctx, "STRIKE!", pn.x + 300, 235, 80, F.display, { align: "center", color: "#86e4e0", outline: 10 });
       } else {
-        // Shattered sunrise double doors opening to the city street
-        inked(ctx, (c) => c.rect(pn.x + 70, 320, 460, 580), "#121420", 4);
-        for (let k = 0; k < 10; k++) {
-          const gx = pn.x + 110 + ((k * 97) % 380);
-          const gy = 480 + ((k * 61) % 320);
-          inked(ctx, (c) => blobPath(c, [[gx - 18, gy], [gx + 10, gy - 22], [gx + 22, gy + 14]], 0.1), "#bfe6ea", 2.5);
+        const drewDoors = drawOverhaulFrame(ctx, overhaul, "level5-props", "prop_shattered_doors", pn.x + 300, 888, { height: 540 });
+        if (drewDoors) {
+          drawOverhaulFrame(ctx, overhaul, "fx-shared", "prop_glass", pn.x + 240, 855, { height: 90 });
+          drawOverhaulFrame(ctx, overhaul, "fx-shared", "prop_glass", pn.x + 380, 870, { height: 82, mirror: true });
+        } else {
+          inked(ctx, (c) => c.rect(pn.x + 70, 320, 460, 580), "#121420", 4);
+          for (let k = 0; k < 10; k++) {
+            const gx = pn.x + 110 + ((k * 97) % 380);
+            const gy = 480 + ((k * 61) % 320);
+            inked(ctx, (c) => blobPath(c, [[gx - 18, gy], [gx + 10, gy - 22], [gx + 22, gy + 14]], 0.1), "#bfe6ea", 2.5);
+          }
         }
         text(ctx, "DOOR'S OPEN.", pn.x + 300, 230, 64, F.display, { align: "center", color: "#f3e6c8", outline: 10 });
       }

@@ -132,6 +132,12 @@ export function registerCacheCleaner(fn: () => void) {
   extraCleaners.add(fn);
 }
 
+/** Release only cached legacy backdrop canvases when entering an overhauled stage (prevents >15-31 MB coexistence). */
+export function clearBackdropCache() {
+  for (const c of backdrops.values()) releaseCanvas(c);
+  backdrops.clear();
+}
+
 /** Release every offscreen GPU surface on dispose() or full teardown. */
 export function clearRenderCaches() {
   for (const c of backdrops.values()) releaseCanvas(c);

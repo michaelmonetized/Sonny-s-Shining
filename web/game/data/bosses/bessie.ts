@@ -50,7 +50,6 @@ export const BESSIE_BOSS: BossDef = {
   heightB: 455,
   flipA: false,
   flipB: false,
-  boothCutout: "bessie-booth.png",
   finisher: ["B", "F", BTN.LIGHT],
   finisherWindow: 210,
   finisherName: "FINAL SPIN",

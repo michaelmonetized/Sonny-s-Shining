@@ -18,9 +18,13 @@ export function selectBertieBossClip(
   beat: number,
   animTick: number,
   enrageRecoil: number,
+  inIntro = false,
 ): { clipId: string; tick: number } {
   if (b.pose === "dazed") {
     return { clipId: "bertie_ko", tick: animTick };
+  }
+  if (inIntro) {
+    return { clipId: "bertie_idle", tick: animTick };
   }
   if (enrageRecoil > 0) {
     return { clipId: "bertie_steamed", tick: Math.max(0, 10 - enrageRecoil) };
@@ -60,8 +64,9 @@ export function drawBertieBoss(
   animTick: number,
   enrageRecoil: number,
   reducedFlashing: boolean,
+  inIntro = false,
 ): boolean {
-  const { clipId, tick } = selectBertieBossClip(b, beat, animTick, enrageRecoil);
+  const { clipId, tick } = selectBertieBossClip(b, beat, animTick, enrageRecoil, inIntro);
   const flashFrac = !reducedFlashing && b.flash > 0 ? Math.min(1, b.flash / 8) : 0;
   const shakeX = b.shake > 0 ? Math.sin(b.shake * 3) * b.shake : 0;
   // Subtle rubber-hose recoil squash on hit (zero tweened static cutout!)

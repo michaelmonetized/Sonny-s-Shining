@@ -394,15 +394,11 @@ export function drawProjectile(ctx: Ctx, A: Assets, kind: string, x: number, y: 
         ? A["prop-shaker.png"]
         : kind === "glass" || kind === "gold"
           ? A["prop-martini.png"]
-          : kind === "pan"
-            ? A["prop-pan.png"]
-            : kind === "record"
-              ? A["prop-record.png"]
-              : kind === "muffler"
-                ? A["prop-muffler.png"]
-                : kind === "lamp"
-                  ? A["prop-lamp.png"]
-                  : undefined;
+          : kind === "muffler"
+            ? A["prop-muffler.png"]
+            : kind === "lamp"
+              ? A["prop-lamp.png"]
+              : undefined;
 
   if (img) {
     ctx.save();
@@ -454,6 +450,16 @@ export function drawProjectile(ctx: Ctx, A: Assets, kind: string, x: number, y: 
     case "bass":
       inked(ctx, (c) => ellipsePath(c, 0, 0, 26, 14), "#8c52b8", 3);
       inked(ctx, (c) => ellipsePath(c, 0, 0, 14, 7), "#f2c14e", 2);
+      break;
+    case "pan":
+      inked(ctx, (c) => c.roundRect(10, -4, 22, 8, 3), "#3e4246", 2.5);
+      inked(ctx, (c) => ellipsePath(c, -6, 0, 18, 16), "#4c5056", 3);
+      flat(ctx, (c) => ellipsePath(c, -6, 0, 11, 10), "#2c2f34");
+      break;
+    case "record":
+      inked(ctx, (c) => ellipsePath(c, 0, 0, 22, 22), "#1b1624", 3);
+      inked(ctx, (c) => ellipsePath(c, 0, 0, 8, 8), "#d97ca6", 2);
+      flat(ctx, (c) => ellipsePath(c, 0, 0, 2.5, 2.5), "#f3e6c8");
       break;
     case "vase":
       inked(ctx, (c) => blobPath(c, [[-12, -20], [12, -20], [8, -10], [18, 8], [10, 22], [-10, 22], [-18, 8], [-8, -10]], 0.35), "#4c869a", 3);

@@ -1,7 +1,12 @@
 /**
  * Dedicated lazy loader for content-hashed 1930s hand-inked overhaul atlases under /game/overhaul/.
  * Kept strictly separate from assets.ts so legacy Stage/Core manifest tests stay untouched,
- * while guaranteeing 0 KB overhaul download before Start Gate, deduplicated decode(), and <= 3 concurrent fetches.
+ * while guaranteeing:
+ * - 0 KB overhaul download before Start Gate
+ * - Deduplicated decode() and <= 3 concurrent fetches
+ * - Bounded LRU stage eviction (`maxLoadedStages` default 2) keeping simultaneous decoded RGBA < 128 MB
+ * - Shared multi-stage key retention (e.g. `patron-actors` across `tippi` & `bessie`)
+ * - Active-stage pinning (`pinStage` / `pinStages`), per-stage epoch isolation, and zero bitmap leaks on eviction/dispose
  */
 import type { StageId } from "../data/types";
 import type { ImageLike } from "./assets";
@@ -19,6 +24,8 @@ export interface OverhaulLoaderOptions {
   base?: string;
   timeoutMs?: number;
   maxConcurrency?: number;
+  /** Maximum number of overhauled stages kept resident simultaneously (default 2 -> strictly < 128 MB RGBA). */
+  maxLoadedStages?: number;
   createImage?: () => ImageLike;
 }
 
@@ -28,19 +35,41 @@ export interface OverhaulLoader {
   isSharedSettled(): boolean;
   ensureStage(stageId: StageId, onProgress?: (done: number, total: number) => void): Promise<void>;
   prefetchStage(stageId: StageId): void;
+  /** Pin the currently active stage (or null on un-overhauled stages) so prefetch never evicts it mid-stage. */
+  pinStage(stageId: StageId | null): void;
+  /** Pin multiple stages simultaneously (e.g. 2-stage Gallery pages) so sibling stages never evict each other. */
+  pinStages(stageIds: readonly StageId[]): void;
+  getLoadedStages(): readonly StageId[];
   isStageSettled(stageId: StageId): boolean;
   dispose(): void;
+}
+
+const SHARED_KEY_SET = new Set<OverhaulAtlasKey>(SHARED_OVERHAUL_KEYS);
+
+function stageKeys(stageId: StageId): readonly OverhaulAtlasKey[] {
+  return STAGE_OVERHAUL_KEYS[stageId] ?? [];
+}
+
+function releaseImageElement(img: HTMLImageElement | ImageLike) {
+  img.onload = null;
+  img.onerror = null;
+  img.src = "";
 }
 
 export function createOverhaulLoader(opts: OverhaulLoaderOptions = {}): OverhaulLoader {
   const base = opts.base ?? OVERHAUL_BASE;
   const timeoutMs = opts.timeoutMs ?? 12_000;
   const maxConcurrency = Math.max(1, opts.maxConcurrency ?? 3);
+  const maxLoadedStages = Math.max(1, opts.maxLoadedStages ?? 2);
   const makeImage = opts.createImage ?? (() => new Image() as unknown as ImageLike);
 
   const images: OverhaulImages = {};
   const inFlight = new Map<OverhaulAtlasKey, Promise<void>>();
   const settledStages = new Set<StageId>();
+  const stageOrder: StageId[] = []; // head = LRU, tail = MRU
+  const pinnedStages = new Set<StageId>();
+  const stageEpoch = new Map<StageId, number>();
+
   let sharedSettled = SHARED_OVERHAUL_KEYS.length === 0;
   let sharedPromise: Promise<void> | null = null;
   let disposed = false;
@@ -69,15 +98,73 @@ export function createOverhaulLoader(opts: OverhaulLoaderOptions = {}): Overhaul
     if (next) next();
   };
 
+  const isKeyWanted = (key: OverhaulAtlasKey): boolean => {
+    if (SHARED_KEY_SET.has(key)) return true;
+    for (const s of stageOrder) {
+      if (stageKeys(s).includes(key)) return true;
+    }
+    for (const s of pinnedStages) {
+      if (stageKeys(s).includes(key)) return true;
+    }
+    return false;
+  };
+
+  const evictIfNeeded = (protectedStage?: StageId) => {
+    while (stageOrder.length > maxLoadedStages) {
+      const idx = stageOrder.findIndex((s) => s !== protectedStage && !pinnedStages.has(s));
+      if (idx === -1) break;
+      const [evicted] = stageOrder.splice(idx, 1);
+      settledStages.delete(evicted);
+      stageEpoch.set(evicted, (stageEpoch.get(evicted) ?? 0) + 1);
+
+      const retained = new Set<OverhaulAtlasKey>(SHARED_OVERHAUL_KEYS);
+      for (const s of stageOrder) {
+        for (const k of stageKeys(s)) retained.add(k);
+      }
+      for (const s of pinnedStages) {
+        for (const k of stageKeys(s)) retained.add(k);
+      }
+
+      for (const key of stageKeys(evicted)) {
+        if (!retained.has(key)) {
+          const img = images[key];
+          if (img) {
+            releaseImageElement(img);
+            delete images[key];
+          }
+        }
+      }
+    }
+  };
+
+  const touchStage = (stageId: StageId, pinSingle: boolean): number => {
+    const keys = stageKeys(stageId);
+    if (keys.length === 0) return stageEpoch.get(stageId) ?? 0;
+
+    const existingIdx = stageOrder.indexOf(stageId);
+    if (existingIdx >= 0) stageOrder.splice(existingIdx, 1);
+    stageOrder.push(stageId);
+
+    if (pinSingle) {
+      // Preserve an existing multi-stage pin (e.g. Gallery 2-stage page) if this stage is already pinned!
+      if (!pinnedStages.has(stageId)) {
+        pinnedStages.clear();
+        pinnedStages.add(stageId);
+      }
+    }
+    evictIfNeeded(stageId);
+    return stageEpoch.get(stageId) ?? 0;
+  };
+
   const loadOne = (key: OverhaulAtlasKey): Promise<void> => {
     const file = OVERHAUL_FILES[key];
-    if (disposed || images[key] || !file) return Promise.resolve();
+    if (disposed || images[key] || !file || !isKeyWanted(key)) return Promise.resolve();
     const existing = inFlight.get(key);
     if (existing) return existing;
 
-    const p = (async () => {
+    const p: Promise<void> = (async () => {
       await acquire();
-      if (disposed || images[key]) {
+      if (disposed || images[key] || !isKeyWanted(key)) {
         release();
         return;
       }
@@ -95,9 +182,9 @@ export function createOverhaulLoader(opts: OverhaulLoaderOptions = {}): Overhaul
           activeImgs.delete(img);
           img.onload = null;
           img.onerror = null;
-          if (!disposed && ok && img.naturalWidth > 0) {
+          if (!disposed && ok && img.naturalWidth > 0 && isKeyWanted(key)) {
             images[key] = img as unknown as HTMLImageElement;
-          } else if (!ok) {
+          } else {
             img.src = "";
           }
           resolve();
@@ -123,7 +210,8 @@ export function createOverhaulLoader(opts: OverhaulLoaderOptions = {}): Overhaul
       });
       release();
     })().finally(() => {
-      inFlight.delete(key);
+      if (inFlight.get(key) === p) inFlight.delete(key);
+      if (!disposed) evictIfNeeded();
     });
 
     inFlight.set(key, p);
@@ -168,30 +256,78 @@ export function createOverhaulLoader(opts: OverhaulLoaderOptions = {}): Overhaul
     isSharedSettled() {
       return sharedSettled || SHARED_OVERHAUL_KEYS.every((k) => !!images[k]);
     },
+    pinStage(stageId) {
+      if (disposed) return;
+      pinnedStages.clear();
+      if (stageId && stageKeys(stageId).length > 0) {
+        pinnedStages.add(stageId);
+        const idx = stageOrder.indexOf(stageId);
+        if (idx >= 0) {
+          stageOrder.splice(idx, 1);
+          stageOrder.push(stageId);
+        }
+      }
+      evictIfNeeded(stageId ?? undefined);
+    },
+    pinStages(stageIds) {
+      if (disposed) return;
+      pinnedStages.clear();
+      for (const id of stageIds) {
+        if (stageKeys(id).length > 0) {
+          pinnedStages.add(id);
+          const idx = stageOrder.indexOf(id);
+          if (idx >= 0) {
+            stageOrder.splice(idx, 1);
+            stageOrder.push(id);
+          }
+        }
+      }
+      evictIfNeeded();
+    },
+    getLoadedStages() {
+      return [...stageOrder];
+    },
     async ensureStage(stageId, onProgress) {
-      const keys = STAGE_OVERHAUL_KEYS[stageId] ?? [];
+      if (disposed) return;
+      const keys = stageKeys(stageId);
       if (keys.length === 0) {
         settledStages.add(stageId);
         onProgress?.(0, 0);
         return;
       }
+      const ep = touchStage(stageId, true);
       await loadList(keys, onProgress);
-      settledStages.add(stageId);
+      if (!disposed && stageOrder.includes(stageId) && (stageEpoch.get(stageId) ?? 0) === ep) {
+        settledStages.add(stageId);
+      }
     },
     prefetchStage(stageId) {
       if (disposed) return;
-      const keys = STAGE_OVERHAUL_KEYS[stageId] ?? [];
+      const keys = stageKeys(stageId);
       if (keys.length === 0) {
         settledStages.add(stageId);
         return;
       }
+      // If pinned stages already fill the LRU budget, skip speculative prefetch so we never exceed maxLoadedStages
+      if (pinnedStages.size >= maxLoadedStages && !pinnedStages.has(stageId)) {
+        return;
+      }
+      const ep = touchStage(stageId, false);
       void loadList(keys).then(() => {
-        if (!disposed && keys.every((k) => !!images[k])) settledStages.add(stageId);
+        if (
+          !disposed &&
+          stageOrder.includes(stageId) &&
+          (stageEpoch.get(stageId) ?? 0) === ep &&
+          keys.every((k) => !!images[k])
+        ) {
+          settledStages.add(stageId);
+        }
       });
     },
     isStageSettled(stageId) {
-      const keys = STAGE_OVERHAUL_KEYS[stageId] ?? [];
-      return keys.length === 0 || settledStages.has(stageId) || keys.every((k) => !!images[k]);
+      const keys = stageKeys(stageId);
+      if (keys.length === 0) return true;
+      return stageOrder.includes(stageId) && (settledStages.has(stageId) || keys.every((k) => !!images[k]));
     },
     dispose() {
       disposed = true;
@@ -199,12 +335,19 @@ export function createOverhaulLoader(opts: OverhaulLoaderOptions = {}): Overhaul
       for (const t of activeTimers) clearTimeout(t);
       activeTimers.clear();
       for (const img of activeImgs) {
-        img.onload = null;
-        img.onerror = null;
-        img.src = "";
+        releaseImageElement(img);
       }
       activeImgs.clear();
+      for (const key of Object.keys(images) as OverhaulAtlasKey[]) {
+        const img = images[key];
+        if (img) releaseImageElement(img);
+        delete images[key];
+      }
       inFlight.clear();
+      stageOrder.length = 0;
+      settledStages.clear();
+      pinnedStages.clear();
+      stageEpoch.clear();
     },
   };
 }

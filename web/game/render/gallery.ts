@@ -1,15 +1,16 @@
 /**
  * Interactive runtime-only Art & Animation Gallery (/play?gallery=1).
  * - NEVER reads or writes localStorage / sessionStorage.
- * - Loops EVERY Sonny, Bertie, Waitress, Crowd, Level 1 Prop, Shared FX, and 1935 Title Card animation
- *   over the new painted Level 1 Boss Arena backdrop with the live film grain + vignette post layer.
+ * - Loops EVERY Sonny, Bertie, Level 1-5 Boss, Enemy, Crowd, Prop, Shared FX, and 1935 Title Card
+ *   animation over stage-owned painted backdrops with the live film grain + vignette post layer.
  * - Supports interactive keyboard navigation:
- *     ← / → : switch gallery pages (0: Sonny, 1: Bertie & Level 1 Cast, 2: FX, Props & Title Cards)
+ *     ← / → : switch gallery pages (1: Sonny, 2: Bertie & L1, 3: FX & Cards, 4: L2-3 Charlie & Desi, 5: L4-5 Tippi & Bessie)
  *     SPACE : pause / resume playback
  *     .     : advance exactly 1 fixed 60 Hz frame (ideal for inspecting drawn-on-twos timing!)
  *     G     : toggle film grain post layer
- * - Supports `?gallery=1&strip=run` and `?gallery=1&strip=dash` (starts paused at tick 0 so '.' steps 30 exact 60Hz frames!).
+ * - Supports `?gallery=1&page=1..5` (1-indexed, clamped safely) and `?gallery=1&strip=run|dash`.
  */
+import type { StageId } from "../data/types";
 import type { OverhaulImages } from "../engine/overhaulAssets";
 import { evaluateClip } from "./anim";
 import { drawOverhaulClip, drawOverhaulFrame } from "./atlas";
@@ -17,6 +18,8 @@ import { CLIPS } from "./atlasData";
 import { text, type Fonts } from "./hud";
 import { contactShadow, type Ctx } from "./ink";
 import { drawLevel1BossBackdrop } from "./level1Layer";
+import { drawLevel2BossBackdrop } from "./level2Layer";
+import { drawLevel5BossBackdrop } from "./level5Layer";
 import { drawPostLayer, drawTitleCard } from "./postfx";
 
 export type GalleryStripMode = null | "run" | "dash";
@@ -30,11 +33,25 @@ export interface GalleryState {
   stripMode: GalleryStripMode;
 }
 
-export const GALLERY_PAGES = 3;
+export const GALLERY_PAGES = 5;
 
-export function createGalleryState(stripMode: GalleryStripMode = null, reducedFlashing = false): GalleryState {
+/** Which overhaul stage atlases each gallery page owns & pins (max 2 stages simultaneously). */
+export function galleryStagesForPage(page: number): readonly StageId[] {
+  if (page === 3) return ["charlie", "desi"];
+  if (page === 4) return ["tippi", "bessie"];
+  return ["bertie"];
+}
+
+export function createGalleryState(
+  stripMode: GalleryStripMode = null,
+  reducedFlashing = false,
+  initialPage = 0,
+): GalleryState {
+  const safePage = Number.isFinite(initialPage)
+    ? Math.max(0, Math.min(GALLERY_PAGES - 1, Math.trunc(initialPage)))
+    : 0;
   return {
-    page: 0,
+    page: safePage,
     tick: 0,
     paused: stripMode !== null,
     filmGrain: true,
@@ -68,9 +85,15 @@ export function drawGallery(ctx: Ctx, st: GalleryState, O: OverhaulImages | unde
   ctx.fillStyle = "#18110c";
   ctx.fillRect(0, 0, 1920, 1080);
 
-  // Paint full 3-layer Level 1 Boss Arena backdrop + animated smoke + Layer 2 foreground silhouettes
+  // Paint a stage-owned Boss Arena backdrop so Pages 4 & 5 never depend on evicted Level 1 atlases
   const scrollX = st.stripMode ? 960 - st.tick * 12 : 960 + Math.sin(st.tick * 0.015) * 160;
-  drawLevel1BossBackdrop(ctx, O, scrollX, 58 + st.tick / 120, st.tick, st.reducedFlashing);
+  if (st.stripMode || st.page <= 2) {
+    drawLevel1BossBackdrop(ctx, O, scrollX, 58 + st.tick / 120, st.tick, st.reducedFlashing);
+  } else if (st.page === 3) {
+    drawLevel2BossBackdrop(ctx, O, scrollX, st.tick, st.reducedFlashing);
+  } else {
+    drawLevel5BossBackdrop(ctx, O, scrollX, st.tick, st.reducedFlashing);
+  }
 
   // Dedicated 60fps strip showcase mode (?gallery=1&strip=run | dash) — Sonny cleanly moving across painted floor!
   if (st.stripMode === "run" || st.stripMode === "dash") {
@@ -131,9 +154,11 @@ export function drawGallery(ctx: Ctx, st: GalleryState, O: OverhaulImages | unde
   ctx.restore();
 
   const titles = [
-    "PAGE 1/3 · SONNY (ALL VIEWS & COMBAT — ON TWOS)",
-    "PAGE 2/3 · BOSS BERTIE (FRAME-BY-FRAME) & LEVEL 1 CAST",
-    "PAGE 3/3 · SHARED FX, PROJECTILES, PROPS & 1935 TITLE CARDS",
+    "PAGE 1/5 · SONNY (ALL VIEWS & COMBAT — ON TWOS)",
+    "PAGE 2/5 · BOSS BERTIE (FRAME-BY-FRAME) & LEVEL 1 CAST",
+    "PAGE 3/5 · SHARED FX, PROJECTILES, PROPS & 1935 TITLE CARDS",
+    "PAGE 4/5 · LEVELS 2–3: BOSSES CHARLIE & DESI (\"DDD.\") + CAST",
+    "PAGE 5/5 · LEVELS 4–5: BOSSES TIPPI & BESSIE (DJ BOOTH) + CAST",
   ];
 
   // Clean Art Deco gold-trimmed top header bar (guaranteed centered inside 1920px viewport)
@@ -246,8 +271,8 @@ export function drawGallery(ctx: Ctx, st: GalleryState, O: OverhaulImages | unde
       }
       drawBadge(ctx, O, item.x, fy + 16, 196, 58, item.label, item.sub, F);
     }
-  } else {
-    // Page 2: Shared FX, Projectiles, Level 1 Painted Props & Flickering 1935 Title Cards
+  } else if (st.page === 2) {
+    // Page 3: Shared FX, Projectiles, Level 1 Painted Props & Flickering 1935 Title Cards
     const fxRow: Array<{ clip: string; label: string; sub: string; x: number }> = [
       { clip: `fx_muzzle_${Math.floor(st.tick / 12) % 4}`, label: "MUZZLE (1-4)", sub: "changes each shot", x: 200 },
       { clip: "fx_hit_spark", label: "HIT SPARK", sub: "starburst on 2s", x: 465 },
@@ -286,6 +311,149 @@ export function drawGallery(ctx: Ctx, st: GalleryState, O: OverhaulImages | unde
     const cardId = cards[Math.floor(st.tick / 45) % cards.length];
     drawTitleCard(ctx, O, cardId, (st.tick % 45) / 45, st.tick, st.reducedFlashing, 1615, 675, 180);
     drawBadge(ctx, O, 1615, 795, 340, 54, "1935 TITLE CARDS", "flicker on twos (0Hz reduced)", F);
+  } else if (st.page === 3) {
+    // Page 4: Levels 2 & 3 — Boss Charlie, Boss Desi (forward "DDD." strictly un-mirrored), Kitchen Rats, Nightwear Tenants & Projectiles
+    const bosses: Array<{
+      clip?: string;
+      atlas?: "charlie" | "desi";
+      frame?: string;
+      label: string;
+      sub: string;
+      x: number;
+      h: number;
+      steam?: boolean;
+    }> = [
+      { clip: "charlie_idle", label: "CHARLIE IDLE", sub: "crab + mouse chef", x: 165, h: 255 },
+      { clip: "charlie_charge_run", label: "CRAB CHARGE", sub: "scuttle lunge", x: 405, h: 255 },
+      { clip: "charlie_wave_roar", label: "FOAM ROAR", sub: "sea-foam wave", x: 645, h: 255 },
+      { atlas: "charlie", frame: "charlie_stockpot", label: "SPECIAL OF DAY", sub: "fatality #2", x: 875, h: 235 },
+      { clip: "desi_idle", label: "DESI (\"DDD.\")", sub: "native left-facing", x: 1120, h: 265 },
+      { clip: "desi_swoop_fly", label: "ROOF SWOOP", sub: "forward DDD.", x: 1365, h: 255 },
+      { clip: "desi_enrage", label: "SLUMLORD RAGE", sub: "phase shift", x: 1595, h: 265, steam: true },
+      { clip: "desi_card_right", label: "CARD (\"DDD.\")", sub: "un-mirrored right", x: 1805, h: 250 },
+    ];
+    for (const item of bosses) {
+      const fy = 475;
+      const t = st.tick % 44;
+      contactShadow(ctx, item.x, fy, 68, 14);
+      if (item.frame && item.atlas) {
+        drawOverhaulFrame(ctx, O, item.atlas, item.frame, item.x, fy, { height: item.h, mirror: false });
+      } else if (item.clip) {
+        drawOverhaulClip(ctx, O, item.clip, item.clip.endsWith("_idle") ? st.tick : t, item.x, fy, {
+          height: item.h,
+          mirror: false,
+        });
+      }
+      if (item.steam && t < 12) {
+        drawOverhaulClip(ctx, O, "fx_steam_burst", t, item.x - 52, fy - 220, { height: 130, mirror: true });
+        drawOverhaulClip(ctx, O, "fx_steam_burst", t, item.x + 52, fy - 220, { height: 130 });
+      }
+      drawBadge(ctx, O, item.x, fy + 16, 206, 58, item.label, item.sub, F);
+    }
+
+    const cast: Array<{ clip?: string; atlas?: "desi"; frame?: string; label: string; sub: string; x: number; h: number }> = [
+      { clip: "rat_walk_side", label: "KITCHEN RAT", sub: "cantina walk", x: 165, h: 205 },
+      { clip: "rat_swing", label: "SKILLET SWING", sub: "rat melee", x: 385, h: 205 },
+      { clip: "raccoon_walk_side", label: "RACCOON", sub: "nightcap tenant", x: 615, h: 210 },
+      { clip: "cat_walk", label: "PAJAMA CAT", sub: "striped jammies", x: 845, h: 210 },
+      { clip: "pigeon_walk", label: "PIGEON", sub: "pink cap tenant", x: 1075, h: 210 },
+      { atlas: "desi", frame: "desi_zipline", label: "LINE DRY GAG", sub: "fatality #3", x: 1320, h: 215 },
+    ];
+    for (const item of cast) {
+      const fy = 875;
+      contactShadow(ctx, item.x, fy, 46, 11);
+      if (item.frame && item.atlas) {
+        drawOverhaulFrame(ctx, O, item.atlas, item.frame, item.x, fy, { height: item.h, mirror: false });
+      } else if (item.clip) {
+        drawOverhaulClip(ctx, O, item.clip, st.tick % 24, item.x, fy, { height: item.h });
+      }
+      drawBadge(ctx, O, item.x, fy + 16, 198, 58, item.label, item.sub, F);
+    }
+
+    const l2Projs = ["proj_pan", "proj_gold_pan", "proj_foam"] as const;
+    const l2P = l2Projs[Math.floor(st.tick / 22) % l2Projs.length];
+    drawOverhaulFrame(ctx, O, "level2-props", l2P, 1565, 765, { height: 115, rot: l2P === "proj_foam" ? 0 : st.tick * 0.08 });
+    drawBadge(ctx, O, 1565, 891, 196, 58, "L2 PROJECTILES", "pan / gold / foam", F);
+
+    const l3Projs = ["proj_vase", "proj_note", "proj_crow_wave"] as const;
+    const l3P = l3Projs[Math.floor(st.tick / 22) % l3Projs.length];
+    drawOverhaulFrame(ctx, O, "level3-props", l3P, 1785, 765, { height: 115, rot: l3P === "proj_vase" ? st.tick * 0.08 : 0 });
+    drawBadge(ctx, O, 1785, 891, 196, 58, "L3 PROJECTILES", "vase / rent / crow", F);
+  } else {
+    // Page 5: Levels 4 & 5 — Boss Tippi, Boss Bessie + Un-Mirrored DJ Booth, Shared Noir Patrons, Gorilla Bouncer & Ballroom Crowd
+    const bosses: Array<{
+      clip?: string;
+      atlas?: "tippi" | "bessie";
+      frame?: string;
+      label: string;
+      sub: string;
+      x: number;
+      h: number;
+      steam?: boolean;
+    }> = [
+      { clip: "tippi_idle", label: "TIPPI IDLE", sub: "cabaret raven", x: 165, h: 270 },
+      { clip: "tippi_swoop_fly", label: "TANGO SWOOP", sub: "stage dive", x: 405, h: 255 },
+      { clip: "tippi_enrage", label: "CABARET RAGE", sub: "phase shift", x: 635, h: 265, steam: true },
+      { atlas: "tippi", frame: "tippi_pole", label: "LAST DANCE GAG", sub: "fatality #4", x: 865, h: 255 },
+      { clip: "bessie_idle", label: "BESSIE IDLE", sub: "ballroom DJ cat", x: 1105, h: 265 },
+      { clip: "bessie_record_throw", label: "VINYL FLING", sub: "record toss", x: 1345, h: 265 },
+      { clip: "bessie_booth", label: "DJ BOOTH", sub: "un-mirrored text", x: 1595, h: 205 },
+      { atlas: "bessie", frame: "bessie_final_spin", label: "FINAL SPIN GAG", sub: "fatality #5", x: 1815, h: 240 },
+    ];
+    for (const item of bosses) {
+      const fy = 475;
+      const t = st.tick % 44;
+      contactShadow(ctx, item.x, fy, 68, 14);
+      if (item.frame && item.atlas) {
+        drawOverhaulFrame(ctx, O, item.atlas, item.frame, item.x, fy, { height: item.h, mirror: false });
+      } else if (item.clip) {
+        drawOverhaulClip(ctx, O, item.clip, item.clip.endsWith("_idle") ? st.tick : t, item.x, fy, {
+          height: item.h,
+          mirror: false,
+        });
+      }
+      if (item.steam && t < 12) {
+        drawOverhaulClip(ctx, O, "fx_steam_burst", t, item.x - 52, fy - 220, { height: 130, mirror: true });
+        drawOverhaulClip(ctx, O, "fx_steam_burst", t, item.x + 52, fy - 220, { height: 130 });
+      }
+      drawBadge(ctx, O, item.x, fy + 16, 206, 58, item.label, item.sub, F);
+    }
+
+    const cast: Array<{ clip?: string; atlas?: "level5-actors"; frame?: string; label: string; sub: string; x: number; h: number }> = [
+      { clip: "patron_enemy_walk_side", label: "NOIR PATRON", sub: "shared L4 & L5", x: 170, h: 210 },
+      { clip: "patron_enemy_swing", label: "CLUB SWING", sub: "patron melee", x: 405, h: 210 },
+      { clip: "bouncer_walk_side", label: "GORILLA", sub: "ballroom bouncer", x: 650, h: 225 },
+      { clip: "bouncer_swing", label: "HEAVY SHOVE", sub: "bouncer melee", x: 900, h: 225 },
+      { clip: "bessie_crowd_dancer", label: "BALLROOM DANCE", sub: "deco couple", x: 1155, h: 220 },
+      { atlas: "level5-actors", frame: "bessie_patron_0", label: "VIP PATRON", sub: "table guest", x: 1390, h: 200 },
+    ];
+    for (const item of cast) {
+      const fy = 875;
+      contactShadow(ctx, item.x, fy, 48, 11);
+      if (item.frame && item.atlas) {
+        drawOverhaulFrame(ctx, O, item.atlas, item.frame, item.x, fy, { height: item.h });
+      } else if (item.clip) {
+        drawOverhaulClip(ctx, O, item.clip, st.tick % 24, item.x, fy, { height: item.h });
+      }
+      drawBadge(ctx, O, item.x, fy + 16, 204, 58, item.label, item.sub, F);
+    }
+
+    const l4Gold = Math.floor(st.tick / 24) % 2 === 1;
+    drawOverhaulFrame(
+      ctx,
+      O,
+      l4Gold ? "level4-props" : "patron-actors",
+      l4Gold ? "proj_gold_stiletto" : "proj_stiletto",
+      1610,
+      765,
+      { height: 112, rot: st.tick * 0.08 },
+    );
+    drawBadge(ctx, O, 1610, 891, 192, 58, "L4 STILETTO", "crimson / gold", F);
+
+    const l5Projs = ["proj_record", "proj_gold_record", "proj_bass"] as const;
+    const l5P = l5Projs[Math.floor(st.tick / 22) % l5Projs.length];
+    drawOverhaulFrame(ctx, O, "level5-props", l5P, 1805, 765, { height: 115, rot: l5P === "proj_bass" ? 0 : st.tick * 0.08 });
+    drawBadge(ctx, O, 1805, 891, 186, 58, "L5 VINYL/BASS", "record & wave", F);
   }
 
   // Global Film Grain / Vignette Post Layer (no opaque corner curtain over gallery showcase cards!)

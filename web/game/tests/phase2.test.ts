@@ -239,10 +239,10 @@ describe("lazy AssetLoader (isolation, dedup, partial failure, timeout, dispose)
             this._src = v;
             if (!v) return;
             requested.push(v);
-            // Simulate: "charlie-a.png" errors immediately; "charlie-b.png" hangs until timeout; others succeed
-            if (v.endsWith("charlie-a.png")) {
+            // Simulate: "harry-a.png" errors immediately; "harry-b.png" hangs until timeout; others succeed
+            if (v.endsWith("harry-a.png")) {
               queueMicrotask(() => this.onerror?.());
-            } else if (v.endsWith("charlie-b.png")) {
+            } else if (v.endsWith("harry-b.png")) {
               // Hang intentionally -> should be aborted by 25ms timeout
             } else {
               queueMicrotask(() => {
@@ -270,11 +270,11 @@ describe("lazy AssetLoader (isolation, dedup, partial failure, timeout, dispose)
     expect(loader.isStageSettled("harry")).toBe(false);
 
     // Partial error + timeout never deadlocks and clears src on failed/timed-out images
-    await loader.ensureStage("charlie");
-    expect(loader.isStageSettled("charlie")).toBe(true);
-    expect(loader.assets["charlie-a.png"]).toBeUndefined();
-    expect(loader.assets["charlie-b.png"]).toBeUndefined();
-    expect(loader.assets["letter-charlie.png"]).toBeDefined();
+    await loader.ensureStage("harry");
+    expect(loader.isStageSettled("harry")).toBe(true);
+    expect(loader.assets["harry-a.png"]).toBeUndefined();
+    expect(loader.assets["harry-b.png"]).toBeUndefined();
+    expect(loader.assets["letter-harry.png"]).toBeDefined();
     const timedOut = created.find((c) => c._src === "");
     expect(timedOut).toBeDefined();
 

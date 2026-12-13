@@ -418,17 +418,21 @@ export function syncFxFromState(fx: Fx, g: GameState) {
         }
       }
 
-      // Bertie low shaker slide floor impact dust at exact b.pf === 1
+      // Boss low shaker/bass slide floor impact dust at exact b.pf === 1
       if (b.phase === "active" && b.pattern === "slide" && b.pf === 1) {
         spawnSpriteFx(fx, "fx_dust_dash", "boss", b.x - 130, 34, 155, { vx: -2.2, mirror: true });
       }
+      // Boss scuttle charge / aerial swoop launch dust strictly on subPhase === 0 (never on retreat turn-around!)
+      if (b.phase === "active" && b.subPhase === 0 && (b.pattern === "charge" || b.pattern === "swoop") && b.pf === 1) {
+        spawnSpriteFx(fx, "fx_dust_dash", "boss", b.x + 40, 28, 155, { vx: 1.8, mirror: false });
+      }
 
-      // Bertie steamed enrage transition (short 10f recoil + 36f non-blocking steam clouds!)
+      // Boss enrage transition (short 10f recoil + 36f non-blocking steam clouds tracking b.yOffset!)
       if (!tr.prevEnraged && b.enraged) {
         tr.enrageRecoil = 10;
         tr.enrageSteam = 36;
-        spawnSpriteFx(fx, "fx_steam_burst", "boss", b.x - 70, 390, 190, { vx: -2.5, vy: 2.2, mirror: true });
-        spawnSpriteFx(fx, "fx_steam_burst", "boss", b.x + 70, 390, 190, { vx: 2.5, vy: 2.2 });
+        spawnSpriteFx(fx, "fx_steam_burst", "boss", b.x - 70, 390 + b.yOffset, 190, { vx: -2.5, vy: 2.2, mirror: true });
+        spawnSpriteFx(fx, "fx_steam_burst", "boss", b.x + 70, 390 + b.yOffset, 190, { vx: 2.5, vy: 2.2 });
       }
       tr.prevEnraged = b.enraged;
       if (tr.enrageRecoil > 0) tr.enrageRecoil--;
@@ -436,7 +440,7 @@ export function syncFxFromState(fx: Fx, g: GameState) {
         tr.enrageSteam--;
         if (tr.enrageSteam % 10 === 0) {
           const side = (tr.enrageSteam / 10) % 2 === 0 ? -1 : 1;
-          spawnSpriteFx(fx, "fx_steam_burst", "boss", b.x + side * 62, 385, 165, {
+          spawnSpriteFx(fx, "fx_steam_burst", "boss", b.x + side * 62, 385 + b.yOffset, 165, {
             vx: side * 2.1,
             vy: 2.4,
             mirror: side < 0,

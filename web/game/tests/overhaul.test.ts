@@ -12,11 +12,14 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { getBoss } from "../data/bosses";
-import { STAGE_ASSETS, type ImageLike } from "../engine/assets";
-import { createOverhaulLoader } from "../engine/overhaulAssets";
+import { getLevel } from "../data/levels";
+import type { BossId, StageId } from "../data/types";
+import { CORE_ASSETS, SHARED_ASSETS, STAGE_ASSETS, type ImageLike } from "../engine/assets";
+import { createOverhaulLoader, type OverhaulImages } from "../engine/overhaulAssets";
 import { createBoss } from "../logic/boss";
 import { createGame } from "../logic/game";
 import { createHealth } from "../logic/health";
+import { createRoom } from "../logic/room";
 import { defaultSave, loadSave, writeSave, type KV } from "../logic/save";
 import { clipDuration, createAnim, evaluateClip, playClip, stepAnim } from "../render/anim";
 import {
@@ -28,14 +31,18 @@ import {
   STAGE_OVERHAUL_KEYS,
   type OverhaulAtlasKey,
 } from "../render/atlasData";
+import { drawGame } from "../render/draw";
 import { createFx, MAX_FX_SPRITES, spawnSpriteFx, syncFxFromState } from "../render/fx";
-import { createGalleryState, drawGallery, GALLERY_PAGES, stepGallery } from "../render/gallery";
+import { createGalleryState, drawGallery, GALLERY_PAGES, galleryStagesForPage, stepGallery } from "../render/gallery";
 import type { Fonts } from "../render/hud";
 import type { Ctx } from "../render/ink";
+import { catchableGlowAlpha, OVERHAULED_STAGES, stageAmbientAlpha } from "../render/overhaulShared";
 import { postLayerParams, titleCardJitter } from "../render/postfx";
 
 const WEB_ROOT = resolve(import.meta.dir, "..", "..");
 const OVERHAUL_DIR = join(WEB_ROOT, "public", "game", "overhaul");
+const LEGACY_ART_DIR = join(WEB_ROOT, "public", "game", "canon");
+const OVERHAULED_LIST: readonly StageId[] = [...OVERHAULED_STAGES];
 
 function mockCtx(): Ctx {
   const noop = () => {};
@@ -140,13 +147,16 @@ describe("Overhaul Animation Engine (anim.ts)", () => {
   });
 });
 
-describe("Overhaul Atlas Manifest, Disk Integrity & Mobile Budgets", () => {
-  test("every packed WebP exists with valid header, <= 2048px dims, < 5.2 MB disk, < 128 MB RGBA RAM", () => {
+describe("Overhaul Atlas Manifest, Disk Integrity & Mobile Budgets (Levels 1-5)", () => {
+  test("every packed WebP exists with valid header, <= 2048px dims, zero orphan WebPs, and combat frames <= 640px", () => {
     const keys = Object.keys(OVERHAUL_FILES) as OverhaulAtlasKey[];
-    expect(keys.length).toBeGreaterThanOrEqual(10);
+    expect(keys.length).toBeGreaterThanOrEqual(30);
 
-    let totalBytes = 0;
-    let totalRgba = 0;
+    const expectedFiles = new Set<string>(Object.values(OVERHAUL_FILES));
+    const diskFiles = readdirSync(OVERHAUL_DIR).filter((f) => f.endsWith(".webp"));
+    for (const f of diskFiles) {
+      expect(expectedFiles.has(f), `orphan WebP found on disk: ${f}`).toBe(true);
+    }
 
     for (const k of keys) {
       const file = OVERHAUL_FILES[k];
@@ -155,7 +165,6 @@ describe("Overhaul Atlas Manifest, Disk Integrity & Mobile Budgets", () => {
 
       const sz = statSync(abs).size;
       expect(sz).toBeGreaterThan(256);
-      totalBytes += sz;
 
       // Verify RIFF....WEBP magic bytes
       const hdr = readFileSync(abs).subarray(0, 12);
@@ -167,16 +176,76 @@ describe("Overhaul Atlas Manifest, Disk Integrity & Mobile Budgets", () => {
       expect(dim.h).toBeGreaterThan(0);
       expect(dim.w).toBeLessThanOrEqual(2048);
       expect(dim.h).toBeLessThanOrEqual(2048);
-      totalRgba += dim.w * dim.h * 4;
     }
 
-    expect(totalBytes).toBeLessThan(5_200_000);
-    expect(totalRgba).toBeLessThan(128 * 1024 * 1024);
+    // Combat sprite frames must fit cleanly inside 640x640 hit-flash scratch buffer
+    const combatPrefixes = [
+      "sonny_",
+      "bertie_",
+      "waitress_",
+      "charlie_",
+      "rat_",
+      "desi_",
+      "raccoon_",
+      "cat_",
+      "pigeon_",
+      "tippi_",
+      "patron_enemy_",
+      "bessie_",
+      "bouncer_",
+    ];
+    for (const [clipId, clip] of Object.entries(CLIPS)) {
+      if (clipId === "bessie_booth" || clipId === "bessie_crowd_dancer") continue;
+      if (!combatPrefixes.some((p) => clipId.startsWith(p))) continue;
+      const atlasKey = clip.atlas as OverhaulAtlasKey;
+      const frameMap = OVERHAUL_FRAMES[atlasKey];
+      for (const fid of clip.frames) {
+        const rect = frameMap[fid];
+        expect(rect.w, `${clipId}/${fid} width exceeds 640px hit-flash scratch`).toBeLessThanOrEqual(640);
+        expect(rect.h, `${clipId}/${fid} height exceeds 640px hit-flash scratch`).toBeLessThanOrEqual(640);
+      }
+    }
   });
 
-  test("every clip frame exists inside its atlas bounds with valid sole-line pivot", () => {
+  test("per-stage disk (< 5.2 MB overhaul, < 6 MB total) and worst-case 2-stage LRU RGBA (< 128 MB) caps hold", () => {
+    const diskSize = (k: OverhaulAtlasKey) => statSync(join(OVERHAUL_DIR, OVERHAUL_FILES[k])).size;
+    const rgbaSize = (k: OverhaulAtlasKey) => OVERHAUL_DIMS[k].w * OVERHAUL_DIMS[k].h * 4;
+    const legacyBytes = (names: readonly string[]) =>
+      names.reduce((sum, n) => sum + statSync(join(LEGACY_ART_DIR, n)).size, 0);
+
+    const baseLegacyBytes = legacyBytes([...CORE_ASSETS, ...SHARED_ASSETS]);
+
+    for (const stageId of OVERHAULED_LIST) {
+      const stageKeys = new Set<OverhaulAtlasKey>([
+        ...SHARED_OVERHAUL_KEYS,
+        ...(STAGE_OVERHAUL_KEYS[stageId] ?? []),
+      ]);
+      const overhaulDisk = [...stageKeys].reduce((sum, k) => sum + diskSize(k), 0);
+      expect(overhaulDisk, `${stageId} overhaul disk exceeds 5.2 MB`).toBeLessThan(5_200_000);
+
+      const stageTotalDisk = baseLegacyBytes + legacyBytes(STAGE_ASSETS[stageId]) + overhaulDisk;
+      expect(stageTotalDisk, `${stageId} total active payload exceeds 6 MB`).toBeLessThan(6_000_000);
+    }
+
+    // Every unordered pair (s1, s2) of overhauled stages simultaneously resident under LRU (maxLoadedStages=2)
+    for (let i = 0; i < OVERHAULED_LIST.length; i++) {
+      for (let j = i + 1; j < OVERHAULED_LIST.length; j++) {
+        const s1 = OVERHAULED_LIST[i];
+        const s2 = OVERHAULED_LIST[j];
+        const union = new Set<OverhaulAtlasKey>([
+          ...SHARED_OVERHAUL_KEYS,
+          ...(STAGE_OVERHAUL_KEYS[s1] ?? []),
+          ...(STAGE_OVERHAUL_KEYS[s2] ?? []),
+        ]);
+        const pairRgba = [...union].reduce((sum, k) => sum + rgbaSize(k), 0);
+        expect(pairRgba, `LRU pair ${s1}+${s2} RGBA exceeds 128 MB`).toBeLessThan(128 * 1024 * 1024);
+      }
+    }
+  });
+
+  test("every clip frame exists inside its atlas bounds with valid sole-line pivot & text-bearing allowMirror=false", () => {
     const clipEntries = Object.entries(CLIPS);
-    expect(clipEntries.length).toBeGreaterThanOrEqual(30);
+    expect(clipEntries.length).toBeGreaterThanOrEqual(80);
 
     for (const [clipId, clip] of clipEntries) {
       const atlasKey = clip.atlas as OverhaulAtlasKey;
@@ -186,6 +255,10 @@ describe("Overhaul Atlas Manifest, Disk Integrity & Mobile Budgets", () => {
       expect(clip.frames.length).toBeGreaterThan(0);
       if (Array.isArray(clip.hold)) {
         expect(clip.hold.length).toBe(clip.frames.length);
+      }
+
+      if (clipId.startsWith("desi_") || clipId === "bessie_booth" || clipId === "sonny_idle_front") {
+        expect(clip.allowMirror, `text-bearing clip ${clipId} MUST forbid horizontal mirroring`).toBe(false);
       }
 
       for (const fid of clip.frames) {
@@ -206,21 +279,44 @@ describe("Overhaul Atlas Manifest, Disk Integrity & Mobile Budgets", () => {
     }
   });
 
-  test("legacy static Bertie cutouts are 100% removed from STAGE_ASSETS.bertie and active render modules", () => {
-    const bertieAssets = STAGE_ASSETS.bertie as readonly string[];
-    expect(bertieAssets).not.toContain("bertie-juggle.png");
-    expect(bertieAssets).not.toContain("bertie-crossed.png");
-    expect(bertieAssets).not.toContain("bertie-ears.png");
-    expect(bertieAssets).not.toContain("wall-room.jpg");
-    expect(bertieAssets).not.toContain("wall-barfront.png");
+  test("legacy static cutouts for Levels 1-5 are 100% removed from STAGE_ASSETS and active render modules", () => {
+    const removedByStage: Record<string, readonly string[]> = {
+      bertie: ["bertie-juggle.png", "bertie-crossed.png", "bertie-ears.png", "wall-room.jpg", "wall-barfront.png"],
+      charlie: ["charlie-a.png", "charlie-b.png", "prop-pan.png"],
+      desi: ["desi-a.png", "desi-b.png"],
+      tippi: ["tippi-a.png", "tippi-b.png"],
+      bessie: ["bessie-a.png", "bessie-b.png", "bessie-booth.png", "prop-record.png", "ens-patrons.png"],
+    };
+    for (const [st, removed] of Object.entries(removedByStage)) {
+      const list = STAGE_ASSETS[st as StageId] as readonly string[];
+      for (const name of removed) {
+        expect(list, `STAGE_ASSETS.${st} still contains removed cutout ${name}`).not.toContain(name);
+      }
+    }
 
+    const removedFromRender = [
+      "bertie-juggle.png",
+      "bertie-crossed.png",
+      "bertie-ears.png",
+      "charlie-a.png",
+      "charlie-b.png",
+      "prop-pan.png",
+      "desi-a.png",
+      "desi-b.png",
+      "tippi-a.png",
+      "tippi-b.png",
+      "bessie-a.png",
+      "bessie-b.png",
+      "bessie-booth.png",
+      "prop-record.png",
+    ];
     const renderDir = join(WEB_ROOT, "game", "render");
     for (const file of readdirSync(renderDir)) {
       if (!file.endsWith(".ts")) continue;
       const src = readFileSync(join(renderDir, file), "utf8");
-      expect(src, `${file} still references bertie-juggle.png`).not.toContain("bertie-juggle.png");
-      expect(src, `${file} still references bertie-crossed.png`).not.toContain("bertie-crossed.png");
-      expect(src, `${file} still references bertie-ears.png`).not.toContain("bertie-ears.png");
+      for (const name of removedFromRender) {
+        expect(src, `${file} still references removed cutout ${name}`).not.toContain(name);
+      }
     }
   });
 });
@@ -275,17 +371,128 @@ describe("Overhaul Lazy Loader (overhaulAssets.ts)", () => {
     expect(peakActive).toBeLessThanOrEqual(3);
     expect(decodeCalls).toBe(SHARED_OVERHAUL_KEYS.length);
 
-    // Stage 1 loads Level 1 overhaul keys; un-overhauled Stage 2 loads 0 extra files
+    // Stage 1 loads Level 1 overhaul keys; un-overhauled Stage 7 (harry) loads 0 extra files
     await loader.ensureStage("bertie");
     expect(loader.isStageSettled("bertie")).toBe(true);
     expect(requested.length).toBe(SHARED_OVERHAUL_KEYS.length + (STAGE_OVERHAUL_KEYS.bertie?.length ?? 0));
 
-    const beforeCharlie = requested.length;
-    await loader.ensureStage("charlie");
-    expect(loader.isStageSettled("charlie")).toBe(true);
-    expect(requested.length).toBe(beforeCharlie);
+    const beforeHarry = requested.length;
+    await loader.ensureStage("harry");
+    expect(loader.isStageSettled("harry")).toBe(true);
+    expect(requested.length).toBe(beforeHarry);
 
     loader.dispose();
+  });
+
+  test("LRU stage eviction bounds resident stages to maxLoadedStages=2, clears bitmaps, retains shared keys, and handles races", async () => {
+    const createdImgs: ImageLike[] = [];
+    let delayMs = 2;
+    const makeTrackedImage = (): ImageLike => {
+      const img: ImageLike = {
+        src: "",
+        decoding: "",
+        naturalWidth: 0,
+        onload: null,
+        onerror: null,
+        decode: () => Promise.resolve(),
+      };
+      const proxy = new Proxy(img, {
+        set(target, prop, value) {
+          (target as unknown as Record<string, unknown>)[prop as string] = value;
+          if (prop === "src" && typeof value === "string" && value.length > 0) {
+            const capturedSrc = value;
+            setTimeout(() => {
+              if (target.src !== capturedSrc) return;
+              target.naturalWidth = 512;
+              target.onload?.();
+            }, delayMs);
+          }
+          return true;
+        },
+      });
+      createdImgs.push(proxy);
+      return proxy;
+    };
+
+    const loader = createOverhaulLoader({ maxLoadedStages: 2, createImage: makeTrackedImage });
+    await loader.ensureShared();
+    await loader.ensureStage("bertie");
+    const bertieImg = loader.images.bertie;
+    expect(bertieImg).toBeDefined();
+
+    await loader.ensureStage("charlie");
+    expect(loader.getLoadedStages()).toEqual(["bertie", "charlie"]);
+
+    // Loading a 3rd overhauled stage evicts oldest ("bertie"), releasing its image src and marking it unsettled
+    await loader.ensureStage("desi");
+    expect(loader.getLoadedStages()).toEqual(["charlie", "desi"]);
+    expect(loader.isStageSettled("bertie")).toBe(false);
+    expect(loader.images.bertie).toBeUndefined();
+    expect((bertieImg as unknown as ImageLike).src).toBe("");
+    // Shared atlases remain resident
+    expect(loader.images["sonny-a"]).toBeDefined();
+    expect(loader.images["fx-shared"]).toBeDefined();
+
+    // MRU promotion: re-touching "charlie" before loading "bertie" evicts "desi" instead of "charlie"
+    await loader.ensureStage("charlie");
+    await loader.ensureStage("bertie");
+    expect(loader.getLoadedStages()).toEqual(["charlie", "bertie"]);
+    expect(loader.isStageSettled("desi")).toBe(false);
+
+    // pinStage protects active stage against speculative prefetches
+    loader.pinStage("charlie");
+    loader.prefetchStage("desi");
+    loader.prefetchStage("tippi");
+    await new Promise((r) => setTimeout(r, 25));
+    expect(loader.getLoadedStages()).toContain("charlie");
+    expect(loader.getLoadedStages().length).toBeLessThanOrEqual(2);
+    expect(loader.images.charlie).toBeDefined();
+
+    // Shared multi-stage atlas (`patron-actors`) stays resident when `tippi` evicts while `bessie` remains resident
+    loader.pinStages(["tippi", "bessie"]);
+    await Promise.all([loader.ensureStage("tippi"), loader.ensureStage("bessie")]);
+    expect(loader.getLoadedStages()).toEqual(["tippi", "bessie"]);
+    const patronImg = loader.images["patron-actors"];
+    expect(patronImg).toBeDefined();
+    // Speculative prefetch while 2 stages are pinned never exceeds maxLoadedStages
+    loader.prefetchStage("bertie");
+    expect(loader.getLoadedStages()).toEqual(["tippi", "bessie"]);
+
+    // Evict tippi by pinning/loading charlie -> tippi evicted, bessie + patron-actors preserved!
+    loader.pinStage("bessie");
+    await loader.ensureStage("charlie");
+    expect(loader.getLoadedStages()).toEqual(["bessie", "charlie"]);
+    expect(loader.isStageSettled("tippi")).toBe(false);
+    expect(loader.images.tippi).toBeUndefined();
+    expect(loader.images["patron-actors"]).toBe(patronImg);
+    expect((patronImg as unknown as ImageLike).src.length).toBeGreaterThan(0);
+
+    // Rapid in-flight switch: delayed bertie request evicted mid-flight must NOT poison settledStages or leak bitmaps
+    delayMs = 25;
+    const slowBertie = loader.ensureStage("bertie");
+    await new Promise((r) => setTimeout(r, 3));
+    delayMs = 2;
+    await loader.ensureStage("desi");
+    await loader.ensureStage("tippi");
+    await slowBertie;
+    expect(loader.getLoadedStages()).toEqual(["desi", "tippi"]);
+    expect(loader.isStageSettled("bertie")).toBe(false);
+    expect(loader.images.bertie).toBeUndefined();
+
+    // Re-entering previously evicted stage reloads cleanly
+    await loader.ensureStage("bertie");
+    expect(loader.isStageSettled("bertie")).toBe(true);
+    expect(loader.images.bertie).toBeDefined();
+
+    // dispose() releases every loaded image
+    const activeLoaded = Object.values(loader.images).filter(Boolean) as unknown as ImageLike[];
+    expect(activeLoaded.length).toBeGreaterThan(0);
+    loader.dispose();
+    expect(Object.keys(loader.images).length).toBe(0);
+    expect(loader.getLoadedStages().length).toBe(0);
+    for (const img of activeLoaded) {
+      expect(img.src).toBe("");
+    }
   });
 
   test("partial image load failures never deadlock ensureShared", async () => {
@@ -374,6 +581,19 @@ describe("Film Grain Setting & Reduced-Flashing Accessibility (0 Hz Invariant)",
     expect(seenFrames.size).toBe(4);
     expect(risingEdges).toBeLessThanOrEqual(9);
   });
+
+  test("catchableGlowAlpha & stageAmbientAlpha enforce strictly 0 Hz static output over 180 ticks when reducedFlashing=true", () => {
+    const refCatch = catchableGlowAlpha(0, true);
+    const refAmb = stageAmbientAlpha(0, true, 0.09, 0.04, 0.14, 0.7);
+    for (let t = 0; t < 180; t++) {
+      expect(catchableGlowAlpha(t, true)).toBe(refCatch);
+      expect(stageAmbientAlpha(t, true, 0.09, 0.04, 0.14, 0.7)).toBe(refAmb);
+      // Unreduced stays safely bounded <= 0.16 for stage ambient
+      const dyn = stageAmbientAlpha(t, false, 0.09, 0.04, 0.14, 0.7);
+      expect(dyn).toBeGreaterThanOrEqual(0);
+      expect(dyn).toBeLessThanOrEqual(0.16);
+    }
+  });
 });
 
 describe("Fixed-60Hz FX Trackers (syncFxFromState) & Sprite FX Cap", () => {
@@ -423,10 +643,22 @@ describe("Fixed-60Hz FX Trackers (syncFxFromState) & Sprite FX Cap", () => {
   });
 });
 
-describe("Interactive Gallery (/play?gallery=1) & Build-Time version.json", () => {
-  test("gallery renders every page + strip mode cleanly with zero throws and deterministic single-step", () => {
+describe("Interactive Gallery (/play?gallery=1), Headless Levels 2-5 Smoke & version.json", () => {
+  test("gallery renders all 5 pages + strip mode cleanly, clamps initialPage, and maps stages per page", () => {
     const ctx = mockCtx();
     const F: Fonts = { display: "serif", hand: "sans-serif" };
+
+    expect(GALLERY_PAGES).toBe(5);
+    expect(galleryStagesForPage(0)).toEqual(["bertie"]);
+    expect(galleryStagesForPage(2)).toEqual(["bertie"]);
+    expect(galleryStagesForPage(3)).toEqual(["charlie", "desi"]);
+    expect(galleryStagesForPage(4)).toEqual(["tippi", "bessie"]);
+
+    // Page clamping for malformed/out-of-bounds ?page= query values
+    expect(createGalleryState(null, false, -5).page).toBe(0);
+    expect(createGalleryState(null, false, Number.NaN).page).toBe(0);
+    expect(createGalleryState(null, false, 3).page).toBe(3);
+    expect(createGalleryState(null, false, 99).page).toBe(GALLERY_PAGES - 1);
 
     const st = createGalleryState(null, false);
     expect(st.paused).toBe(false);
@@ -448,6 +680,47 @@ describe("Interactive Gallery (/play?gallery=1) & Build-Time version.json", () =
 
     const dashStrip = createGalleryState("dash", true);
     expect(() => drawGallery(ctx, dashStrip, {}, F, "abc1234")).not.toThrow();
+  });
+
+  test("headless drawGame smoke renders Levels 2-5 Room, BossCard, Boss & Fatality (fatal + lesser) with overhaul atlases", () => {
+    const ctx = mockCtx();
+    const F: Fonts = { display: "serif", hand: "sans-serif" };
+    const fakeOvl: OverhaulImages = {};
+    for (const k of Object.keys(OVERHAUL_FILES) as OverhaulAtlasKey[]) {
+      const dim = OVERHAUL_DIMS[k];
+      fakeOvl[k] = { naturalWidth: dim.w, naturalHeight: dim.h, width: dim.w, height: dim.h } as HTMLImageElement;
+    }
+
+    const stages: readonly BossId[] = ["charlie", "desi", "tippi", "bessie"];
+    for (const st of stages) {
+      const fx = createFx();
+      const g = createGame(42, defaultSave(), { initialStage: st, unlockAll: true });
+
+      // Room scene
+      g.scene = "room";
+      g.stageId = st;
+      g.play = { kind: "room", state: createRoom(getLevel(st), createHealth()) };
+      expect(() => drawGame(ctx, g, {}, fx, F, 30, new Set(), fakeOvl, "abc1234")).not.toThrow();
+
+      // BossCard scene
+      g.scene = "bossCard";
+      g.play = { kind: "boss", state: createBoss(getBoss(st), createHealth()) };
+      expect(() => drawGame(ctx, g, {}, fx, F, 45, new Set(), fakeOvl, "abc1234")).not.toThrow();
+
+      // Boss scene
+      g.scene = "boss";
+      expect(() => drawGame(ctx, g, {}, fx, F, 60, new Set(), fakeOvl, "abc1234")).not.toThrow();
+
+      // Fatality (3-panel fatal + lesser KO)
+      g.scene = "finisher";
+      g.lastBossId = st;
+      g.result = "fatal";
+      g.sf = 260;
+      expect(() => drawGame(ctx, g, {}, fx, F, 90, new Set(), fakeOvl, "abc1234")).not.toThrow();
+      g.result = "lesser";
+      g.sf = 30;
+      expect(() => drawGame(ctx, g, {}, fx, F, 95, new Set(), fakeOvl, "abc1234")).not.toThrow();
+    }
   });
 
   test("web/public/game/version.json exists with valid git commit SHA metadata", () => {

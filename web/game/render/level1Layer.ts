@@ -12,6 +12,7 @@ import { drawOverhaulClip, drawOverhaulFrame } from "./atlas";
 import { OVERHAUL_FRAMES } from "./atlasData";
 import { drawClockHands } from "./backdrops";
 import type { Ctx } from "./ink";
+import { drawCornerForegroundPair, drawSharedRoomProp, drawStageProjectile, stageAmbientAlpha } from "./overhaulShared";
 import type { WaitressPose } from "./waitress";
 
 /**
@@ -132,35 +133,10 @@ export function drawLevel1ForegroundOverlay(
   }
 
   // Dark silhouetted left & right bottom-corner foreground framing sprites (Layer 2 parallax!)
-  // Smooth organic theatre-corner clip prevents any rectangular sprite-box edge from cutting across gameplay.
-  if (O["level1-props"]) {
-    const lx = -32 + parallaxX * 1.1;
-    const rx = 1952 + parallaxX * 1.1;
-    const fy = 1098 + Math.max(-14, Math.min(14, parallaxY * 0.03));
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.ellipse(-10, 1095, 290, 230, 0, 0, Math.PI * 2);
-    ctx.clip();
-    drawOverhaulFrame(ctx, O, "level1-props", "fg_left", lx, fy, {
-      height: 255,
-      alpha: 0.62,
-    });
-    ctx.restore();
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.ellipse(1930, 1095, 290, 230, 0, 0, Math.PI * 2);
-    ctx.clip();
-    drawOverhaulFrame(ctx, O, "level1-props", "fg_right", rx, fy, {
-      height: 255,
-      alpha: 0.62,
-    });
-    ctx.restore();
-  }
+  drawCornerForegroundPair(ctx, O, "level1-props", "fg_left", "fg_right", parallaxX, parallaxY, 255, 0.62);
 }
 
-/** Level 1 painted prop & pickup renderers (100% raster from level1-props atlas). */
+/** Level 1 painted prop & pickup renderers (props from level1-props; shared pickups/hazards from fx-shared). */
 export function drawLevel1Prop(
   ctx: Ctx,
   O: OverhaulImages | undefined,
@@ -178,8 +154,11 @@ export function drawLevel1Prop(
     | "pie",
   x: number,
   y: number,
-  opts: { w?: number; h?: number; animTick?: number; seed?: number } = {},
+  opts: { w?: number; h?: number; animTick?: number; seed?: number; reducedFlashing?: boolean } = {},
 ): boolean {
+  if (kind === "puddle" || kind === "glass" || kind === "hotdog" || kind === "pie") {
+    return drawSharedRoomProp(ctx, O, kind, x, y);
+  }
   if (!O?.["level1-props"]) return false;
   const tick = opts.animTick ?? 0;
   const seed = opts.seed ?? 0;
@@ -189,8 +168,8 @@ export function drawLevel1Prop(
     case "tableFront": {
       const ok = drawOverhaulFrame(ctx, O, "level1-props", "prop_table", x, y + 10, { height: 148 });
       if (ok) {
-        // Warm subtle table-lamp glow halo
-        const flick = 0.14 + Math.sin(tick * 0.12 + seed) * 0.03;
+        // Warm subtle table-lamp glow halo (0 Hz static when reducedFlashing ON!)
+        const flick = stageAmbientAlpha(tick, opts.reducedFlashing ?? false, 0.13, 0.03, 0.12, seed);
         ctx.save();
         ctx.globalCompositeOperation = "screen";
         ctx.fillStyle = `rgba(255, 198, 92, ${flick.toFixed(3)})`;
@@ -232,14 +211,6 @@ export function drawLevel1Prop(
     }
     case "barfront":
       return drawOverhaulFrame(ctx, O, "level1-props", "prop_barfront", x, y, { height: opts.h ?? 225 });
-    case "puddle":
-      return drawOverhaulFrame(ctx, O, "level1-props", "prop_puddle", x, y, { height: 68 });
-    case "glass":
-      return drawOverhaulFrame(ctx, O, "level1-props", "prop_glass", x, y, { height: 64 });
-    case "hotdog":
-      return drawOverhaulFrame(ctx, O, "level1-props", "prop_hotdog", x, y, { height: 58 });
-    case "pie":
-      return drawOverhaulFrame(ctx, O, "level1-props", "prop_pie", x, y, { height: 64 });
   }
 }
 
@@ -357,10 +328,7 @@ export function drawWaitressOverhaul(
   });
 }
 
-/**
- * Hand-inked raster Level 1 projectile sprites (bottle, shaker, glass, gold, tray, bowling)
- * with subtle animated spin/gleam & unified luminous catchable rim glow (gold/cyan on catchables!).
- */
+/** Backwards-compatible Level 1 projectile wrapper delegating cleanly to unified `drawStageProjectile`. */
 export function drawLevel1Projectile(
   ctx: Ctx,
   O: OverhaulImages | undefined,
@@ -370,38 +338,8 @@ export function drawLevel1Projectile(
   spin: number,
   scale = 1,
   animTick = 0,
+  catchable = false,
+  reducedFlashing = false,
 ): boolean {
-  if (!O?.["fx-shared"]) return false;
-  const map: Record<string, { frameId: string; h: number; catchable: boolean }> = {
-    bottle: { frameId: "proj_bottle", h: 78, catchable: true },
-    shaker: { frameId: "proj_shaker", h: 70, catchable: false },
-    glass: { frameId: "proj_gold_glass", h: 66, catchable: false },
-    gold: { frameId: "proj_gold_glass", h: 76, catchable: true },
-    tray: { frameId: "proj_tray", h: 52, catchable: true },
-    bowling: { frameId: "proj_bowling", h: 76, catchable: false },
-  };
-  const info = map[kind];
-  if (!info) return false;
-
-  // Unified catchable glow ring pulse (subtle cyan/gold shimmer matching Cuphead parry clarity!)
-  if (info.catchable) {
-    const pulse = 0.24 + Math.sin(animTick * 0.24) * 0.08;
-    ctx.save();
-    ctx.globalCompositeOperation = "screen";
-    ctx.fillStyle = kind === "gold" ? `rgba(255, 218, 92, ${pulse.toFixed(3)})` : `rgba(116, 240, 236, ${pulse.toFixed(3)})`;
-    ctx.beginPath();
-    ctx.arc(x, y, info.h * 0.52 * scale, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  // Keep bowling ball flame facing direction of travel (minimal wobble) while bottles/shakers spin!
-  const rot = kind === "bowling" ? Math.sin(animTick * 0.35) * 0.08 : kind === "tray" ? Math.sin(spin) * 0.22 : spin;
-  const sy = kind === "tray" ? 0.72 + Math.abs(Math.sin(spin)) * 0.28 : 1;
-
-  return drawOverhaulFrame(ctx, O, "fx-shared", info.frameId, x, y, {
-    height: info.h * scale,
-    rot,
-    scaleY: sy,
-  });
+  return drawStageProjectile(ctx, O, "bertie", kind, x, y, spin, scale, animTick, catchable, reducedFlashing);
 }
