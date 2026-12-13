@@ -21,6 +21,24 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      {
+        source: "/game/overhaul/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=31536000, immutable",
+          },
+        ],
+      },
+      {
+        source: "/game/version.json",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "no-store, max-age=0",
+          },
+        ],
+      },
     ];
   },
 };

@@ -2,6 +2,7 @@
 import { getLevel } from "../data/levels";
 import type { BossId, StageId } from "../data/types";
 import type { Assets } from "../engine/assets";
+import type { OverhaulImages } from "../engine/overhaulAssets";
 import type { GameState } from "../logic/game";
 import { FLOOR_SY } from "../logic/projection";
 import { createRoom, type RoomState } from "../logic/room";
@@ -14,6 +15,7 @@ import type { Fonts } from "./hud";
 import type { Ctx } from "./ink";
 import { drawEnding, drawLabyrinth } from "./labyrinthView";
 import { drawMap } from "./mapView";
+import { drawPostLayer } from "./postfx";
 import { drawRoom } from "./roomView";
 import {
   drawBossCard,
@@ -33,25 +35,44 @@ registerCacheCleaner(() => {
   introCache = null;
 });
 
-function drawActivePlay(ctx: Ctx, g: GameState, A: Assets, fx: Fx, F: Fonts, time: number, debug: Set<string>) {
+function drawActivePlay(
+  ctx: Ctx,
+  g: GameState,
+  A: Assets,
+  fx: Fx,
+  F: Fonts,
+  time: number,
+  debug: Set<string>,
+  overhaul?: OverhaulImages,
+) {
   if (!g.play) return;
   switch (g.play.kind) {
     case "room":
-      drawRoom(ctx, g, g.play.state, A, fx, F, time, debug);
+      drawRoom(ctx, g, g.play.state, A, fx, F, time, debug, overhaul);
       break;
     case "boss":
-      drawBoss(ctx, g, g.play.state, A, fx, F, time);
+      drawBoss(ctx, g, g.play.state, A, fx, F, time, overhaul);
       break;
     case "chase":
       drawChase(ctx, g, g.play.state, A, fx, F, time);
       break;
     case "labyrinth":
-      drawLabyrinth(ctx, g, g.play.state, F, time);
+      drawLabyrinth(ctx, g, g.play.state, F, time, overhaul);
       break;
   }
 }
 
-export function drawGame(ctx: Ctx, g: GameState, A: Assets, fx: Fx, F: Fonts, time: number, debug: Set<string>) {
+export function drawGame(
+  ctx: Ctx,
+  g: GameState,
+  A: Assets,
+  fx: Fx,
+  F: Fonts,
+  time: number,
+  debug: Set<string>,
+  overhaul?: OverhaulImages,
+  versionSha?: string,
+) {
   if (g.scene !== "intro" && introCache) introCache = null;
 
   ctx.save();
@@ -61,7 +82,7 @@ export function drawGame(ctx: Ctx, g: GameState, A: Assets, fx: Fx, F: Fonts, ti
 
   switch (g.scene) {
     case "title":
-      drawTitle(ctx, g, A, F, time);
+      drawTitle(ctx, g, A, F, time, overhaul, versionSha);
       break;
     case "levelSelect":
       drawLevelSelect(ctx, g, F);
@@ -83,7 +104,7 @@ export function drawGame(ctx: Ctx, g: GameState, A: Assets, fx: Fx, F: Fonts, ti
           ctx.translate(p.x, fy);
           ctx.scale(zoom, zoom);
           ctx.translate(-p.x, -fy);
-          drawRoom(ctx, g, r, A, fx, F, time, debug);
+          drawRoom(ctx, g, r, A, fx, F, time, debug, overhaul);
           ctx.restore();
         });
       } else {
@@ -95,20 +116,20 @@ export function drawGame(ctx: Ctx, g: GameState, A: Assets, fx: Fx, F: Fonts, ti
     case "boss":
     case "chase":
     case "labyrinth":
-      drawActivePlay(ctx, g, A, fx, F, time, debug);
+      drawActivePlay(ctx, g, A, fx, F, time, debug, overhaul);
       break;
     case "down":
-      drawActivePlay(ctx, g, A, fx, F, time, debug);
-      drawDown(ctx, g, F);
+      drawActivePlay(ctx, g, A, fx, F, time, debug, overhaul);
+      drawDown(ctx, g, F, overhaul);
       break;
     case "gameover":
       drawGameOver(ctx, g, F);
       break;
     case "bossCard":
-      drawBossCard(ctx, g, A, F, time);
+      drawBossCard(ctx, g, A, F, time, overhaul);
       break;
     case "finisher":
-      drawFinisher(ctx, g, A, F, time);
+      drawFinisher(ctx, g, A, F, time, overhaul);
       break;
     case "results":
       drawResults(ctx, g, A, F);
@@ -120,12 +141,15 @@ export function drawGame(ctx: Ctx, g: GameState, A: Assets, fx: Fx, F: Fonts, ti
   ctx.restore();
 
   if (g.scene === "room" || g.scene === "boss" || g.scene === "chase") {
-    drawBanner(ctx, fx, F.display, 1920, 1080);
+    drawBanner(ctx, fx, F.display, 1920, 1080, overhaul, g.save.settings.reducedFlashing);
   }
   if (fx.flash > 0 && !g.save.settings.reducedFlashing) {
     ctx.fillStyle = `rgba(184,50,58,${fx.flash * 0.03})`;
     ctx.fillRect(0, 0, 1920, 1080);
   }
+  // Global 1930s film grain + vignette + subtle edge flicker post layer (settings toggle + 0 Hz reducedFlashing)
+  drawPostLayer(ctx, overhaul, fx.track.animTick, g.save.settings.filmGrain, g.save.settings.reducedFlashing);
+
   if (g.paused) drawPause(ctx, g, F);
   if (g.panel === "controls") drawControls(ctx, F);
   if (g.panel === "settings") drawSettings(ctx, g, F);

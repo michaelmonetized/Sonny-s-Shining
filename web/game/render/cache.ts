@@ -118,6 +118,15 @@ export function getGoldTinted(img: HTMLImageElement): HTMLCanvasElement | null {
   return c;
 }
 
+// Single reusable 640x640 hit-flash scratch canvas (fits 480px Bertie poses cleanly, zero per-frame allocations!)
+let flashScratch: HTMLCanvasElement | null = null;
+export function getHitFlashScratch(): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null {
+  if (!flashScratch) flashScratch = makeOffscreen(640, 640);
+  if (!flashScratch) return null;
+  const ctx = flashScratch.getContext("2d");
+  return ctx ? { canvas: flashScratch, ctx } : null;
+}
+
 const extraCleaners = new Set<() => void>();
 export function registerCacheCleaner(fn: () => void) {
   extraCleaners.add(fn);
@@ -134,6 +143,10 @@ export function clearRenderCaches() {
   if (lightmap) {
     releaseCanvas(lightmap);
     lightmap = null;
+  }
+  if (flashScratch) {
+    releaseCanvas(flashScratch);
+    flashScratch = null;
   }
   for (const fn of extraCleaners) fn();
 }

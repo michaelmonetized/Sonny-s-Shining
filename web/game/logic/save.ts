@@ -10,6 +10,8 @@ export interface Settings {
   muted: boolean;
   shake: number; // 0..1
   reducedFlashing: boolean;
+  /** 1930s celluloid film grain + vignette + subtle edge flicker (flicker disabled under reducedFlashing) */
+  filmGrain: boolean;
   /** Forward-compatibility bag preserving any unknown nested settings keys from newer builds */
   extra?: Record<string, unknown>;
 }
@@ -62,7 +64,7 @@ const KNOWN_KEYS = new Set([
   "settings",
 ]);
 
-const KNOWN_SETTINGS_KEYS = new Set(["volume", "muted", "shake", "reducedFlashing"]);
+const KNOWN_SETTINGS_KEYS = new Set(["volume", "muted", "shake", "reducedFlashing", "filmGrain"]);
 
 /** Default starting checkpoint kind for a campaign stage kind. */
 export function checkpointForKind(kind: StageKind): CheckpointKind {
@@ -86,7 +88,7 @@ export function defaultSave(opts: SaveDefaultsOpts = {}): SaveData {
     unlockedLauncher: false,
     completedCampaign: false,
     stageBest: {},
-    settings: { volume: 0.8, muted: false, shake: reduced ? 0 : 1, reducedFlashing: reduced },
+    settings: { volume: 0.8, muted: false, shake: reduced ? 0 : 1, reducedFlashing: reduced, filmGrain: true },
   };
 }
 
@@ -187,6 +189,7 @@ export function parseSave(raw: string | null | undefined, opts: SaveDefaultsOpts
     muted: s.muted === true,
     shake: num(s.shake, d.settings.shake, 0, 1),
     reducedFlashing: typeof s.reducedFlashing === "boolean" ? s.reducedFlashing : d.settings.reducedFlashing,
+    filmGrain: typeof s.filmGrain === "boolean" ? s.filmGrain : d.settings.filmGrain,
   };
   if (settingsExtra) settings.extra = settingsExtra;
 

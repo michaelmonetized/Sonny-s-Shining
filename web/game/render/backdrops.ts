@@ -69,12 +69,10 @@ function drawVintageSign(ctx: Ctx, x: number, y: number, w: number, h: number, l
 }
 
 /** Paint the straight-on back wall for levels 2..8 in flat cel + crisp ink. */
-function paintBackWall(ctx: Ctx, id: BossId, A: Assets, wallBase: number) {
+function paintBackWall(ctx: Ctx, id: BossId, _A: Assets, wallBase: number) {
   if (id === "bertie") {
     ctx.fillStyle = ROOM.cornice;
     ctx.fillRect(0, 0, 1920, wallBase);
-    const wall = A["wall-room.jpg"];
-    if (wall) ctx.drawImage(wall, 0, wallBase - WALL_SRC_H);
     return;
   }
 
@@ -477,7 +475,7 @@ function paintRoomBackdrop(ctx: Ctx, L: LevelDef, A: Assets) {
 
 export function drawRoomBackdrop(ctx: Ctx, L: LevelDef, A: Assets, camY: number, clockMin: number) {
   const totalH = Math.ceil(L.wallBase + L.depth * FLOOR_SY);
-  const key = `${L.id}:room:${A["wall-room.jpg"] ? 1 : 0}`;
+  const key = `${L.id}:room`;
   const cached = getCachedBackdrop(key, 1920, totalH, (c) => paintRoomBackdrop(c, L, A));
   if (cached) {
     const sy = Math.max(0, Math.min(totalH - 1080, Math.round(camY)));
@@ -520,9 +518,6 @@ function paintBossStage(ctx: Ctx, id: BossId, A: Assets) {
     }
   } else {
     paintBackWall(ctx, id, A, wallTop + WALL_SRC_H);
-    if (id === "bertie" && A["wall-barfront.png"]) {
-      ctx.drawImage(A["wall-barfront.png"], 390, wallTop + 540);
-    }
   }
 
   // Slight-perspective boss floor strip (GDD §4.4)
@@ -575,7 +570,7 @@ function paintBossStage(ctx: Ctx, id: BossId, A: Assets) {
 }
 
 export function drawBossStageBackdrop(ctx: Ctx, id: BossId, A: Assets, clockMin: number) {
-  const key = `${id}:boss:${A["wall-room.jpg"] ? 1 : 0}:${A["wall-barfront.png"] ? 1 : 0}`;
+  const key = `${id}:boss`;
   const cached = getCachedBackdrop(key, 1920, 1080, (c) => paintBossStage(c, id, A));
   if (cached) {
     ctx.drawImage(cached, 0, 0);

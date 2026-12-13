@@ -5,34 +5,18 @@
 import { getBoss } from "../data/bosses";
 import type { BossId } from "../data/types";
 import type { Assets } from "../engine/assets";
+import type { OverhaulImages } from "../engine/overhaulAssets";
 import type { GameState } from "../logic/game";
 import { drawBossStageBackdrop } from "./backdrops";
+import { drawBertieFatality } from "./bertie";
 import { flashAmp } from "./fx";
 import { finisherSequenceText, text, type Fonts } from "./hud";
 import { blobPath, ellipsePath, flat, inked, line, type Ctx } from "./ink";
+import { drawLevel1BossBackdrop } from "./level1Layer";
 import { INK, PARCHMENT } from "./palette";
-import { drawBertieCutout, drawBossCutout } from "./roomView";
-
-function trashCan(ctx: Ctx, x: number, y: number, s: number, lidOpen: number) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(s, s);
-  inked(ctx, (c) => blobPath(c, [[-80, 0], [80, 0], [92, -200], [-92, -200]], 0.05), "#8e9290", 4);
-  for (const lx of [-50, -15, 20, 55]) {
-    line(ctx, (c) => {
-      c.moveTo(lx, -10);
-      c.lineTo(lx * 1.12, -190);
-    }, 3, "#5f6361");
-  }
-  flat(ctx, (c) => c.rect(-90, -150, 180, 12), "#6f7371");
-  ctx.save();
-  ctx.translate(-96, -204);
-  ctx.rotate(-lidOpen);
-  inked(ctx, (c) => blobPath(c, [[0, 0], [192, 0], [186, -22], [6, -22]], 0.05), "#9a9e9c", 4);
-  inked(ctx, (c) => ellipsePath(c, 96, -30, 22, 9), "#9a9e9c", 3);
-  ctx.restore();
-  ctx.restore();
-}
+import { drawTitleCard } from "./postfx";
+import { drawBossCutout } from "./roomView";
+import { drawSonnyOverhaul } from "./sonnySprite";
 
 function stockPot(ctx: Ctx, x: number, y: number, s: number) {
   ctx.save();
@@ -65,7 +49,14 @@ function drawRadialActionLines(ctx: Ctx, cx: number, cy: number, color: string, 
   ctx.restore();
 }
 
-export function drawFinisher(ctx: Ctx, g: GameState, A: Assets, F: Fonts, time: number) {
+export function drawFinisher(
+  ctx: Ctx,
+  g: GameState,
+  A: Assets,
+  F: Fonts,
+  time: number,
+  overhaul?: OverhaulImages,
+) {
   const bossId: BossId = g.lastBossId ?? (g.stageId as BossId);
   const def = getBoss(bossId);
   const f = g.sf;
@@ -73,14 +64,22 @@ export function drawFinisher(ctx: Ctx, g: GameState, A: Assets, F: Fonts, time: 
 
   // Lesser K.O. (player missed finisher window)
   if (g.result !== "fatal") {
-    drawBossStageBackdrop(ctx, bossId, A, 59);
+    const painted =
+      bossId === "bertie" && drawLevel1BossBackdrop(ctx, overhaul, 960, 59, time, g.save.settings.reducedFlashing);
+    if (!painted) drawBossStageBackdrop(ctx, bossId, A, 59);
     const fall = Math.min(1, f / 40);
     ctx.save();
     ctx.translate(1320, 900);
     ctx.rotate(fall * 1.45);
-    drawBossCutout(ctx, A, bossId, "b", 0, 0, Math.min(480, def.heightB), 0, 0, def.forms ? 1 : 0);
+    if (bossId === "bertie") {
+      drawBertieFatality(ctx, overhaul, "ko", 0, 0, Math.min(480, def.heightB), { mirror: true });
+    } else {
+      drawBossCutout(ctx, A, bossId, "b", 0, 0, Math.min(480, def.heightB), 0, 0, def.forms ? 1 : 0);
+    }
     ctx.restore();
-    text(ctx, "K.O.!", 960, 350, 160, F.display, { align: "center", color: "#f2c14e", outline: 20 });
+    if (!drawTitleCard(ctx, overhaul, "card_knockout", Math.min(0.65, f / 60), f, g.save.settings.reducedFlashing, 960, 310, 270)) {
+      text(ctx, "K.O.!", 960, 350, 160, F.display, { align: "center", color: "#f2c14e", outline: 20 });
+    }
     const seq = finisherSequenceText(def.finisher, true);
     text(ctx, `${def.koNote} (Next time: ${seq} for ${def.finisherName})`, 960, 465, 38, F.hand, {
       align: "center",
@@ -127,28 +126,39 @@ export function drawFinisher(ctx: Ctx, g: GameState, A: Assets, F: Fonts, time: 
       ctx.fillStyle = i === 2 ? "#2a2f3d" : PARCHMENT.base;
       ctx.fillRect(pn.x, 120, 600, 780);
       if (i === 0) {
-        drawSonnyCutout(ctx, A, pn.x + 20, 420, 0.85);
-        drawBertieCutout(ctx, A, "juggle", pn.x + 480, 860, 420, true, 0, -0.2 - Math.min(0.3, lf * 0.01));
+        if (
+          !drawSonnyOverhaul(ctx, overhaul, pn.x + 175, 860, {
+            view: "side",
+            dir: 1,
+            action: "heavy",
+            sf: Math.min(20, Math.floor(lf / 2)),
+            walkT: 0,
+            animTick: lf,
+            height: 330,
+          })
+        ) {
+          drawSonnyCutout(ctx, A, pn.x + 20, 420, 0.85);
+        }
+        drawBertieFatality(ctx, overhaul, "hurt", pn.x + 455, 860, 420, {
+          mirror: true,
+          rot: -0.15 - Math.min(0.25, lf * 0.008),
+        });
         text(ctx, "LAST CALL!", pn.x + 300, 230, 70, F.display, { align: "center", color: "#b8323a", outline: 10 });
       } else if (i === 1) {
-        trashCan(ctx, pn.x + 300, 870, 1.5, 1.1);
         const squash = Math.min(1, lf / 70);
-        ctx.save();
-        ctx.translate(pn.x + 300, 600 + squash * 120);
-        ctx.rotate(Math.PI);
-        drawBertieCutout(ctx, A, "crossed", 0, 0, 420 * (1 - squash * 0.55), false, squash * 0.25);
-        ctx.restore();
-        trashCan(ctx, pn.x + 300, 870, 1.5, 1.1);
+        drawBertieFatality(ctx, overhaul, "trashcan", pn.x + 300, 875, 430, {
+          scaleX: 1 + squash * 0.08,
+          scaleY: 1 - squash * 0.08,
+        });
         text(ctx, "SCRUNCH!", pn.x + 300, 250, 72, F.display, { align: "center", color: "#f2c14e", outline: 10 });
       } else {
         ctx.fillStyle = "#3d2a24";
         ctx.fillRect(pn.x, 640, 600, 260);
         const roll = Math.min(1, lf / 90);
-        const cx = pn.x + 80 + roll * 280;
-        const ears = A["bertie-ears.png"];
-        if (ears) ctx.drawImage(ears, cx - ears.width * 0.45, 900 - 300 * 1.2 - ears.height * 0.55, ears.width * 0.9, ears.height * 0.9);
-        trashCan(ctx, cx, 900, 1.2, 0);
-        for (const wx of [-60, 60]) inked(ctx, (c) => ellipsePath(c, cx + wx, 900, 16, 16), "#2b2420", 3);
+        const cx = pn.x + 120 + roll * 260;
+        drawBertieFatality(ctx, overhaul, "trashcan", cx, 886, 370, {
+          rot: Math.sin(roll * Math.PI * 3) * 0.06,
+        });
         text(ctx, "...and stay out.", pn.x + 300, 230, 56, F.hand, { align: "center", color: "#f3e6c8", outline: 8 });
       }
     } else if (bossId === "charlie") {

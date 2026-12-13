@@ -5,16 +5,28 @@ import { ENEMIES } from "../data/enemies";
 import { getLevel } from "../data/levels";
 import type { BossId } from "../data/types";
 import type { AssetId, Assets } from "../engine/assets";
+import type { OverhaulImages } from "../engine/overhaulAssets";
 import type { GameState } from "../logic/game";
 import { FLOOR_SY } from "../logic/projection";
 import { dancerPositions, enemiesLeft, isSteamActive, isSteamWarning, type RoomState } from "../logic/room";
 import { drawRoomBackdrop, drawRoomVignette } from "./backdrops";
+import { drawBertieBar } from "./bertie";
 import { getLightmap } from "./cache";
 import { drawCouple, drawMusician, drawPatronBust } from "./crowd";
 import { drawEnemy } from "./enemies";
 import { drawFx, strobeAlpha, type Fx } from "./fx";
 import { label, panel, playerHud, text, type Fonts } from "./hud";
 import { contactShadow, ellipsePath, flat, type Ctx } from "./ink";
+import {
+  drawLevel1Dancer,
+  drawLevel1ForegroundOverlay,
+  drawLevel1Musician,
+  drawLevel1Patron,
+  drawLevel1Projectile,
+  drawLevel1Prop,
+  drawLevel1RoomBackdrop,
+  drawWaitressOverhaul,
+} from "./level1Layer";
 import { ROOM } from "./palette";
 import {
   drawBoothBack,
@@ -48,6 +60,7 @@ import {
   drawVelvetRope,
 } from "./props";
 import { drawSonny, type SonnyAction, type SonnyView } from "./sonny";
+import { drawSonnyOverhaul } from "./sonnySprite";
 import type { WaitressPose } from "./waitress";
 
 export const SONNY_H = 210;
@@ -100,29 +113,6 @@ export function drawBossCutout(
   ctx.restore();
 }
 
-export function drawBertieCutout(
-  ctx: Ctx,
-  A: Assets,
-  pose: "crossed" | "juggle",
-  x: number,
-  feetY: number,
-  h: number,
-  faceLeft: boolean,
-  squash = 0,
-  lean = 0,
-) {
-  const id: AssetId = pose === "juggle" ? "bertie-juggle.png" : "bertie-crossed.png";
-  const img = A[id];
-  if (!img) return;
-  const s = h / img.height;
-  ctx.save();
-  ctx.translate(x, feetY);
-  ctx.rotate(lean);
-  ctx.scale(s * (faceLeft && pose === "juggle" ? -1 : 1) * (1 + squash), s * (1 - squash));
-  ctx.drawImage(img, -img.width / 2, -img.height);
-  ctx.restore();
-}
-
 interface Drawable {
   y: number;
   draw: () => void;
@@ -137,11 +127,14 @@ export function drawRoom(
   F: Fonts,
   time: number,
   debug: Set<string>,
+  overhaul?: OverhaulImages,
 ) {
   const L = getLevel(room.levelId);
   const camY = Math.round(room.cam.y);
   const sy = (y: number, z = 0) => L.wallBase + y * FLOOR_SY - z - camY;
   const reduced = g.save.settings.reducedFlashing;
+  const animTick = fx.track.animTick;
+  const isLevel1Overhaul = L.id === "bertie" && Boolean(overhaul?.["level1-bg-room-wall"]);
 
   ctx.save();
   // Visual yacht deck tilt on Kewpie's Klipper scales with settings.shake (0 when shake OFF; never touches sim!)
@@ -155,8 +148,12 @@ export function drawRoom(
   ctx.fillStyle = ROOM.tileBlack;
   ctx.fillRect(0, 0, 1920, 1080);
 
-  // Cached straight-on wall + floor backdrop
-  drawRoomBackdrop(ctx, L, A, camY, 47 + room.frame / 1500);
+  // Layer 0 + Layer 1 straight-on wall + floor backdrop (painted raster layers for Level 1!)
+  const paintedBg =
+    L.id === "bertie" && drawLevel1RoomBackdrop(ctx, overhaul, L, camY, 47 + room.frame / 1500, animTick, reduced);
+  if (!paintedBg) {
+    drawRoomBackdrop(ctx, L, A, camY, 47 + room.frame / 1500);
+  }
 
   // Non-bar back-wall lobbers (Desi at roof cornice, Ivy at container tower top)
   if (L.lobber && L.id !== "bertie") {
@@ -170,10 +167,16 @@ export function drawRoom(
   for (const h of room.hazards) {
     const hy = sy(h.y);
     if (hy < -120 || hy > 1200) continue;
-    if (h.kind === "puddle") drawPuddle(ctx, h.x, hy, h.r, h.r * FLOOR_SY, time);
-    else if (h.kind === "oil") drawOilSlick(ctx, h.x, hy, h.r, h.r * FLOOR_SY);
-    else if (h.kind === "glass") drawGlassShards(ctx, h.x, hy, h.r, Math.round(h.x + h.y));
-    else if (h.kind === "wire") drawSparkWire(ctx, h.x, hy, h.r, time, reduced);
+    if (h.kind === "puddle") {
+      if (!isLevel1Overhaul || !drawLevel1Prop(ctx, overhaul, "puddle", h.x, hy)) {
+        drawPuddle(ctx, h.x, hy, h.r, h.r * FLOOR_SY, time);
+      }
+    } else if (h.kind === "oil") drawOilSlick(ctx, h.x, hy, h.r, h.r * FLOOR_SY);
+    else if (h.kind === "glass") {
+      if (!isLevel1Overhaul || !drawLevel1Prop(ctx, overhaul, "glass", h.x, hy)) {
+        drawGlassShards(ctx, h.x, hy, h.r, Math.round(h.x + h.y));
+      }
+    } else if (h.kind === "wire") drawSparkWire(ctx, h.x, hy, h.r, time, reduced);
     else if (h.kind === "steam") drawSteamVent(ctx, h.x, hy, h.r, isSteamActive(h, room.frame), isSteamWarning(h, room.frame), time);
   }
 
@@ -188,66 +191,96 @@ export function drawRoom(
         draw: () => {
           const x = o.x;
           const y = sy(o.y);
-          drawTableBack(ctx, x, y);
+          if (!isLevel1Overhaul || !drawLevel1Prop(ctx, overhaul, "tableBack", x, y)) {
+            drawTableBack(ctx, x, y);
+          }
           const pats = o.patrons ?? [];
           pats.forEach((v, i) => {
-            const px = pats.length === 1 ? x : x + (i === 0 ? -30 : 30);
-            drawPatronBust(ctx, px, y - 56, v, 0.95, time, p.x > px ? 1 : -1);
+            const px = pats.length === 1 ? x : x + (i === 0 ? -36 : 36);
+            if (!isLevel1Overhaul || !drawLevel1Patron(ctx, overhaul, px, y - 56, v, animTick, p.x > px)) {
+              drawPatronBust(ctx, px, y - 56, v, 0.95, time, p.x > px ? 1 : -1);
+            }
           });
-          drawTableFront(ctx, x, y, time, Math.round(o.x / 10));
+          if (!isLevel1Overhaul || !drawLevel1Prop(ctx, overhaul, "tableFront", x, y, { animTick, seed: Math.round(o.x / 10) })) {
+            drawTableFront(ctx, x, y, time, Math.round(o.x / 10));
+          }
         },
       });
     } else if (o.kind === "stool") {
-      items.push({ y: o.y, draw: () => drawStool(ctx, o.x, sy(o.y)) });
+      items.push({
+        y: o.y,
+        draw: () => {
+          if (!isLevel1Overhaul || !drawLevel1Prop(ctx, overhaul, "stool", o.x, sy(o.y))) drawStool(ctx, o.x, sy(o.y));
+        },
+      });
     } else if (o.kind === "plant") {
-      items.push({ y: o.y, draw: () => drawPlant(ctx, o.x, sy(o.y), time) });
+      items.push({
+        y: o.y,
+        draw: () => {
+          if (!isLevel1Overhaul || !drawLevel1Prop(ctx, overhaul, "plant", o.x, sy(o.y), { animTick })) {
+            drawPlant(ctx, o.x, sy(o.y), time);
+          }
+        },
+      });
     } else if (o.kind === "booth") {
       items.push({
         y: o.y + (o.h ?? 0),
         draw: () => {
           const top = sy(o.y + 20);
           const bottom = sy(o.y + (o.h ?? 0));
-          drawBoothBack(ctx, o.x + 6, top, (o.w ?? 0) - 12, 0);
-          (o.patrons ?? []).forEach((v, i) => drawPatronBust(ctx, o.x + 52 + i * 62, bottom - 74, v, 0.9, time, 1));
-          drawBoothFront(ctx, o.x + 6, bottom, (o.w ?? 0) - 12);
+          if (isLevel1Overhaul && drawLevel1Prop(ctx, overhaul, "booth", o.x + 6, bottom, { w: (o.w ?? 0) - 12 })) {
+            (o.patrons ?? []).forEach((v, i) => drawLevel1Patron(ctx, overhaul, o.x + 56 + i * 56, bottom - 68, v, animTick, true));
+          } else {
+            drawBoothBack(ctx, o.x + 6, top, (o.w ?? 0) - 12, 0);
+            (o.patrons ?? []).forEach((v, i) => drawPatronBust(ctx, o.x + 52 + i * 62, bottom - 74, v, 0.9, time, 1));
+            drawBoothFront(ctx, o.x + 6, bottom, (o.w ?? 0) - 12);
+          }
         },
       });
     } else if (o.kind === "stage") {
       items.push({
         y: o.y,
         draw: () => {
-          drawStage(ctx, o.x, sy(o.y) - 34, o.w ?? 0, sy(o.y + (o.h ?? 0)));
-          drawCurtain(ctx, o.x + 40, sy(o.y) - 300, (o.w ?? 0) - 40, 270);
+          const frontY = sy(o.y + (o.h ?? 0));
+          if (!isLevel1Overhaul || !drawLevel1Prop(ctx, overhaul, "stage", o.x, frontY, { w: o.w ?? 220 })) {
+            drawStage(ctx, o.x, sy(o.y) - 34, o.w ?? 0, frontY);
+            drawCurtain(ctx, o.x + 40, sy(o.y) - 300, (o.w ?? 0) - 40, 270);
+          }
         },
       });
       ([0, 1, 2] as const).forEach((k) => {
         const my = o.y + 120 + k * 170;
-        items.push({ y: my, draw: () => drawMusician(ctx, o.x + 70 + (k % 2) * 60, sy(my) - 34, k, 1.1, time) });
+        items.push({
+          y: my,
+          draw: () => {
+            if (!isLevel1Overhaul || !drawLevel1Musician(ctx, overhaul, o.x + 76 + (k % 2) * 56, sy(my) - 34, k, animTick)) {
+              drawMusician(ctx, o.x + 70 + (k % 2) * 60, sy(my) - 34, k, 1.1, time);
+            }
+          },
+        });
       });
     } else if (o.kind === "bar") {
       items.push({
         y: 30,
         draw: () => {
           const lob = L.lobber!;
-          const juggling = room.lobWind > 0;
-          const bob = Math.sin(time * 0.07) * 3;
           ctx.save();
           ctx.beginPath();
-          ctx.rect(0, 0, 1920, Math.max(0, L.wallBase - 40 - camY));
+          ctx.rect(0, 0, 1920, Math.max(0, L.wallBase - 24 - camY));
           ctx.clip();
-          drawBertieCutout(
+          // Animated frame-by-frame Bertie behind the bar (static cutout completely removed from play!)
+          drawBertieBar(
             ctx,
-            A,
-            juggling ? "juggle" : "crossed",
+            overhaul,
             lob.x,
-            L.wallBase - 305 + BERTIE_H - camY + bob,
-            BERTIE_H,
+            L.wallBase - 295 + BERTIE_H - camY,
+            BERTIE_H * 0.92,
             p.x < lob.x,
-            juggling ? Math.sin(room.lobWind * 0.4) * 0.03 : 0,
+            room.lobWind,
+            animTick,
           );
           ctx.restore();
-          const bar = A["wall-barfront.png"];
-          if (bar) ctx.drawImage(bar, 390, L.wallBase - 95 - camY);
+          drawLevel1Prop(ctx, overhaul, "barfront", 960, L.wallBase + 95 - camY, { h: 245 });
         },
       });
     } else if (o.kind === "dumpster") {
@@ -279,16 +312,32 @@ export function drawRoom(
     }
   }
 
-  for (const d of dancerPositions(L, room)) items.push({ y: d.y, draw: () => drawCouple(ctx, d.x, sy(d.y), d.phase, 190, time) });
+  for (const d of dancerPositions(L, room)) {
+    items.push({
+      y: d.y,
+      draw: () => {
+        if (!isLevel1Overhaul || !drawLevel1Dancer(ctx, overhaul, d.x, sy(d.y), d.phase, 195, animTick)) {
+          drawCouple(ctx, d.x, sy(d.y), d.phase, 190, time);
+        }
+      },
+    });
+  }
 
   for (const k of room.pickups) {
     items.push({
       y: k.y,
       draw: () => {
-        const bob = Math.sin(time * 0.1 + k.id) * 4;
+        const bob = Math.sin(animTick * 0.1 + k.id) * 4;
         contactShadow(ctx, k.x, sy(k.y), 24, 7);
-        if (k.kind === "pie") drawPie(ctx, k.x, sy(k.y, 18) + bob, 1);
-        else drawHotdog(ctx, k.x, sy(k.y, 18) + bob, 1);
+        if (k.kind === "pie") {
+          if (!isLevel1Overhaul || !drawLevel1Prop(ctx, overhaul, "pie", k.x, sy(k.y, 18) + bob)) {
+            drawPie(ctx, k.x, sy(k.y, 18) + bob, 1);
+          }
+        } else {
+          if (!isLevel1Overhaul || !drawLevel1Prop(ctx, overhaul, "hotdog", k.x, sy(k.y, 18) + bob)) {
+            drawHotdog(ctx, k.x, sy(k.y, 18) + bob, 1);
+          }
+        }
       },
     });
   }
@@ -321,22 +370,20 @@ export function drawRoom(
         ctx.save();
         if (e.state === "ko") ctx.globalAlpha = Math.max(0, 1 - e.sf / 50);
         const recoilDir: 1 | -1 = e.vx >= 0 ? 1 : -1;
-        drawEnemy(ctx, x, y, {
-          kind: e.kind,
-          id: e.id,
-          view: look.view,
-          dir: look.dir,
-          pose,
-          phase: e.walkT * 0.06,
-          t: e.sf / 24,
-          time: time + e.id * 13,
-          height: def.height,
-          hitFlash: e.hitFlash,
-          recoilDir,
-        });
-        if (e.hitFlash > 0 && !reduced) {
-          ctx.globalAlpha = 0.45;
-          ctx.globalCompositeOperation = "lighter";
+        const drewOverhaulWaitress =
+          e.kind === "waitress" &&
+          drawWaitressOverhaul(ctx, overhaul, x, y, {
+            view: look.view,
+            dir: look.dir,
+            pose,
+            walkT: e.walkT,
+            sf: e.sf,
+            animTick: animTick + e.id * 11,
+            height: def.height,
+            hitFlash: e.hitFlash,
+            reducedFlashing: reduced,
+          });
+        if (!drewOverhaulWaitress) {
           drawEnemy(ctx, x, y, {
             kind: e.kind,
             id: e.id,
@@ -350,6 +397,23 @@ export function drawRoom(
             hitFlash: e.hitFlash,
             recoilDir,
           });
+          if (e.hitFlash > 0 && !reduced) {
+            ctx.globalAlpha = 0.45;
+            ctx.globalCompositeOperation = "lighter";
+            drawEnemy(ctx, x, y, {
+              kind: e.kind,
+              id: e.id,
+              view: look.view,
+              dir: look.dir,
+              pose,
+              phase: e.walkT * 0.06,
+              t: e.sf / 24,
+              time: time + e.id * 13,
+              height: def.height,
+              hitFlash: e.hitFlash,
+              recoilDir,
+            });
+          }
         }
         ctx.restore();
       },
@@ -401,9 +465,25 @@ export function drawRoom(
         if (reduced) ctx.globalAlpha = 0.65;
         else if (Math.floor(time / 12) % 2 === 0) ctx.globalAlpha = 0.45;
       }
-      drawSonny(ctx, x, y, { view: look.view, dir: look.dir, action, phase: p.walkT * 0.055, t, time, height: SONNY_H });
+      const drewOverhaulSonny = drawSonnyOverhaul(ctx, overhaul, x, y, {
+        view: look.view,
+        dir: p.state === "dodge" ? (p.vx >= 0 ? 1 : -1) : look.dir,
+        action,
+        sf: p.sf,
+        walkT: p.walkT,
+        animTick,
+        height: SONNY_H,
+        flashAlpha: !reduced && p.state === "hurt" ? 0.45 : 0,
+      });
+      if (!drewOverhaulSonny) {
+        drawSonny(ctx, x, y, { view: look.view, dir: look.dir, action, phase: p.walkT * 0.055, t, time, height: SONNY_H });
+      }
       ctx.restore();
-      if (room.towel.phase === "holding" && room.towel.heldKind) drawProjectile(ctx, A, room.towel.heldKind, x, y - SONNY_H - 30, 0, 1);
+      if (room.towel.phase === "holding" && room.towel.heldKind) {
+        if (!drawLevel1Projectile(ctx, overhaul, room.towel.heldKind, x, y - SONNY_H - 30, 0, 1, animTick)) {
+          drawProjectile(ctx, A, room.towel.heldKind, x, y - SONNY_H - 30, 0, 1);
+        }
+      }
     },
   });
 
@@ -412,7 +492,9 @@ export function drawRoom(
       y: pr.y,
       draw: () => {
         contactShadow(ctx, pr.x, sy(pr.y), 18 * Math.max(0.4, 1 - pr.z / 400), 6);
-        drawProjectile(ctx, A, pr.kind, pr.x, sy(pr.y, pr.z + 40), pr.spin, 1);
+        if (!drawLevel1Projectile(ctx, overhaul, pr.kind, pr.x, sy(pr.y, pr.z + 40), pr.spin, 1, animTick)) {
+          drawProjectile(ctx, A, pr.kind, pr.x, sy(pr.y, pr.z + 40), pr.spin, 1);
+        }
       },
     });
   }
@@ -470,8 +552,13 @@ export function drawRoom(
       ctx.fillStyle = "rgba(14,18,34,0.38)";
       ctx.fillRect(0, 0, 1920, 1080);
     }
-  } else {
+  } else if (!isLevel1Overhaul || !g.save.settings.filmGrain) {
     drawRoomVignette(ctx, L.id === "bertie" || L.id === "kewpie");
+  }
+
+  // Layer 2 (Near Foreground Overlay): cropped silhouetted corners + drifting smoke wisps (Level 1 parallax!)
+  if (isLevel1Overhaul) {
+    drawLevel1ForegroundOverlay(ctx, overhaul, animTick, 0, camY);
   }
 
   // Draw crisp enemy eye glints (in dark wharf) & attack telegraphs AFTER lighting/darkness so always 100% readable!
@@ -489,7 +576,7 @@ export function drawRoom(
     }
   }
 
-  drawFx(ctx, fx, "room", (x, y) => [x, sy(y, 90)], F.display);
+  drawFx(ctx, fx, "room", (x, y) => [x, sy(y, 90)], F.display, overhaul);
 
   if (debug.has("hitboxes")) {
     ctx.save();
@@ -507,13 +594,13 @@ export function drawRoom(
   ctx.restore();
 
   // HUD (drawn un-tilted on top of playfield)
-  playerHud(ctx, A, F, p.hp, g.lives, g.score, `${L.enemyPlural} LEFT: ${enemiesLeft(L, room)}`, g.launcher);
+  playerHud(ctx, A, F, p.hp, g.lives, g.score, `${L.enemyPlural} LEFT: ${enemiesLeft(L, room)}`, g.launcher, overhaul);
   if (room.tutorial === "active") {
-    panel(ctx, 560, 930, 800, 110);
+    panel(ctx, 560, 930, 800, 110, undefined, overhaul);
     text(ctx, `HOLD  ${label("towel")}  TO CATCH THE TRAY!`, 960, 985, 46, F.hand, { align: "center" });
     text(ctx, "time it as it reaches you: PERFECT = slow-mo + triple damage", 960, 1024, 26, F.hand, { align: "center", color: "#6e2430" });
   } else if (room.towel.phase === "holding" && room.catches <= 2) {
-    panel(ctx, 610, 950, 700, 80);
+    panel(ctx, 610, 950, 700, 80, undefined, overhaul);
     text(ctx, "AIM WITH MOVE, RELEASE TO THROW IT BACK!", 960, 1002, 40, F.hand, { align: "center" });
   }
   if (room.message) {

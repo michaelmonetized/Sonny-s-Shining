@@ -1,15 +1,27 @@
 /**
- * Render-side effects fed by sim events.
- * Enforces reducedFlashing accessibility invariants (<= 3 Hz always, 0 Hz when reducedFlashing ON)
- * and caps particle count to <= 160.
+ * Render-side effects fed by sim events and fixed-60 Hz simulation state.
+ * - Preserves `fx.parts` (<= 160) for backwards-compatibility & legacy stages (Chase, Levels 2-8).
+ * - Adds bounded `fx.sprites` (<= 64) playing pre-drawn hand-inked raster FX clips on twos:
+ *   4 varied muzzle flashes, hit sparks/starbursts, dash dust rings, footstep puffs,
+ *   enemy death explosions, vibrant pink parry starbursts, and Bertie enrage steam bursts.
+ * - Holds fixed-60 Hz visual trackers stepped ONLY by `syncFxFromState(fx, g)` inside host.ts
+ *   (never mutated in rAF or drawGame; frozen during hitstop & pause).
+ * - Enforces reducedFlashing accessibility invariants (<= 3 Hz always, 0 Hz when reducedFlashing ON).
  */
 import type { GameEvent } from "../core/events";
+import type { OverhaulImages } from "../engine/overhaulAssets";
+import type { GameState } from "../logic/game";
+import { clipDuration } from "./anim";
+import { drawOverhaulClip } from "./atlas";
+import { CLIPS } from "./atlasData";
 import { blobPath, inked, line, type Ctx } from "./ink";
 import { INK } from "./palette";
+import { drawTitleCard } from "./postfx";
 
 export type FxSpace = "room" | "boss" | "chase" | "screen";
 
 export const MAX_FX_PARTS = 160;
+export const MAX_FX_SPRITES = 64;
 
 /** Central flashing amplitude gate: 0 when reducedFlashing is ON, 1 when OFF. */
 export function flashAmp(reducedFlashing: boolean): number {
@@ -23,7 +35,6 @@ export function flashAmp(reducedFlashing: boolean): number {
  */
 export function strobeAlpha(frame: number, reducedFlashing: boolean): number {
   if (reducedFlashing) return 0.08;
-  // Smooth 48-frame cosine wave: 1.25 cycles/sec at 60 Hz (well under 3 Hz limit)
   return 0.05 + (0.5 - 0.5 * Math.cos((frame / 48) * Math.PI * 2)) * 0.11;
 }
 
@@ -43,16 +54,65 @@ interface Particle {
   size: number;
 }
 
+export interface SpriteFx {
+  clipId: string;
+  space: FxSpace;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  tick: number;
+  maxTicks: number;
+  height: number;
+  mirror: boolean;
+  rot: number;
+}
+
+export interface FxTrackers {
+  /** Fixed 60 Hz animation clock (freezes during pause and hitstop!) */
+  animTick: number;
+  prevOnGround: boolean;
+  landSquash: number;
+  prevEnraged: boolean;
+  enrageRecoil: number;
+  enrageSteam: number;
+  throwIsLauncher: boolean;
+  muzzleVariant: number;
+  prevWalkStep: number;
+  prevScene: string;
+  bossIntroCardTick: number;
+  bossKoCardTick: number;
+}
+
 export interface Fx {
   parts: Particle[];
+  sprites: SpriteFx[];
+  track: FxTrackers;
   shake: number;
   flash: number;
   banner: { text: string; sub?: string; life: number; max: number } | null;
   seed: number;
 }
 
+function defaultTrackers(): FxTrackers {
+  return {
+    animTick: 0,
+    prevOnGround: true,
+    landSquash: 0,
+    prevEnraged: false,
+    enrageRecoil: 0,
+    enrageSteam: 0,
+    throwIsLauncher: false,
+    muzzleVariant: 0,
+    prevWalkStep: -1,
+    prevScene: "",
+    bossIntroCardTick: -1,
+    bossKoCardTick: -1,
+  };
+}
+
 export function createFx(): Fx {
-  return { parts: [], shake: 0, flash: 0, banner: null, seed: 1 };
+  return { parts: [], sprites: [], track: defaultTrackers(), shake: 0, flash: 0, banner: null, seed: 1 };
 }
 
 function rnd(fx: Fx) {
@@ -66,6 +126,33 @@ const WORD_COLORS = ["#f2c14e", "#e8743b", "#f3e6c8"];
 function pushPart(fx: Fx, p: Particle) {
   if (fx.parts.length >= MAX_FX_PARTS) fx.parts.shift();
   fx.parts.push(p);
+}
+
+export function spawnSpriteFx(
+  fx: Fx,
+  clipId: string,
+  space: FxSpace,
+  x: number,
+  y: number,
+  height: number,
+  opts: { vx?: number; vy?: number; mirror?: boolean; rot?: number } = {},
+) {
+  const clip = CLIPS[clipId];
+  if (!clip) return;
+  if (fx.sprites.length >= MAX_FX_SPRITES) fx.sprites.shift();
+  fx.sprites.push({
+    clipId,
+    space,
+    x,
+    y,
+    vx: opts.vx ?? 0,
+    vy: opts.vy ?? 0,
+    tick: 0,
+    maxTicks: clipDuration(clip),
+    height,
+    mirror: opts.mirror ?? false,
+    rot: opts.rot ?? 0,
+  });
 }
 
 function burst(fx: Fx, space: FxSpace, x: number, y: number, n: number, kind: Particle["kind"], color: string, speed: number) {
@@ -124,40 +211,49 @@ function word(fx: Fx, space: FxSpace, x: number, y: number, text: string, color:
   });
 }
 
-/** Feed one sim event into visual FX. */
+/** Feed one sim event into visual FX (both legacy parts & pre-drawn raster SpriteFx!). */
 export function fxEvent(fx: Fx, e: GameEvent, space: FxSpace, shakeScale: number, reducedFlashing: boolean) {
   const fa = flashAmp(reducedFlashing);
   switch (e.t) {
     case "hit":
       burst(fx, space, e.x, e.y, 6 + e.power * 4, "star", "#f2c14e", 6 + e.power * 3);
       if (e.power > 0) ring(fx, space, e.x, e.y, "#f2c14e", 30);
+      spawnSpriteFx(fx, "fx_hit_spark", space, e.x, e.y, e.power > 0 ? 155 : 115, { rot: (rnd(fx) - 0.5) * 0.8 });
       word(fx, space, e.x, e.y, WORDS_HIT[Math.floor(rnd(fx) * WORDS_HIT.length)], WORD_COLORS[Math.floor(rnd(fx) * 3)], 40 + e.power * 10);
       fx.shake = Math.max(fx.shake, (4 + e.power * 4) * shakeScale);
       break;
     case "bossHit":
       burst(fx, space, e.x, e.y, 10, "star", "#f2c14e", 9);
       ring(fx, space, e.x, e.y, e.power ? "#f2c14e" : "#f3e6c8", e.power ? 42 : 28);
+      spawnSpriteFx(fx, "fx_hit_spark", space, e.x, e.y, e.power ? 200 : 145, { rot: (rnd(fx) - 0.5) * 0.6 });
       word(fx, space, e.x, e.y, e.power ? "KER-RASH!" : "THUD!", "#f2c14e", e.power ? 56 : 40);
       fx.shake = Math.max(fx.shake, (6 + e.power * 6) * shakeScale);
       break;
     case "hurt":
       burst(fx, space, e.x, e.y, 6, "spark", "#e8743b", 6);
+      spawnSpriteFx(fx, "fx_hit_spark", space, e.x, e.y, 140);
       fx.shake = Math.max(fx.shake, 8 * shakeScale);
       if (fa > 0) fx.flash = Math.max(fx.flash, 6);
       break;
     case "crash":
       burst(fx, space, e.x, e.y, 12, "star", "#f2c14e", 9);
       ring(fx, space, e.x, e.y, "#e8743b", 48);
+      spawnSpriteFx(fx, "fx_death_burst", space, e.x, e.y, 220);
       word(fx, space, e.x, e.y, "CRASH!", "#e8743b", 62);
       fx.shake = Math.max(fx.shake, 14 * shakeScale);
       if (fa > 0) fx.flash = Math.max(fx.flash, 6);
       break;
-    case "launcher":
+    case "launcher": {
+      fx.track.throwIsLauncher = true;
       burst(fx, space, e.x, e.y, 8, "star", "#f2c14e", 8);
       ring(fx, space, e.x, e.y, "#f2c14e", 38);
+      const mv = `fx_muzzle_${fx.track.muzzleVariant % 4}`;
+      fx.track.muzzleVariant++;
+      spawnSpriteFx(fx, mv, space, e.x + 48, e.y, 165);
       word(fx, space, e.x, e.y, "STRIKE!", "#f2c14e", 52);
       fx.shake = Math.max(fx.shake, 7 * shakeScale);
       break;
+    }
     case "launcherReady":
       fx.banner = { text: "LAUNCHER READY!", sub: "fire bowling balls", life: 75, max: 75 };
       break;
@@ -165,22 +261,31 @@ export function fxEvent(fx: Fx, e: GameEvent, space: FxSpace, shakeScale: number
       burst(fx, space, 1380, 260, 12, "confetti", "#fbf8f0", 9);
       burst(fx, space, 1380, 240, 8, "confetti", "#e86a82", 8);
       ring(fx, space, 1380, 240, "#f2c14e", 56);
+      spawnSpriteFx(fx, "fx_death_burst", space, 1380, 240, 260);
       fx.shake = Math.max(fx.shake, 12 * shakeScale);
       if (fa > 0) fx.flash = Math.max(fx.flash, 6);
       break;
     case "catch":
       burst(fx, space, e.x, e.y, e.q === "perfect" ? 14 : 6, "spark", e.q === "perfect" ? "#86e4e0" : "#f3e6c8", 7);
-      if (e.q === "perfect") ring(fx, space, e.x, e.y, "#86e4e0", 42);
+      if (e.q === "perfect") {
+        ring(fx, space, e.x, e.y, "#86e4e0", 42);
+        spawnSpriteFx(fx, "fx_parry_burst", space, e.x, e.y, 210);
+      } else {
+        spawnSpriteFx(fx, "fx_hit_spark", space, e.x, e.y, 125);
+      }
       word(fx, space, e.x, e.y, e.q === "perfect" ? "PERFECT!" : "NICE CATCH", e.q === "perfect" ? "#86e4e0" : "#f3e6c8", e.q === "perfect" ? 52 : 38);
       break;
     case "shatter":
       burst(fx, space, e.x, e.y, 9, "shard", "#dff2f0", 7);
+      spawnSpriteFx(fx, "fx_dust_step", space, e.x, e.y, 105);
       break;
     case "ko":
       burst(fx, space, e.x, e.y, 8, "star", "#f3e6c8", 5);
+      spawnSpriteFx(fx, "fx_death_burst", space, e.x, e.y, 220);
       word(fx, space, e.x, e.y, "K.O.!", "#f2c14e", 50);
       break;
     case "pickup":
+      spawnSpriteFx(fx, "fx_parry_burst", space, e.x, e.y, 120);
       word(fx, space, e.x, e.y, "YUM!", "#f3e6c8", 38);
       break;
     case "announce":
@@ -191,6 +296,154 @@ export function fxEvent(fx: Fx, e: GameEvent, space: FxSpace, shakeScale: number
       break;
     default:
       break;
+  }
+}
+
+/**
+ * Synchronize fixed-60 Hz visual animation trackers & actor-driven FX spawns from GameState.
+ * Called ONLY inside host.ts's fixed-step loop when `!g.paused` (never inside rAF or drawGame!).
+ */
+export function syncFxFromState(fx: Fx, g: GameState) {
+  if (g.paused) return;
+  const tr = fx.track;
+  if (g.scene !== tr.prevScene) {
+    tr.prevScene = g.scene;
+    tr.prevOnGround = true;
+    tr.landSquash = 0;
+    tr.prevEnraged = false;
+    tr.enrageRecoil = 0;
+    tr.enrageSteam = 0;
+    tr.throwIsLauncher = false;
+    tr.prevWalkStep = -1;
+    tr.bossIntroCardTick = g.scene === "boss" ? 0 : -1;
+    tr.bossKoCardTick = -1;
+  }
+
+  // Determine hitstop so cel animations freeze cleanly during impact freeze-frames!
+  const hitstop =
+    g.play?.kind === "room"
+      ? g.play.state.hitstop
+      : g.play?.kind === "boss"
+        ? g.play.state.hitstop
+        : 0;
+  if (hitstop <= 0) {
+    tr.animTick++;
+  }
+
+  if (g.scene === "room" && g.play?.kind === "room") {
+    const r = g.play.state;
+    const p = r.player;
+    if (hitstop <= 0) {
+      // Spawn varied muzzle flash at exact throw release (p.sf === 0, never colliding with enemy throws!)
+      if (p.state === "throw" && p.sf === 0 && !tr.throwIsLauncher) {
+        const mv = `fx_muzzle_${tr.muzzleVariant % 4}`;
+        tr.muzzleVariant++;
+        const dx = p.facing === "left" ? -64 : p.facing === "right" ? 64 : 0;
+        const dy = p.facing === "back" ? -24 : 10;
+        spawnSpriteFx(fx, mv, "room", p.x + dx, p.y + dy, 138, { mirror: p.facing === "left" });
+      }
+      if (p.state !== "throw") tr.throwIsLauncher = false;
+
+      // Spawn Cuphead hollow dash dust ring at tick 2 of dodge!
+      if (p.state === "dodge" && p.sf === 2) {
+        const backX = p.vx >= 0 ? -36 : 36;
+        spawnSpriteFx(fx, "fx_dust_dash", "room", p.x + backX, p.y + 8, 128, {
+          vx: -p.vx * 0.12,
+          mirror: p.vx < 0,
+        });
+      }
+      // Subtle footstep dust puff every half-stride during Room run
+      if (p.state === "walk") {
+        const stepIdx = Math.floor(p.walkT / 44);
+        if (stepIdx !== tr.prevWalkStep) {
+          tr.prevWalkStep = stepIdx;
+          spawnSpriteFx(fx, "fx_dust_step", "room", p.x - p.vx * 2, p.y + 12, 62, { vx: -p.vx * 0.15 });
+        }
+      }
+    }
+  } else if (g.scene === "boss" && g.play?.kind === "boss") {
+    const s = g.play.state;
+    const p = s.player;
+    const b = s.boss;
+
+    if (s.phase === "intro") {
+      tr.bossIntroCardTick = s.phaseFrames;
+    } else if (tr.bossIntroCardTick >= 0 && tr.bossIntroCardTick < 90) {
+      tr.bossIntroCardTick++;
+    } else {
+      tr.bossIntroCardTick = -1;
+    }
+
+    if (s.phase === "finish" || s.phase === "done") {
+      if (tr.bossKoCardTick < 0) tr.bossKoCardTick = 0;
+      else tr.bossKoCardTick++;
+    }
+
+    if (hitstop <= 0) {
+      // Landing squash detection (cancelled immediately on jump/dodge/hurt)
+      if (!tr.prevOnGround && p.onGround) {
+        tr.landSquash = 6;
+        spawnSpriteFx(fx, "fx_dust_step", "boss", p.x, 12, 92, { vx: -1.2 });
+        spawnSpriteFx(fx, "fx_dust_step", "boss", p.x, 12, 92, { vx: 1.2, mirror: true });
+      }
+      tr.prevOnGround = p.onGround;
+      if (p.state === "jump" || p.state === "dodge" || p.state === "hurt") {
+        tr.landSquash = 0;
+      } else if (tr.landSquash > 0) {
+        tr.landSquash--;
+      }
+
+      // Sonny Boss throw/shoot muzzle flash at exact release frame p.sf === 0!
+      if (p.state === "throw" && p.sf === 0 && !tr.throwIsLauncher) {
+        const mv = `fx_muzzle_${tr.muzzleVariant % 4}`;
+        tr.muzzleVariant++;
+        spawnSpriteFx(fx, mv, "boss", p.x + 88, p.y + (p.crouching ? 76 : 128), 150);
+      }
+      if (p.state !== "throw") tr.throwIsLauncher = false;
+
+      // Sonny Boss dash dust ring @ tick 2
+      if (p.state === "dodge" && p.sf === 2) {
+        const backX = p.vx >= 0 ? -42 : 42;
+        spawnSpriteFx(fx, "fx_dust_dash", "boss", p.x + backX, p.y + 72, 138, {
+          vx: -p.vx * 0.15,
+          mirror: p.vx < 0,
+        });
+      }
+      // Footstep dust puffs in Boss run
+      if (p.state === "walk" && p.onGround) {
+        const stepIdx = Math.floor(p.walkT / 52);
+        if (stepIdx !== tr.prevWalkStep) {
+          tr.prevWalkStep = stepIdx;
+          spawnSpriteFx(fx, "fx_dust_step", "boss", p.x - Math.sign(p.vx) * 20, 12, 68, { vx: -p.vx * 0.15 });
+        }
+      }
+
+      // Bertie low shaker slide floor impact dust at exact b.pf === 1
+      if (b.phase === "active" && b.pattern === "slide" && b.pf === 1) {
+        spawnSpriteFx(fx, "fx_dust_dash", "boss", b.x - 130, 34, 155, { vx: -2.2, mirror: true });
+      }
+
+      // Bertie steamed enrage transition (short 10f recoil + 36f non-blocking steam clouds!)
+      if (!tr.prevEnraged && b.enraged) {
+        tr.enrageRecoil = 10;
+        tr.enrageSteam = 36;
+        spawnSpriteFx(fx, "fx_steam_burst", "boss", b.x - 70, 390, 190, { vx: -2.5, vy: 2.2, mirror: true });
+        spawnSpriteFx(fx, "fx_steam_burst", "boss", b.x + 70, 390, 190, { vx: 2.5, vy: 2.2 });
+      }
+      tr.prevEnraged = b.enraged;
+      if (tr.enrageRecoil > 0) tr.enrageRecoil--;
+      if (tr.enrageSteam > 0) {
+        tr.enrageSteam--;
+        if (tr.enrageSteam % 10 === 0) {
+          const side = (tr.enrageSteam / 10) % 2 === 0 ? -1 : 1;
+          spawnSpriteFx(fx, "fx_steam_burst", "boss", b.x + side * 62, 385, 165, {
+            vx: side * 2.1,
+            vy: 2.4,
+            mirror: side < 0,
+          });
+        }
+      }
+    }
   }
 }
 
@@ -207,6 +460,16 @@ export function stepFx(fx: Fx) {
     p.life--;
   }
   fx.parts = fx.parts.filter((p) => p.life > 0);
+
+  for (const sp of fx.sprites) {
+    sp.x += sp.vx;
+    sp.y += sp.vy;
+    sp.vx *= 0.92;
+    sp.vy *= 0.94;
+    sp.tick++;
+  }
+  fx.sprites = fx.sprites.filter((sp) => sp.tick < sp.maxTicks);
+
   if (fx.shake > 0) fx.shake *= 0.85;
   if (fx.shake < 0.3) fx.shake = 0;
   if (fx.flash > 0) fx.flash--;
@@ -218,6 +481,8 @@ export function stepFx(fx: Fx) {
 
 export function clearFx(fx: Fx) {
   fx.parts = [];
+  fx.sprites = [];
+  fx.track = defaultTrackers();
   fx.banner = null;
   fx.flash = 0;
 }
@@ -241,10 +506,39 @@ function star(ctx: Ctx, x: number, y: number, r: number, rot: number, color: str
   );
 }
 
-/** Draw particles of one space; `map` converts stored coords to screen. */
-export function drawFx(ctx: Ctx, fx: Fx, space: FxSpace, map: (x: number, y: number) => [number, number], font: string) {
+/**
+ * Draw particles & pre-drawn raster FX clips of one space; `map` converts stored coords to screen.
+ * When `overhaul` images are provided (Level 1 / overhauled scenes), raster FX replace procedural stars/rings/sparks!
+ */
+export function drawFx(
+  ctx: Ctx,
+  fx: Fx,
+  space: FxSpace,
+  map: (x: number, y: number) => [number, number],
+  font: string,
+  overhaul?: OverhaulImages,
+) {
+  const hasRasterFx = Boolean(overhaul?.["fx-shared"]);
+
+  // 1. Pre-drawn hand-inked raster FX sprites (muzzle flashes, hit sparks, dash rings, parry bursts, death explosions, steam!)
+  if (hasRasterFx) {
+    for (const sp of fx.sprites) {
+      if (sp.space !== space) continue;
+      const [sx, sy] = map(sp.x, sp.y);
+      const fade = sp.tick > sp.maxTicks - 4 ? Math.max(0.15, (sp.maxTicks - sp.tick) / 4) : 1;
+      drawOverhaulClip(ctx, overhaul, sp.clipId, sp.tick, sx, sy, {
+        height: sp.height,
+        mirror: sp.mirror,
+        rot: sp.rot,
+        alpha: fade,
+      });
+    }
+  }
+
+  // 2. Comic callout words (and legacy vector particles ONLY when raster FX atlas isn't active)
   for (const p of fx.parts) {
     if (p.space !== space) continue;
+    if (hasRasterFx && p.kind !== "word" && p.kind !== "confetti") continue;
     const [sx, sy] = map(p.x, p.y);
     const a = Math.min(1, p.life / 12);
     ctx.save();
@@ -284,9 +578,37 @@ export function drawFx(ctx: Ctx, fx: Fx, space: FxSpace, map: (x: number, y: num
   }
 }
 
-export function drawBanner(ctx: Ctx, fx: Fx, font: string, w: number, h: number) {
+export function drawBanner(
+  ctx: Ctx,
+  fx: Fx,
+  font: string,
+  w: number,
+  h: number,
+  overhaul?: OverhaulImages,
+  reducedFlashing = false,
+) {
+  // Hand-lettered 1935 boss intro ("READY?" -> "LAST CALL!") & KO ("KNOCKOUT!") film title cards!
+  if (overhaul?.["hud-cards"]) {
+    const it = fx.track.bossIntroCardTick;
+    if (it >= 0 && it < 44) {
+      drawTitleCard(ctx, overhaul, "card_ready", it / 44, fx.track.animTick, reducedFlashing, w / 2, h * 0.36, 250);
+      return;
+    }
+    if (it >= 44 && it < 86) {
+      drawTitleCard(ctx, overhaul, "card_last_call", (it - 44) / 42, fx.track.animTick, reducedFlashing, w / 2, h * 0.36, 280);
+      return;
+    }
+    const kt = fx.track.bossKoCardTick;
+    if (kt >= 0 && kt < 72) {
+      drawTitleCard(ctx, overhaul, "card_knockout", kt / 72, fx.track.animTick, reducedFlashing, w / 2, h * 0.30, 270);
+    }
+  }
+
   const b = fx.banner;
   if (!b) return;
+  // Suppress redundant text "FIGHT!" when raster "READY?"/"LAST CALL!" card is active
+  if (overhaul?.["hud-cards"] && (b.text === "FIGHT!" || b.text === "FINISH NOW!")) return;
+
   const t = 1 - b.life / b.max;
   const pop = t < 0.12 ? 0.6 + (t / 0.12) * 0.5 : t > 0.85 ? 1.1 - ((t - 0.85) / 0.15) * 0.6 : 1.1 - Math.min(0.1, (t - 0.12) * 0.4);
   ctx.save();

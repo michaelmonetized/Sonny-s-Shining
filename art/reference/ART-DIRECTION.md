@@ -1,6 +1,19 @@
 # Sonny's Shining — Canonical Art Direction
 
-**Effective:** 2026-12-07  
+> **2026-12-13 Addendum (ACTIVE OVERRIDE — supersedes conflicting Look / Film-Grain wording below):**
+> Per Michael's 2026-12-13 direction following the Phase 3a playtest, **the rendering style is now full 1930s hand-inked rubber-hose animation over multi-layer painted gouache/watercolor backgrounds**, guided by the private 22-sheet 1930s cartoon timing reference set (style & timing reference only — never copy third-party characters or assets).
+>
+> - **What OVERRIDES the 2026-12-07 text below:**
+>   - Characters, enemies, bosses, props, and VFX MUST be **hand-inked raster animation frames** drawn **on twos** (each cel held 2 native frames inside the 60 fps loop) with confident varied-width black ink outlines, noodle limbs, white four-fingered gloves, pie-eyes where the plates have them, painted two-tone cel shading, squash-and-stretch, anticipation-to-strike timing, dash smear frames, and cycling 1–2 frame muzzle flashes.
+>   - **No procedural canvas shapes or tweened static plate cutouts** in finished levels (`web/game/render/` code may only composite atlases, drive parallax/camera, spawn pre-drawn raster FX frames, and composite the post layer).
+>   - **Multi-layer painted environments:** every finished level uses at least 3 painted raster layers (far wall/windows/skyline, mid floor/furniture/props, near foreground silhouette overlay) with subtle parallax and animated environmental life (drifting smoke wisps, neon/chandelier flicker, swaying patrons/dancers, live clock hands).
+>   - **Global 1930s celluloid post layer:** subtle animated film grain, warm vignette, and gentle frame-edge flicker are now **ON by default** with a `FILM GRAIN` toggle in Settings; `REDUCED FLASHING` forces strictly 0 Hz static vignette/grain and disables all flicker/jitter.
+> - **What STAYS 100% unchanged from 2026-12-07:**
+>   - **Character designs from the plates** (`art/reference/*.jpeg`: costumes, palettes, silhouettes, proportions — Sonny, Lucy, Bertie, Charlie, Desi, Tippi, Bessie, Harry, Ivy, Kewpie, and the ensemble).
+>   - **Cameras:** straight-on, front-facing isometric for rooms, true side-view for boss fights, true overhead for The Midnight Chase.
+>   - **Exclusion:** never copy, commit, or use the excluded **"Sonny & The Alley Cats"** plate.
+
+**Effective:** 2026-12-07 (updated 2026-12-13)  
 **Status:** This folder is the source of truth for all game art, marketing art, and KDP covers. It supersedes every earlier Neon-generated art direction, sprite sheet, background, and cover concept.
 
 Michael selected these reference plates on 2026-12-07 because the previous Neon pipeline look was not good enough. Redo existing in-repo art and assets to match these plates. Do not keep iterating on the old style.

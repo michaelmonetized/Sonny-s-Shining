@@ -9,15 +9,18 @@ import { CAMPAIGN, getStage } from "../data/campaign";
 import type { StageId } from "../data/types";
 import { botInput, createBot } from "../logic/bot";
 import { createGame, isPlayScene, stepGame, type GameState, type Panel, type Scene } from "../logic/game";
-import { loadSave, writeSave } from "../logic/save";
+import { defaultSave, loadSave, writeSave } from "../logic/save";
+import { SHARED_OVERHAUL_KEYS, STAGE_OVERHAUL_KEYS } from "../render/atlasData";
 import { clearRenderCaches } from "../render/cache";
 import { drawGame } from "../render/draw";
-import { clearFx, createFx, fxEvent, stepFx, type FxSpace } from "../render/fx";
+import { clearFx, createFx, fxEvent, stepFx, syncFxFromState, type FxSpace } from "../render/fx";
+import { createGalleryState, drawGallery, GALLERY_PAGES, stepGallery, type GalleryStripMode } from "../render/gallery";
 import { inputHint, type Fonts } from "../render/hud";
 import { drawGate, drawStageLoading } from "../render/screens";
 import { CORE_ASSETS, STAGE_ASSETS, createAssetLoader } from "./assets";
 import { Audio } from "./audio";
 import { attachDevices } from "./devices";
+import { createOverhaulLoader } from "./overhaulAssets";
 
 export const VIEW_W = 1920;
 export const VIEW_H = 1080;
@@ -37,6 +40,9 @@ export interface HostOptions {
   seed?: number;
   initialStage?: StageId | null;
   unlockAll?: boolean;
+  /** Runtime-only /play?gallery=1 debug viewer (never reads or writes localStorage/save!) */
+  gallery?: boolean;
+  galleryStrip?: GalleryStripMode;
   onUiState?: (ui: TouchUiState) => void;
 }
 
@@ -72,15 +78,20 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
   const fx = createFx();
   const loop = new FixedLoop();
   const loader = createAssetLoader();
+  const overhaul = createOverhaulLoader();
   const debug = new Set(opts.debug);
+  const isGallery = opts.gallery === true;
 
-  const storage = (() => {
-    try {
-      return window.localStorage;
-    } catch {
-      return null;
-    }
-  })();
+  // Strict zero-storage guarantee in /play?gallery=1!
+  const storage = isGallery
+    ? null
+    : (() => {
+        try {
+          return window.localStorage;
+        } catch {
+          return null;
+        }
+      })();
 
   const prefersReducedMotion = (() => {
     try {
@@ -92,14 +103,26 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
 
   const g: GameState = createGame(
     opts.seed ?? (Date.now() & 0x7fffffff),
-    loadSave(storage, { prefersReducedMotion }),
+    isGallery ? defaultSave({ prefersReducedMotion }) : loadSave(storage, { prefersReducedMotion }),
     { initialStage: opts.initialStage, unlockAll: opts.unlockAll },
   );
-  const bot = opts.autoplay ? createBot() : null;
+  const bot = opts.autoplay && !isGallery ? createBot() : null;
+  const galleryState = isGallery ? createGalleryState(opts.galleryStrip ?? null, prefersReducedMotion) : null;
+  let versionSha: string | undefined;
+
+  // Fetch live build version stamp non-blockingly (/game/version.json)
+  if (typeof fetch === "function") {
+    void fetch("/game/version.json", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { sha?: string } | null) => {
+        if (!disposed && j && typeof j.sha === "string" && j.sha.length > 0) versionSha = j.sha;
+      })
+      .catch(() => undefined);
+  }
 
   let coreLoaded = 0;
   let coreDone = false;
-  let gate = true;
+  let gate = !isGallery;
   let swallowFrames = 0;
   let raf = 0;
   let time = 0;
@@ -171,8 +194,11 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
     coreDone = true;
   });
 
+  const isStageBundleReady = (stageId: StageId): boolean =>
+    loader.isStageSettled(stageId) && overhaul.isSharedSettled() && overhaul.isStageSettled(stageId);
+
   const beginStageLoad = (stageId: StageId) => {
-    if (loader.isStageSettled(stageId)) {
+    if (isStageBundleReady(stageId)) {
       loadToken++;
       stageLoading = false;
       loadingStageId = null;
@@ -182,15 +208,32 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
     const token = ++loadToken;
     stageLoading = true;
     loadingStageId = stageId;
+    const legacyLen = STAGE_ASSETS[stageId].length;
+    const sharedOvlLen = SHARED_OVERHAUL_KEYS.length;
+    const stageOvlLen = (STAGE_OVERHAUL_KEYS[stageId] ?? []).length;
     stageDone = 0;
-    stageTotal = STAGE_ASSETS[stageId].length;
-    audio.prefetchStage(stageId);
+    stageTotal = legacyLen + sharedOvlLen + stageOvlLen;
+    let dLegacy = 0;
+    let dSharedOvl = 0;
+    let dStageOvl = 0;
+    const syncProg = () => {
+      if (disposed || token !== loadToken) return;
+      stageDone = dLegacy + dSharedOvl + dStageOvl;
+    };
+    if (!isGallery) audio.prefetchStage(stageId);
     void Promise.all([
       loader.ensureShared(),
-      loader.ensureStage(stageId, (d, t) => {
-        if (disposed || token !== loadToken) return;
-        stageDone = d;
-        stageTotal = t;
+      loader.ensureStage(stageId, (d) => {
+        dLegacy = d;
+        syncProg();
+      }),
+      overhaul.ensureShared((d) => {
+        dSharedOvl = d;
+        syncProg();
+      }),
+      overhaul.ensureStage(stageId, (d) => {
+        dStageOvl = d;
+        syncProg();
       }),
     ]).then(() => {
       if (disposed || token !== loadToken) return;
@@ -205,14 +248,17 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
     if (g.scene === "title") {
       const target = CAMPAIGN[g.save.currentStage]?.id ?? "bertie";
       loader.prefetchStage(target);
+      overhaul.prefetchStage(target);
       audio.prefetchStage(target);
     } else if (g.scene === "map") {
       loader.prefetchStage(g.stageId);
+      overhaul.prefetchStage(g.stageId);
       audio.prefetchStage(g.stageId);
     } else if (g.scene === "results") {
       const next = CAMPAIGN[g.stageIndex + 1];
       if (next) {
         loader.prefetchStage(next.id);
+        overhaul.prefetchStage(next.id);
         audio.prefetchStage(next.id);
       }
     }
@@ -236,13 +282,53 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
     audio.apply();
     canvas.focus();
     void loader.ensureShared();
-    if (needsStageAssets(g.scene) && !loader.isStageSettled(g.stageId)) {
+    void overhaul.ensureShared();
+    if (isGallery) {
+      beginStageLoad("bertie");
+    } else if (needsStageAssets(g.scene) && !isStageBundleReady(g.stageId)) {
       beginStageLoad(g.stageId);
     } else {
       maybePrefetch();
     }
     syncAudioScene();
   };
+
+  // Interactive keyboard shortcuts exclusively for /play?gallery=1
+  const onGalleryKey = (e: KeyboardEvent) => {
+    if (!galleryState || gate) return;
+    if (e.code === "ArrowRight" || e.code === "KeyD") {
+      e.preventDefault();
+      galleryState.page = (galleryState.page + 1) % GALLERY_PAGES;
+    } else if (e.code === "ArrowLeft" || e.code === "KeyA") {
+      e.preventDefault();
+      galleryState.page = (galleryState.page + GALLERY_PAGES - 1) % GALLERY_PAGES;
+    } else if (e.code === "Space") {
+      e.preventDefault();
+      galleryState.paused = !galleryState.paused;
+    } else if (e.code === "Period") {
+      e.preventDefault();
+      galleryState.paused = true;
+      stepGallery(galleryState, true);
+    } else if (e.code === "KeyG") {
+      e.preventDefault();
+      galleryState.filmGrain = !galleryState.filmGrain;
+    }
+  };
+  const onGalleryPointer = (e: PointerEvent) => {
+    if (!galleryState || gate || galleryState.stripMode) return;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const relX = (e.clientX - rect.left) / rect.width;
+    if (relX < 0.35) {
+      galleryState.page = (galleryState.page + GALLERY_PAGES - 1) % GALLERY_PAGES;
+    } else {
+      galleryState.page = (galleryState.page + 1) % GALLERY_PAGES;
+    }
+  };
+  if (isGallery) {
+    window.addEventListener("keydown", onGalleryKey);
+    canvas.addEventListener("pointerdown", onGalleryPointer);
+  }
 
   const onGate = () => start();
   canvas.addEventListener("pointerdown", onGate);
@@ -319,8 +405,27 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
 
     if (devices.pollGamepads()) inputHint.kind = "pad";
 
+    if (isGallery && galleryState) {
+      if (!isStageBundleReady("bertie")) {
+        beginStageLoad("bertie");
+      }
+      if (stageLoading) {
+        devices.latch.consume();
+        loop.reset();
+        drawStageLoading(ctx, opts.fonts, "SONNY'S SHINING ART GALLERY", stageDone, stageTotal);
+        return;
+      }
+      const steps = loop.tick(now);
+      for (let i = 0; i < steps; i++) {
+        devices.latch.consume();
+        stepGallery(galleryState, false);
+      }
+      drawGallery(ctx, galleryState, overhaul.images, opts.fonts, versionSha);
+      return;
+    }
+
     // Gate simulation when entering a stage whose lazy bundle is still downloading
-    if (needsStageAssets(g.scene) && !loader.isStageSettled(g.stageId)) {
+    if (needsStageAssets(g.scene) && !isStageBundleReady(g.stageId)) {
       beginStageLoad(g.stageId);
     }
     if (stageLoading) {
@@ -364,7 +469,10 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
         audio.event(e);
       }
       g.events.length = 0;
-      if (!g.paused) stepFx(fx);
+      if (!g.paused) {
+        syncFxFromState(fx, g);
+        stepFx(fx);
+      }
 
       if (g.stageId !== lastStageId) {
         lastStageId = g.stageId;
@@ -378,13 +486,13 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
         devices.releaseAll();
         lastScene = g.scene;
         maybePrefetch();
-        if (needsStageAssets(g.scene) && !loader.isStageSettled(g.stageId)) {
+        if (needsStageAssets(g.scene) && !isStageBundleReady(g.stageId)) {
           beginStageLoad(g.stageId);
           break;
         }
       }
 
-      if (g.saveDirty) {
+      if (g.saveDirty && !isGallery) {
         writeSave(storage, g.save);
         g.saveDirty = false;
         audio.volume = g.save.settings.volume;
@@ -400,7 +508,7 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
     if (stageLoading) {
       drawStageLoading(ctx, opts.fonts, getStage(g.stageId).title, stageDone, stageTotal);
     } else {
-      drawGame(ctx, g, loader.assets, fx, opts.fonts, time, debug);
+      drawGame(ctx, g, loader.assets, fx, opts.fonts, time, debug, overhaul.images, versionSha);
     }
   };
 
@@ -427,7 +535,12 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
       ro.disconnect();
       devices.dispose();
       loader.dispose();
+      overhaul.dispose();
       clearRenderCaches();
+      if (isGallery) {
+        window.removeEventListener("keydown", onGalleryKey);
+        canvas.removeEventListener("pointerdown", onGalleryPointer);
+      }
       canvas.removeEventListener("pointerdown", onGate);
       window.removeEventListener("keydown", onGate);
       window.removeEventListener("pointerup", unlock);

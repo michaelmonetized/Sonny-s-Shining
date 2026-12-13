@@ -3,6 +3,7 @@
  * Mirror Room uses Sonny's front-view CODE RIG clipped inside mirror frames (never sonny-bowl.png!).
  */
 import type { Assets } from "../engine/assets";
+import type { OverhaulImages } from "../engine/overhaulAssets";
 import { ENDING_FRAMES, type GameState } from "../logic/game";
 import { LABYRINTH_D, LABYRINTH_ROOMS, LABYRINTH_WALL, type LabyrinthState } from "../logic/labyrinth";
 import { FLOOR_SY } from "../logic/projection";
@@ -12,10 +13,18 @@ import { INK, PARCHMENT } from "./palette";
 import { drawBoothBack, drawBoothFront, drawPillar, drawPinRack, drawTableBack, drawTableFront } from "./props";
 import { sonnyLook } from "./roomView";
 import { drawSonny } from "./sonny";
+import { drawSonnyOverhaul } from "./sonnySprite";
 
 const SONNY_H = 210;
 
-export function drawLabyrinth(ctx: Ctx, g: GameState, s: LabyrinthState, F: Fonts, time: number) {
+export function drawLabyrinth(
+  ctx: Ctx,
+  g: GameState,
+  s: LabyrinthState,
+  F: Fonts,
+  time: number,
+  overhaul?: OverhaulImages,
+) {
   const room = LABYRINTH_ROOMS[s.roomIndex];
   const sy = (y: number) => LABYRINTH_WALL + y * FLOOR_SY - 60;
 
@@ -66,15 +75,28 @@ export function drawLabyrinth(ctx: Ctx, g: GameState, s: LabyrinthState, F: Font
       ctx.clip();
       ctx.globalAlpha = 0.62;
       const rx = mx + 150 + (s.x - 960) * 0.25;
-      drawSonny(ctx, rx, horizon - 62, {
-        view: "front",
-        dir: 1,
-        action: Math.hypot(s.vx, s.vy) > 0.4 ? "walk" : "idle",
-        phase: s.walkT * 0.055,
-        t: 0,
-        time,
-        height: 185,
-      });
+      const walkAct = Math.hypot(s.vx, s.vy) > 0.4 ? "walk" : "idle";
+      if (
+        !drawSonnyOverhaul(ctx, overhaul, rx, horizon - 62, {
+          view: "front",
+          dir: 1,
+          action: walkAct,
+          sf: 0,
+          walkT: s.walkT,
+          animTick: time,
+          height: 185,
+        })
+      ) {
+        drawSonny(ctx, rx, horizon - 62, {
+          view: "front",
+          dir: 1,
+          action: walkAct,
+          phase: s.walkT * 0.055,
+          t: 0,
+          time,
+          height: 185,
+        });
+      }
       ctx.restore();
     }
   } else if (room.kind === "mask") {
@@ -156,16 +178,29 @@ export function drawLabyrinth(ctx: Ctx, g: GameState, s: LabyrinthState, F: Font
     y: s.y,
     draw: () => {
       const look = sonnyLook(s.facing);
+      const walkAct = Math.hypot(s.vx, s.vy) > 0.35 ? "walk" : "idle";
       contactShadow(ctx, s.x, sy(s.y), 40, 11);
-      drawSonny(ctx, s.x, sy(s.y), {
-        view: look.view,
-        dir: look.dir,
-        action: Math.hypot(s.vx, s.vy) > 0.35 ? "walk" : "idle",
-        phase: s.walkT * 0.055,
-        t: 0,
-        time,
-        height: SONNY_H,
-      });
+      if (
+        !drawSonnyOverhaul(ctx, overhaul, s.x, sy(s.y), {
+          view: look.view,
+          dir: look.dir,
+          action: walkAct,
+          sf: 0,
+          walkT: s.walkT,
+          animTick: time,
+          height: SONNY_H,
+        })
+      ) {
+        drawSonny(ctx, s.x, sy(s.y), {
+          view: look.view,
+          dir: look.dir,
+          action: walkAct,
+          phase: s.walkT * 0.055,
+          t: 0,
+          time,
+          height: SONNY_H,
+        });
+      }
     },
   });
   drawables.sort((a, b) => a.y - b.y);

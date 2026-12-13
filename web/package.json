@@ -4,14 +4,17 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "prebuild": "bun scripts/write-version.ts",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "test": "bun test game",
     "typecheck": "tsc --noEmit",
+    "version:write": "bun scripts/write-version.ts",
     "art:cut": "bun scripts/cut-plates.ts && bun scripts/build-wall.ts && bun scripts/prep-bosses.ts",
+    "art:pack": "bun scripts/pack-overhaul.ts",
     "audio:build": "bun scripts/build-audio.ts",
-    "check": "bun run lint && bun run typecheck && bun run test && bun run build"
+    "check": "bun run version:write && bun run lint && bun run typecheck && bun run test && bun run build"
   },
   "dependencies": {
     "next": "16.2.6",

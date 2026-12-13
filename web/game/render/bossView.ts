@@ -2,17 +2,21 @@
 import { getBoss } from "../data/bosses";
 import type { BossId } from "../data/types";
 import type { AssetId, Assets } from "../engine/assets";
+import type { OverhaulImages } from "../engine/overhaulAssets";
 import type { BossState } from "../logic/boss";
 import type { GameState } from "../logic/game";
 import { activeBeat } from "../logic/patterns";
 import { BOSS_FLOOR_Y, drawBossStageBackdrop } from "./backdrops";
+import { drawBertieBoss } from "./bertie";
 import { drawFx, type Fx } from "./fx";
 import { finisherStepLabel, launcherHud, lettering, panel, playerHud, text, type Fonts, type LetterId } from "./hud";
 import { contactShadow, ellipsePath, inked, line, type Ctx } from "./ink";
+import { drawLevel1BossBackdrop, drawLevel1ForegroundOverlay, drawLevel1Projectile } from "./level1Layer";
 import { INK, ROOM } from "./palette";
 import { drawProjectile } from "./props";
 import { drawBossCutout } from "./roomView";
 import { drawSonny, type SonnyAction } from "./sonny";
+import { drawSonnyOverhaul } from "./sonnySprite";
 
 export const FLOOR_Y = BOSS_FLOOR_Y;
 const SONNY_H = 236;
@@ -22,13 +26,27 @@ export function drawBossStage(ctx: Ctx, A: Assets, time: number, clockMin: numbe
   void time;
 }
 
-export function drawBoss(ctx: Ctx, g: GameState, s: BossState, A: Assets, fx: Fx, F: Fonts, time: number) {
+export function drawBoss(
+  ctx: Ctx,
+  g: GameState,
+  s: BossState,
+  A: Assets,
+  fx: Fx,
+  F: Fonts,
+  time: number,
+  overhaul?: OverhaulImages,
+) {
   const def = getBoss(s.bossId);
   const fDef = def.forms ? def.forms[s.boss.form] : def;
-  drawBossStageBackdrop(ctx, def.id, A, 58 + s.frame / 3600);
   const b = s.boss;
   const p = s.player;
   const reduced = g.save.settings.reducedFlashing;
+  const animTick = fx.track.animTick;
+  const isBertieOverhaul = def.id === "bertie" && Boolean(overhaul?.["level1-bg-boss"]);
+
+  if (!isBertieOverhaul || !drawLevel1BossBackdrop(ctx, overhaul, p.x, 58 + s.frame / 3600, animTick, reduced)) {
+    drawBossStageBackdrop(ctx, def.id, A, 58 + s.frame / 3600);
+  }
 
   // Rain ground warning target rings (Desi / Ivy)
   if (b.rainTargets.length > 0) {
@@ -88,13 +106,29 @@ export function drawBoss(ctx: Ctx, g: GameState, s: BossState, A: Assets, fx: Fx
   const bossFeetY = FLOOR_Y - b.yOffset + bob * 0.3;
 
   contactShadow(ctx, b.x, FLOOR_Y, Math.max(70, 150 - b.yOffset * 0.35), 22);
-  drawBossCutout(ctx, A, def.id, poseKey, b.x + shake, bossFeetY, bossH + bob, squash, lean, b.form);
-  if (b.flash > 0 && !reduced) {
-    ctx.save();
-    ctx.globalAlpha = 0.42;
-    ctx.globalCompositeOperation = "lighter";
+  if (def.id === "bertie") {
+    // Frame-by-frame animated Bertie (static cutout version completely removed from play!)
+    drawBertieBoss(
+      ctx,
+      overhaul,
+      b,
+      beat,
+      b.x,
+      FLOOR_Y - b.yOffset,
+      Math.min(500, def.heightA),
+      animTick,
+      fx.track.enrageRecoil,
+      reduced,
+    );
+  } else {
     drawBossCutout(ctx, A, def.id, poseKey, b.x + shake, bossFeetY, bossH + bob, squash, lean, b.form);
-    ctx.restore();
+    if (b.flash > 0 && !reduced) {
+      ctx.save();
+      ctx.globalAlpha = 0.42;
+      ctx.globalCompositeOperation = "lighter";
+      drawBossCutout(ctx, A, def.id, poseKey, b.x + shake, bossFeetY, bossH + bob, squash, lean, b.form);
+      ctx.restore();
+    }
   }
 
   if (b.pose === "dazed") {
@@ -149,10 +183,24 @@ export function drawBoss(ctx: Ctx, g: GameState, s: BossState, A: Assets, fx: Fx
     if (g.save.settings.reducedFlashing) ctx.globalAlpha = 0.65;
     else if (Math.floor(time / 12) % 2 === 0) ctx.globalAlpha = 0.45;
   }
-  const crouch = p.crouching ? 0.62 : 1;
-  ctx.translate(p.x, FLOOR_Y - p.y);
-  ctx.scale(1, crouch);
-  drawSonny(ctx, 0, 0, { view: "side", dir: 1, action: p.crouching ? "idle" : action, phase: p.walkT * 0.05, t, time, height: SONNY_H });
+  const drewOverhaulSonny = drawSonnyOverhaul(ctx, overhaul, p.x, FLOOR_Y - p.y, {
+    view: "side",
+    dir: p.state === "dodge" ? (p.vx >= 0 ? 1 : -1) : 1,
+    action: p.crouching ? "crouch" : !p.onGround && p.state === "jump" ? "jump" : action,
+    sf: p.sf,
+    walkT: p.walkT,
+    animTick,
+    vy: p.vy,
+    height: SONNY_H,
+    flashAlpha: !reduced && p.state === "hurt" ? 0.5 : 0,
+    landSquash: fx.track.landSquash,
+  });
+  if (!drewOverhaulSonny) {
+    const crouch = p.crouching ? 0.62 : 1;
+    ctx.translate(p.x, FLOOR_Y - p.y);
+    ctx.scale(1, crouch);
+    drawSonny(ctx, 0, 0, { view: "side", dir: 1, action: p.crouching ? "idle" : action, phase: p.walkT * 0.05, t, time, height: SONNY_H });
+  }
   ctx.restore();
   if (p.crouching) text(ctx, "BLOCK", p.x, FLOOR_Y - 150, 28, F.hand, { align: "center", color: "#86e4e0", outline: 5 });
   if (s.towel.phase === "open") {
@@ -165,19 +213,30 @@ export function drawBoss(ctx: Ctx, g: GameState, s: BossState, A: Assets, fx: Fx
     ctx.stroke();
     ctx.restore();
   }
-  if (s.towel.phase === "holding" && s.towel.heldKind) drawProjectile(ctx, A, s.towel.heldKind, p.x + 10, FLOOR_Y - p.y - SONNY_H - 30, 0);
+  if (s.towel.phase === "holding" && s.towel.heldKind) {
+    if (!drawLevel1Projectile(ctx, overhaul, s.towel.heldKind, p.x + 10, FLOOR_Y - p.y - SONNY_H - 30, 0, 1, animTick)) {
+      drawProjectile(ctx, A, s.towel.heldKind, p.x + 10, FLOOR_Y - p.y - SONNY_H - 30, 0);
+    }
+  }
 
   for (const pr of s.projectiles) {
     contactShadow(ctx, pr.x, FLOOR_Y, 16, 5);
-    drawProjectile(ctx, A, pr.kind, pr.x, FLOOR_Y - pr.y, pr.spin);
+    if (!drawLevel1Projectile(ctx, overhaul, pr.kind, pr.x, FLOOR_Y - pr.y, pr.spin, 1, animTick)) {
+      drawProjectile(ctx, A, pr.kind, pr.x, FLOOR_Y - pr.y, pr.spin);
+    }
   }
-  drawFx(ctx, fx, "boss", (x, y) => [x, FLOOR_Y - y], F.display);
+  drawFx(ctx, fx, "boss", (x, y) => [x, FLOOR_Y - y], F.display, overhaul);
+
+  // Layer 2 (Near Foreground Overlay) with subtle horizontal parallax for Bertie Boss Arena
+  if (isBertieOverhaul) {
+    drawLevel1ForegroundOverlay(ctx, overhaul, animTick, (960 - p.x) * 0.045, 0);
+  }
 
   // HUD: player bar + Ball Launcher meter + segmented Boss HP bar with clamped plate lettering
-  playerHud(ctx, A, F, p.hp, g.lives, g.score);
-  launcherHud(ctx, F, g.launcher);
+  playerHud(ctx, A, F, p.hp, g.lives, g.score, undefined, undefined, overhaul);
+  launcherHud(ctx, F, g.launcher, overhaul);
 
-  panel(ctx, 1110, 980, 790, 80);
+  panel(ctx, 1110, 980, 790, 80, undefined, overhaul);
   const letterId = `letter-${def.id}` as LetterId;
   lettering(ctx, A, letterId, 1124, 988, 60, undefined, 164, F.display);
   const segs = 7;

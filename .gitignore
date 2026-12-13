@@ -43,3 +43,12 @@ node_modules/
 # Audio & frame verification scratch (MP3s in web/public/game/audio/ ARE tracked)
 web/public/game/audio/*.wav
 _frames/
+
+# Private copyrighted reference sheets & overhaul generation/capture scratch (NEVER commit)
+_private-reference/
+*.cuphead*
+*cuphead*
+_overhaul-raw/
+_capture/
+web/public/game/version.json
+

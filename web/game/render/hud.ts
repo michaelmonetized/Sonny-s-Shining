@@ -2,11 +2,13 @@
 import { BTN } from "../core/input";
 import { LAUNCHER } from "../data/difficulty";
 import type { Assets } from "../engine/assets";
+import type { OverhaulImages } from "../engine/overhaulAssets";
 import { resolveStep } from "../logic/fatality";
 import { segmentFill, type Health } from "../logic/health";
 import type { LauncherState } from "../logic/launcher";
 import type { ScoreState } from "../logic/score";
 import { multiplier } from "../logic/score";
+import { OVERHAUL_FRAMES } from "./atlasData";
 import { makeOffscreen, registerCacheCleaner } from "./cache";
 import { blobPath, ellipsePath, inked, type Ctx } from "./ink";
 import { INK, PARCHMENT } from "./palette";
@@ -91,7 +93,13 @@ const LETTER_FALLBACK: Record<LetterId, string> = {
   "letter-kewpie": "KEWPIE",
 };
 
-export function panel(ctx: Ctx, x: number, y: number, w: number, h: number, fill = PARCHMENT.light) {
+export function panel(ctx: Ctx, x: number, y: number, w: number, h: number, fill = PARCHMENT.light, overhaul?: OverhaulImages) {
+  const hudImg = overhaul?.["hud-cards"];
+  const pf = OVERHAUL_FRAMES["hud-cards"]?.hud_plaque;
+  if (hudImg && pf) {
+    ctx.drawImage(hudImg, pf.x, pf.y, pf.w, pf.h, x - 10, y - 8, w + 20, h + 16);
+    return;
+  }
   inked(
     ctx,
     (c) =>
@@ -150,7 +158,18 @@ export function text(
   ctx.restore();
 }
 
-export function healthBar(ctx: Ctx, h: Health, x: number, y: number, segW = 74, segH = 26, color = "#e0a83a") {
+export function healthBar(
+  ctx: Ctx,
+  h: Health,
+  x: number,
+  y: number,
+  segW = 74,
+  segH = 26,
+  color = "#e0a83a",
+  overhaul?: OverhaulImages,
+) {
+  const hudImg = overhaul?.["hud-cards"];
+  const pip = OVERHAUL_FRAMES["hud-cards"]?.hud_hp_pip;
   const segs = Math.round(h.max / 6);
   for (let i = 0; i < segs; i++) {
     const sx = x + i * (segW + 8);
@@ -163,6 +182,11 @@ export function healthBar(ctx: Ctx, h: Health, x: number, y: number, segW = 74, 
       ctx.fill();
       ctx.fillStyle = "rgba(255,255,255,0.35)";
       ctx.fillRect(sx + 8, y + 6, Math.max(0, (segW - 16) * f), 4);
+    }
+    if (hudImg && pip && f > 0) {
+      const ph = segH + 8;
+      const pw = (pip.w / pip.h) * ph;
+      ctx.drawImage(hudImg, pip.x, pip.y, pip.w, pip.h, sx + segW - pw * 0.72, y - 5, pw, ph);
     }
   }
 }
@@ -248,10 +272,10 @@ export function lettering(
   return w;
 }
 
-export function launcherHud(ctx: Ctx, F: Fonts, l: LauncherState) {
+export function launcherHud(ctx: Ctx, F: Fonts, l: LauncherState, overhaul?: OverhaulImages) {
   if (!l.unlocked) return;
   const ready = l.shots > 0;
-  panel(ctx, 24, 146, 380, 62, ready ? "#f6e5b8" : PARCHMENT.light);
+  panel(ctx, 24, 146, 380, 62, ready ? "#f6e5b8" : PARCHMENT.light, overhaul);
   text(ctx, ready ? `READY [${label("special")}]` : "LAUNCHER", 40, 185, 24, F.hand, {
     color: ready ? "#6e2430" : INK,
     maxWidth: 160,
@@ -290,13 +314,14 @@ export function playerHud(
   score: ScoreState,
   extra?: string,
   launcher?: LauncherState,
+  overhaul?: OverhaulImages,
 ) {
-  panel(ctx, 24, 20, 380, 116);
+  panel(ctx, 24, 20, 380, 116, PARCHMENT.light, overhaul);
   lettering(ctx, A, "letter-sonny", 40, 28, 52, undefined, 220, F.display);
-  healthBar(ctx, hp, 44, 90);
+  healthBar(ctx, hp, 44, 90, 74, 26, "#e0a83a", overhaul);
   text(ctx, `x${lives}`, 340, 72, 44, F.hand, { align: "center" });
-  if (launcher) launcherHud(ctx, F, launcher);
-  panel(ctx, 1500, 20, 396, extra ? 116 : 80);
+  if (launcher) launcherHud(ctx, F, launcher, overhaul);
+  panel(ctx, 1500, 20, 396, extra ? 116 : 80, PARCHMENT.light, overhaul);
   text(ctx, `SCORE ${String(score.score).padStart(6, "0")}`, 1698, 70, 42, F.hand, { align: "center" });
   if (extra) text(ctx, extra, 1698, 116, 26, F.hand, { align: "center", color: "#6e2430", maxWidth: 368 });
   if (score.combo >= 2) {

@@ -3,6 +3,7 @@ import { getBoss } from "../data/bosses";
 import { CAMPAIGN, getStage } from "../data/campaign";
 import type { BossId } from "../data/types";
 import type { AssetId, Assets } from "../engine/assets";
+import type { OverhaulImages } from "../engine/overhaulAssets";
 import {
   gameoverItems,
   isStageUnlocked,
@@ -11,10 +12,12 @@ import {
   titleItems,
   type GameState,
 } from "../logic/game";
+import { drawBertieCard } from "./bertie";
 import { inputHint, label, lettering, panel, text, type Fonts, type LetterId } from "./hud";
 import { contactShadow, ellipsePath, flat, inked, type Ctx } from "./ink";
 import { INK, PARCHMENT } from "./palette";
 import { drawBossCutout } from "./roomView";
+import { drawSonnyOverhaul } from "./sonnySprite";
 
 export function parchmentBg(ctx: Ctx) {
   ctx.fillStyle = PARCHMENT.base;
@@ -45,8 +48,8 @@ export function logo(ctx: Ctx, F: Fonts, x: number, y: number, scale = 1) {
   ctx.restore();
 }
 
-function menu(ctx: Ctx, F: Fonts, items: string[], sel: number, x: number, y: number, w: number) {
-  panel(ctx, x - w / 2, y - 58, w, items.length * 64 + 44);
+function menu(ctx: Ctx, F: Fonts, items: string[], sel: number, x: number, y: number, w: number, overhaul?: OverhaulImages) {
+  panel(ctx, x - w / 2, y - 58, w, items.length * 64 + 44, PARCHMENT.light, overhaul);
   items.forEach((it, i) => {
     const yy = y + i * 64;
     if (i === sel) {
@@ -86,14 +89,22 @@ export function drawStageLoading(ctx: Ctx, F: Fonts, title: string, done: number
   flat(ctx, (c) => c.rect(604, 572, 712 * frac, 16), "#d6a13f");
 }
 
-export function drawTitle(ctx: Ctx, g: GameState, A: Assets, F: Fonts, time: number) {
+export function drawTitle(
+  ctx: Ctx,
+  g: GameState,
+  A: Assets,
+  F: Fonts,
+  time: number,
+  overhaul?: OverhaulImages,
+  versionSha?: string,
+) {
   cover(ctx, A["keyart-full.jpg"]);
   ctx.fillStyle = "rgba(20,10,4,0.28)";
   ctx.fillRect(0, 0, 1920, 1080);
   logo(ctx, F, 520, 220);
   text(ctx, "A RUBBER-HOSE TRAGEDY · NEW YEAR'S EVE, 1935", 520, 434, 34, F.hand, { align: "center", color: "#f3e6c8", outline: 7 });
   const items = titleItems(g);
-  menu(ctx, F, items, g.menu, 520, 550, 560);
+  menu(ctx, F, items, g.menu, 520, 550, 560, overhaul);
   if (g.save.bestScore > 0) {
     text(ctx, `BEST ${g.save.bestScore}`, 520, 550 + items.length * 64 + 36, 34, F.hand, {
       align: "center",
@@ -107,6 +118,13 @@ export function drawTitle(ctx: Ctx, g: GameState, A: Assets, F: Fonts, time: num
     color: "#f3e6c8",
     outline: 5,
   });
+  if (versionSha) {
+    text(ctx, `build ${versionSha}`, 28, 1060, 22, F.hand, {
+      align: "left",
+      color: "#f3e6c8",
+      outline: 4,
+    });
+  }
   void time;
 }
 
@@ -278,7 +296,14 @@ function easeOutBackCapped(t: number): number {
   return 1 + (c1 + 1) * inv * inv * inv + c1 * inv * inv;
 }
 
-export function drawBossCard(ctx: Ctx, g: GameState, A: Assets, F: Fonts, time: number) {
+export function drawBossCard(
+  ctx: Ctx,
+  g: GameState,
+  A: Assets,
+  F: Fonts,
+  time: number,
+  overhaul?: OverhaulImages,
+) {
   const bossId = g.stageId as BossId;
   const def = getBoss(bossId);
   const st = getStage(g.stageIndex);
@@ -316,8 +341,12 @@ export function drawBossCard(ctx: Ctx, g: GameState, A: Assets, F: Fonts, time: 
   const slide = reduced ? tSlide : easeOutBackCapped(tSlide);
   const x = Math.min(544, 520 + (1 - slide) * -420);
   contactShadow(ctx, x, 990, 150, 20);
-  // Display resting pose B on card (never mirrored if text-bearing!)
-  drawBossCutout(ctx, A, bossId, "b", x, 990, Math.min(500, def.heightB), 0, Math.sin(time * 0.06) * 0.01);
+  // Animated Bertie overhaul sprite on Boss Card (static cutout removed from play!)
+  if (bossId === "bertie") {
+    drawBertieCard(ctx, overhaul, x, 990, Math.min(500, def.heightB), g.sf);
+  } else {
+    drawBossCutout(ctx, A, bossId, "b", x, 990, Math.min(500, def.heightB), 0, Math.sin(time * 0.06) * 0.01);
+  }
 
   // Comic ink starburst stamp behind the boss hand-lettered name (frames 12..28)
   const nameT = Math.max(0, Math.min(1, (g.sf - 10) / 16));
@@ -425,9 +454,18 @@ export function drawResults(ctx: Ctx, g: GameState, A: Assets, F: Fonts) {
   if (g.sf > 40) text(ctx, `PRESS ${label("confirm")} FOR CITY MAP`, 730, 990, 42, F.hand, { align: "center", color: "#6e2430" });
 }
 
-export function drawDown(ctx: Ctx, g: GameState, F: Fonts) {
+export function drawDown(ctx: Ctx, g: GameState, F: Fonts, overhaul?: OverhaulImages) {
   ctx.fillStyle = "rgba(20,10,4,0.6)";
   ctx.fillRect(0, 0, 1920, 1080);
+  drawSonnyOverhaul(ctx, overhaul, 960, 820, {
+    view: "side",
+    dir: 1,
+    action: "ko",
+    sf: g.sf,
+    walkT: 0,
+    animTick: g.sf,
+    height: 260,
+  });
   text(ctx, "SONNY'S DOWN!", 960, 470, 120, F.display, { align: "center", color: "#f3e6c8", outline: 16 });
   text(ctx, `${g.lives} ${g.lives === 1 ? "LIFE" : "LIVES"} LEFT · back to the checkpoint`, 960, 560, 44, F.hand, {
     align: "center",

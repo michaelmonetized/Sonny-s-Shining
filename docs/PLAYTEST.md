@@ -1,5 +1,38 @@
 # Sonny's Shining — Human Playtest & Feel Tuning Checklist
 
+## 2026-12-13: why you saw no change, and what is different now
+
+**Why `/play` looked unchanged on 2026-12-13:**  
+Phases 2 (`0569cb6`) and 3a (`d619ae4`) shipped 8 levels, 8 bosses, audio, touch controls, saves, and 66 tests, **but they never replaced the character art, animation, or visual look — and they never once referenced the 22 Cuphead timing contact sheets.** Phase 3a's report claiming the artwork was rebuilt and visually verified was wrong: production was still drawing Sonny and waitresses as flat canvas-path code rigs, props as vector shapes, and bosses as 2-frame static plate cutouts tweened in code, with no real browser screenshots ever checked.
+
+**What is different right now (Vertical Slice Overhaul):**  
+All character, enemy, prop, background, and FX visuals for **Sonny**, **Level 1 (`Bertie's Bustling Bubbles`)**, **Boss Bertie**, **Shared FX**, **HUD / 1935 Title Cards**, and the **Global Celluloid Post Layer** have been rebuilt from scratch as hand-inked 1930s rubber-hose raster animation frames drawn on twos (16f run stride, 18f squash-smear-snap dash, cycling 4-shape muzzle flashes, wind-up-to-strike boss attacks, 3-layer painted gouache environments, subtle animated film grain & vignette), verified in real Headless Chrome against live production (see `docs/overhaul/`).
+
+### 60-Second Verification Checklist (`https://sonnys-shining.vercel.app/play`)
+
+1. **Confirm live build stamp (5s):** Open `https://sonnys-shining.vercel.app/play` and look at the **bottom-left corner of the Title screen** — verify `build <commit-sha>` matches `https://sonnys-shining.vercel.app/game/version.json` (`PENDING_LIVE_SHA`).
+2. **Instant Art & Timing Showcase (15s):** Open `https://sonnys-shining.vercel.app/play?gallery=1` (runtime-only, never touches your save). Press `← / →` across all 3 pages to see every Sonny pose/clip, Boss Bertie's animations (cutouts 100% gone), Waitresses, Patrons/Dancers/Jazz Trio, Props, Shared FX, and 1935 Title Cards over the painted Boss Arena. Press `SPACE` to pause, `.` to single-step individual 60 Hz ticks (confirming every cel holds for 2 frames), and `G` to toggle film grain.
+3. **Level 1 Room Run, Dash Smear & Combat (20s):** Start **Level 1 (Bertie's Bustling Bubbles)**:
+   - Look at the **3-layer painted speakeasy backdrop**: painted back bar & `"HAPPY 1935"` neon windows, live ticking clock hands on the painted wall clock, painted checkered floor, animated seated animal patrons, swaying dancing couples, jazz band, silhouetted dark foreground corners with parallax, and drifting smoke wisps.
+   - Run left/right (`A/D` or arrows): Sonny plays a **16-frame hand-inked rubber-hose run stride on twos** with body bob, footstep dust puffs, and flying ears/towel — zero vector shapes.
+   - Press Dodge (`Shift` / `Space` / `L`): watch the **anticipation crouch → 2 horizontal stretch-smear frames → hollow white O-ring dash dust puff → crisp snap-back**.
+   - Punch (`J` light / `K` heavy bowling swing) and Towel Catch (`I` / `E`): look for hand-inked **hit starbursts**, **vibrant hot-pink perfect-parry bursts**, **multi-frame enemy death explosions**, and **cycling 4-shape muzzle flashes** when throwing back trays/bottles.
+4. **Boss Bertie & 1935 Title Cards (15s):** Fight Bertie (or continue at Bertie Boss):
+   - Watch the hand-lettered flickering **`"READY?"` → `"LAST CALL!"`** 1935 title cards over the painted true side-view arena.
+   - Watch Bertie's animated **arms-crossed idle → deep juggle wind-up → fast stretched throw**, **low slide-throw with floor dust**, **flushed crimson `"BERTIE'S STEAMED!"` recoil with pressurized steam clouds**, **dazed KO wobble**, **`"KNOCKOUT!"` title card**, and the hand-inked **upside-down trash-can fatality**.
+5. **Post Layer & Accessibility Toggle (5s):** Open **Settings** (`Esc` → Settings) and verify the subtle **film grain + vignette + gentle edge flicker** toggles cleanly via **`FILM GRAIN`**, and **`REDUCED FLASHING`** freezes all grain/flicker/card jitter to strictly 0 Hz static.
+
+### Still NOT Redrawn (Explicit Scope Boundary — copied from `docs/OVERHAUL_STATUS.md`)
+
+Sonny, Shared FX, HUD Plaque/HP Pips, 1935 Title Cards, and the Film Grain Post Layer already appear everywhere, **but the following stage-specific art is NOT DONE yet** and rolls out in the next thread:
+- **Levels 2–5** (Charlie's Alley, Desi's Penthouse, Tippi's Cabaret, Bessie's Ballroom): room backdrops, props, level-specific enemies, Bosses 2–5 (still static turnaround cutouts), and Fatalities 2–5.
+- **Stage 6 (The Midnight Chase):** overhead road/cars/Tow Truck sprites.
+- **Levels 7–9** (Harry's Chop-Shop, Ivy's Wharf, Kewpie's Yacht & Engine Room): room backdrops, props, level-specific enemies, Bosses 7–9 (still static cutouts), and Fatalities 7–9.
+- **Stage 10 (Below-Deck Labyrinth & Dawn Ending):** labyrinth room backdrops/props, Lucy sprites, Dawn deck painting (Sonny & mirror reflection already use new sprites).
+- **Title Hero / Intro Cutscene / World Map / Level Select Portraits:** still pre-overhaul art.
+
+---
+
 This checklist captures every difficulty, game-feel, audio-mix, and real-device ergonomics item that requires **Michael's hands-on playtest** before the Christmas Release Candidate (`Phase 3 Part 2`). No balance constants were guessed or altered in Phase 3 Part 1; all current numbers are listed below with exact source locations so any tweak you request can be applied surgically.
 
 ---

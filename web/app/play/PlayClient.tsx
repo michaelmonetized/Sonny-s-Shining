@@ -69,14 +69,17 @@ export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: str
   }, [ui.scene, ui.paused, ui.panel, releaseAllTouch]);
 
   useEffect(() => {
-    // Hydrate touch preset & fullscreen capability strictly inside useEffect (zero SSR mismatch)
-    try {
-      const saved = window.sessionStorage.getItem(PAD_STORAGE_KEY);
-      if (saved === "std" || saved === "compact" || saved === "highvis") {
-        setPadPreset(saved);
+    // Hydrate touch preset & fullscreen capability strictly inside useEffect (zero SSR mismatch; zero storage access in ?gallery=1!)
+    const isGalleryParam = new URLSearchParams(window.location.search).get("gallery") === "1";
+    if (!isGalleryParam) {
+      try {
+        const saved = window.sessionStorage.getItem(PAD_STORAGE_KEY);
+        if (saved === "std" || saved === "compact" || saved === "highvis") {
+          setPadPreset(saved);
+        }
+      } catch {
+        /* ignore Safari Private Mode / restricted WebViews */
       }
-    } catch {
-      /* ignore Safari Private Mode / restricted WebViews */
     }
     const fsSupported =
       typeof document !== "undefined" &&
@@ -114,6 +117,9 @@ export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: str
     const seed = Number.isFinite(parsedSeed) ? Math.floor(parsedSeed) : undefined;
     const initialStage = findStageByQuery(params.get("level"))?.id ?? null;
     const unlockAll = params.get("unlock") === "all";
+    const gallery = params.get("gallery") === "1";
+    const rawStrip = params.get("strip");
+    const galleryStrip = rawStrip === "run" || rawStrip === "dash" ? rawStrip : null;
 
     void (async () => {
       try {
@@ -133,6 +139,8 @@ export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: str
           seed,
           initialStage,
           unlockAll,
+          gallery,
+          galleryStrip,
           onUiState: (next) => {
             if (!disposed) setUi(next);
           },

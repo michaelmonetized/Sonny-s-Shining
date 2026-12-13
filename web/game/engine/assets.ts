@@ -15,17 +15,11 @@ export const SHARED_ASSETS = [
 /** Per-stage lazy-loaded bundles: Phase 2 cutouts only download when that stage is entered/prefetched. */
 export const STAGE_ASSETS = {
   bertie: [
-    "wall-room.jpg",
-    "wall-barfront.png",
-    "bertie-juggle.png",
-    "bertie-crossed.png",
-    "bertie-ears.png",
     "prop-bottle.png",
     "prop-shaker.png",
     "prop-martini.png",
     "letter-berties.png",
     "letter-bertie.png",
-    "ens-waitresses.png",
   ],
   charlie: ["charlie-a.png", "charlie-b.png", "letter-charlie.png", "ens-kitchen.png", "prop-pan.png"],
   desi: ["desi-a.png", "desi-b.png", "letter-desi.png", "ens-tenants.png"],

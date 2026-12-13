@@ -176,6 +176,7 @@ export function settingsItems(g: GameState): string[] {
     `VOLUME: ${Math.round(s.volume * 10)}`,
     `SCREEN SHAKE: ${s.shake > 0 ? "ON" : "OFF"}`,
     `REDUCED FLASHING: ${s.reducedFlashing ? "ON" : "OFF"}`,
+    `FILM GRAIN: ${s.filmGrain ? "ON" : "OFF"}`,
     "BACK",
   ];
 }
@@ -328,6 +329,9 @@ function settingsSelect(g: GameState, input: InputFrame) {
       break;
     case 3:
       s.reducedFlashing = !s.reducedFlashing;
+      break;
+    case 4:
+      s.filmGrain = !s.filmGrain;
       break;
   }
   g.saveDirty = true;
