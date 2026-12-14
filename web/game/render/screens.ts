@@ -239,23 +239,23 @@ export function drawLevelSelect(
   const hasUi = Boolean(overhaul?.["shell-ui"]);
 
   CAMPAIGN.forEach((st, i) => {
-    const yy = 204 + i * 74;
+    const yy = 216 + i * 71;
     const unlocked = isStageUnlocked(g, i);
     const cleared = g.save.clearedStages.includes(st.id);
     const selected = i === g.menu;
     if (selected) {
-      flat(ctx, (c) => c.roundRect(100, yy - 46, 1112, 62, 10), unlocked ? "#6e2430" : "#5e5650");
+      flat(ctx, (c) => c.roundRect(122, yy - 42, 1068, 58, 10), unlocked ? "#6e2430" : "#5e5650");
     }
     const fg = selected ? "#f3e6c8" : unlocked ? INK : "#6a6258";
     const prefix = `${String(i + 1).padStart(2, "0")}. `;
-    text(ctx, `${prefix}${st.title}`, 132, yy, 34, F.hand, { color: fg, maxWidth: 770 });
+    text(ctx, `${prefix}${st.title}`, 148, yy, 33, F.hand, { color: fg, maxWidth: 740 });
 
     // Explicit text + icon status (never color alone!)
     if (!unlocked) {
-      const lx = 1018;
+      const lx = 1004;
       if (hasUi) {
-        drawOverhaulFrame(ctx, overhaul, "shell-ui", "ui_padlock", lx + 10, yy - 14, {
-          height: 36,
+        drawOverhaulFrame(ctx, overhaul, "shell-ui", "ui_padlock", lx + 10, yy - 13, {
+          height: 34,
           allowMirror: false,
         });
       } else {
@@ -268,10 +268,10 @@ export function drawLevelSelect(
         ctx.stroke();
         ctx.restore();
       }
-      text(ctx, "LOCKED", 1192, yy, 30, F.hand, { align: "right", color: fg });
+      text(ctx, "LOCKED", 1172, yy, 29, F.hand, { align: "right", color: fg });
     } else {
       const tag = cleared ? `CLEARED · ${st.clock}` : st.clock;
-      text(ctx, tag, 1192, yy, 30, F.hand, { align: "right", color: selected ? "#f2c14e" : "#6e2430" });
+      text(ctx, tag, 1172, yy, 29, F.hand, { align: "right", color: selected ? "#f2c14e" : "#6e2430" });
     }
   });
 

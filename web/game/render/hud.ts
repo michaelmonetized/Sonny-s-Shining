@@ -97,7 +97,45 @@ export function panel(ctx: Ctx, x: number, y: number, w: number, h: number, fill
   const hudImg = overhaul?.["hud-cards"];
   const pf = OVERHAUL_FRAMES["hud-cards"]?.hud_plaque;
   if (hudImg && pf) {
-    ctx.drawImage(hudImg, pf.x, pf.y, pf.w, pf.h, x - 10, y - 8, w + 20, h + 16);
+    // 9-slice hud_plaque (386x220; ornate corners sit cleanly within 86x74px from each corner,
+    // leaving straight double-gold border rails and uniform parchment interior in the middle).
+    const dx = Math.round(x - 10);
+    const dy = Math.round(y - 8);
+    const dw = Math.round(w + 20);
+    const dh = Math.round(h + 16);
+    const sL = 86;
+    const sR = 86;
+    const sT = 74;
+    const sB = 74;
+    const sCW = pf.w - sL - sR;
+    const sCH = pf.h - sT - sB;
+    if (sCW > 0 && sCH > 0) {
+      const dcH = Math.min(46, Math.max(16, Math.floor(dh * 0.34)));
+      const dcW = Math.min(Math.round(dcH * (sL / sT)), Math.floor(dw * 0.34));
+      const dCW = Math.max(0, dw - dcW * 2);
+      const dCH = Math.max(0, dh - dcH * 2);
+      // Center fill (+1px seam overlap so fractional DPR scaling never shows hairlines)
+      if (dCW > 0 && dCH > 0) {
+        ctx.drawImage(hudImg, pf.x + sL, pf.y + sT, sCW, sCH, dx + dcW - 1, dy + dcH - 1, dCW + 2, dCH + 2);
+      }
+      // Top & bottom straight rails
+      if (dCW > 0) {
+        ctx.drawImage(hudImg, pf.x + sL, pf.y, sCW, sT, dx + dcW - 1, dy, dCW + 2, dcH);
+        ctx.drawImage(hudImg, pf.x + sL, pf.y + pf.h - sB, sCW, sB, dx + dcW - 1, dy + dh - dcH, dCW + 2, dcH);
+      }
+      // Left & right straight rails
+      if (dCH > 0) {
+        ctx.drawImage(hudImg, pf.x, pf.y + sT, sL, sCH, dx, dy + dcH - 1, dcW, dCH + 2);
+        ctx.drawImage(hudImg, pf.x + pf.w - sR, pf.y + sT, sR, sCH, dx + dw - dcW, dy + dcH - 1, dcW, dCH + 2);
+      }
+      // 4 fixed-proportion Art Deco corner flourishes on top
+      ctx.drawImage(hudImg, pf.x, pf.y, sL, sT, dx, dy, dcW, dcH);
+      ctx.drawImage(hudImg, pf.x + pf.w - sR, pf.y, sR, sT, dx + dw - dcW, dy, dcW, dcH);
+      ctx.drawImage(hudImg, pf.x, pf.y + pf.h - sB, sL, sB, dx, dy + dh - dcH, dcW, dcH);
+      ctx.drawImage(hudImg, pf.x + pf.w - sR, pf.y + pf.h - sB, sR, sB, dx + dw - dcW, dy + dh - dcH, dcW, dcH);
+    } else {
+      ctx.drawImage(hudImg, pf.x, pf.y, pf.w, pf.h, dx, dy, dw, dh);
+    }
     return;
   }
   inked(

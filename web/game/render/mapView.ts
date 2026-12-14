@@ -177,8 +177,12 @@ export function drawMap(
   });
 
   panel(ctx, 260, 888, 1400, 152, PARCHMENT.light, overhaul);
-  text(ctx, `NEXT STOP: ${cur.title}`, 960, 946, 52, F.display, { align: "center", color: "#6e2430" });
-  text(ctx, cur.introSub, 960, 992, 28, F.hand, { align: "center" });
+  text(ctx, `NEXT STOP: ${cur.title}`, 960, 946, 50, F.display, {
+    align: "center",
+    color: "#6e2430",
+    maxWidth: 1260,
+  });
+  text(ctx, cur.introSub, 960, 992, 28, F.hand, { align: "center", maxWidth: 1280 });
   if (g.sf > 30) {
     text(ctx, `[${label("confirm")}] ENTER   ·   [${label("back")}] TITLE`, 960, 1028, 28, F.hand, {
       align: "center",

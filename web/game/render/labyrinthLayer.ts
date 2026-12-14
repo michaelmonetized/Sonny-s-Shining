@@ -332,16 +332,20 @@ export function drawDawnEndingScene(
   const by = 646 - sail * 66 + bob;
   const bs = 1 - sail * 0.6;
 
-  // Soft ocean wake trailing behind outboard motor (left of boat)
+  // Soft ocean waterline shadow + V-wake trailing directly behind the hull & outboard motor
   ctx.save();
-  ctx.globalAlpha = 0.42 * (1 - sail * 0.45);
-  ctx.strokeStyle = "#f6ebd0";
-  ctx.lineWidth = Math.max(1.5, 4 * bs);
+  ctx.fillStyle = "rgba(22, 34, 48, 0.34)";
   ctx.beginPath();
-  ctx.moveTo(bx - 64 * bs, by + 16 * bs);
-  ctx.lineTo(bx - 195 * bs, by + 28 * bs);
-  ctx.moveTo(bx - 56 * bs, by + 24 * bs);
-  ctx.lineTo(bx - 165 * bs, by + 44 * bs);
+  ctx.ellipse(bx - 4 * bs, by - 4 * bs, 74 * bs, 12 * bs, -0.08, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 0.56 * (1 - sail * 0.38);
+  ctx.strokeStyle = "#f9f0d8";
+  ctx.lineWidth = Math.max(1.5, 3.8 * bs);
+  ctx.beginPath();
+  ctx.moveTo(bx - 68 * bs, by - 4 * bs);
+  ctx.lineTo(bx - 210 * bs, by + 10 * bs);
+  ctx.moveTo(bx - 64 * bs, by - 9 * bs);
+  ctx.lineTo(bx - 185 * bs, by - 14 * bs);
   ctx.stroke();
   ctx.restore();
 
@@ -362,6 +366,16 @@ export function drawDawnEndingScene(
       });
       ctx.restore();
     }
+    // Delicate translucent water-ripple sheen across the keel waterline so the hull sits nestled in the bay
+    ctx.save();
+    ctx.globalAlpha = 0.52 * (1 - sail * 0.35);
+    ctx.strokeStyle = "#f9eed2";
+    ctx.lineWidth = Math.max(1.2, 2.8 * bs);
+    ctx.beginPath();
+    ctx.moveTo(bx - 60 * bs, by - 1 * bs);
+    ctx.quadraticCurveTo(bx + 8 * bs, by + 2 * bs, bx + 62 * bs, by - 12 * bs);
+    ctx.stroke();
+    ctx.restore();
   }
 
   // 4. Full-bleed edge-to-edge varnished teak & brass yacht stern deck railing (ocean shines cleanly between balusters!)
@@ -376,8 +390,8 @@ export function drawDawnEndingScene(
   // 5. Sonny standing alone at the stern railing — static rear pose `sonny_idle_back_0` (NEVER grinning `sonny_idle_back_1`!)
   if (O?.["sonny-b"]) {
     const breath = reducedFlashing ? 1 : 1 + Math.sin(animTick * 0.04) * 0.008;
-    drawOverhaulFrame(ctx, O, "sonny-b", "sonny_idle_back_0", 520, 1120, {
-      height: 430,
+    drawOverhaulFrame(ctx, O, "sonny-b", "sonny_idle_back_0", 520, 1072, {
+      height: 398,
       scaleY: breath,
       allowMirror: false,
     });
