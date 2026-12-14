@@ -1,5 +1,28 @@
 # Sonny's Shining — Human Playtest & Feel Tuning Checklist
 
+## 2026-12-14 (Pass 2): Rebuilt Sonny Run/Front-Walk/Dash Art, Transitions, Touch Hysteresis & Stale-Tab Auto-Update
+
+### How to Force a Fresh Load on Your iPhone (One-Time Setup)
+Because Safari keeps an already-open SPA tab (or Home-Screen web app) running its old JS bundle until reloaded—and older tabs didn't have the new version detector yet—do this once:
+1. **Close** the existing `sonnys-shining.vercel.app` Safari tab completely (swipe it away in the tab switcher; if using a Home-Screen icon, force-quit it from the iOS App Switcher).
+2. Open a fresh tab to **`https://sonnys-shining.vercel.app/play`** (or jump straight into Bertie's boss fight at **`https://sonnys-shining.vercel.app/play?level=bertie&boss=1`**).
+3. Check the new enlarged **top-left `BUILD` pill badge** on the Title screen (and Pause screen) — it must show the latest commit SHA matching `https://sonnys-shining.vercel.app/game/version.json`.
+4. **Going forward:** Whenever a new build ships while a tab is open or restored from iOS Safari bfcache, the game automatically detects the mismatch against `/game/version.json`, shows a gold **"NEW VERSION AVAILABLE — TAP TO RELOAD"** banner on the Title and Pause screens, and safely auto-reloads on Title/Pause (never mid-fight; tapping Resume cancels the Pause countdown).
+
+### What Changed in Sonny's Run, Walk, Idle & Dash Art
+- **Side Run (`sonny_run_side` — Rooms & Bosses, Left/Right):** Replaced the mismatched narrow upright poses (`run_2`/`run_6`, 195–203 px wide) that alternated every 2 ticks against stretched strides (280–316 px, 1.62× strobing) with a cohesive forward-leaning 8-cel hand-inked stride cycle (max consecutive width jump **1.15×**, CoM shift **5.3 px**, feet locked on baseline).
+- **Walking Down / Toward Camera (`sonny_walk_front`) & Front Idle (`sonny_idle_front`):** Replaced the 3/4 sideways right-facing walk frames with a **true straight-on frontal walk cycle** matching Sonny's frontal idle stance (forward `"Sonny"` pocket script, 1.06× width smoothness, 1.02× idle↔walk seam), and removed the jarring sudden crouch (`idle_front_1`) from frontal idle.
+- **Side Idle Breathe & Smooth Start / Stop / Turn Transitions:** Added a subtle 2-frame side-idle breathe (`sonny_idle_side_1`) plus dedicated 4-tick hand-inked transitions for idle-to-run push-off (`sonny_run_start`), run-to-idle heel-brake settle (`sonny_run_stop`), and Left↔Right turn-around pivot (`sonny_turn_side`).
+- **Dash (`sonny_dodge_side`):** Replaced the 30 Hz alternating off-model scarf / pink-ghosting smears (3.04× width jump) with a clean monotonic 18-tick on-model lunge arc (`1.26×` max width jump, zero scarf flash).
+- **Touch Thumbstick & Input Anti-Flap:** Added spatial radial deadzone hysteresis on the virtual stick, eliminated analog/digital sector jumps, added parallel locomotion grace & temporal facing debounce, fixed Boss wall pushback flipping idle Sonny left, and enforced a fixed-60 Hz `>= 2`-tick minimum locomotion cel duration (`0` `<2`-tick locomotion cels and `0` idle flashes across rapid L↔R thumbstick flicks at both 60 Hz and 120 Hz).
+
+### What to Watch For on Your iPhone (120 Hz OLED)
+- **Top-left `BUILD` badge:** Clearly readable on the Start Gate, Title screen, and Pause screen without colliding with the virtual stick or utility buttons.
+- **Room Down & Up (`/play?level=bertie` or `?level=ivy`):** Walking straight down toward the camera now stays straight-on frontal with zero sideways snap; stopping settles cleanly into upright frontal idle.
+- **Room Left/Right & Boss Fight (`/play?level=bertie&boss=1`):** Smooth forward-leaning sprint with zero upright/stretched strobing; rapid thumbstick Left↔Right flicks pivot cleanly through `turn_side` with zero 1-tick idle or wrong-direction flashes; stopping from a left run brakes left before settling; dodging plays a smooth lunge arc with zero flying-scarf flicker.
+
+---
+
 ## 2026-12-14: Fixed Sonny's Walking, Running, Dashing & 120 Hz Sprite Flashing
 
 **Answering your playtest note:** Good eyes — your iPhone's 120 Hz ProMotion OLED wasn't hallucinating a missing frame; there were **8 real sprite-stack, pivot, cadence, and state-flapping bugs** baked into Sonny's locomotion animations across every direction and mode, made razor-sharp by 120 Hz zero-blur display timing.

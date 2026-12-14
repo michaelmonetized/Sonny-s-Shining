@@ -132,7 +132,16 @@ export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: str
 
   // Stale-tab version monitor: checks /game/version.json (no-store) on startup, visibilitychange, pageshow(persisted), and online
   useEffect(() => {
-    if (isGalleryUi || isAutoplayUi || typeof fetch !== "function") return;
+    const params = new URLSearchParams(window.location.search);
+    if (
+      isGalleryUi ||
+      isAutoplayUi ||
+      params.get("gallery") === "1" ||
+      params.has("autoplay") ||
+      typeof fetch !== "function"
+    ) {
+      return;
+    }
     const monitor = new VersionMonitor({
       bundledSha: BUNDLED_BUILD_SHA,
       fetchFn: (input, init) => fetch(input, init),
@@ -166,7 +175,16 @@ export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: str
 
   // Safe auto-reload on gate/title (1.5s) or paused (2.5s, cancelled on Resume); NEVER mid-fight!
   useEffect(() => {
-    if (!updateInfo || isGalleryUi || isAutoplayUi) return;
+    const params = new URLSearchParams(window.location.search);
+    if (
+      !updateInfo ||
+      isGalleryUi ||
+      isAutoplayUi ||
+      params.get("gallery") === "1" ||
+      params.has("autoplay")
+    ) {
+      return;
+    }
     const delay = autoReloadDelayMs(ui);
     if (delay === null) return;
     const storage = getSafeSessionStorage();
@@ -352,7 +370,7 @@ export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: str
     }
   };
 
-  const showUpdateBanner = Boolean(updateInfo && !isGalleryUi && shouldShowUpdateBanner(ui));
+  const showUpdateBanner = Boolean(updateInfo && !isGalleryUi && !isAutoplayUi && shouldShowUpdateBanner(ui));
   const triggerManualReload = () => {
     if (!updateInfo) return;
     window.location.replace(buildReloadUrl(window.location.href, updateInfo.latestSha));

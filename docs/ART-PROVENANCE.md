@@ -42,7 +42,7 @@ This document records the exact source, generation pipeline, reference plates, a
 | `sonny_rows23_colored` | `_overhaul-raw/sheet-ink/sonny-rows23-ink-grid.png` + `sonny-color-turnaround.jpeg` | OpenRouter `google/gemini-3-pro-image-preview` | `#FF00FF` | Colorized original 4f rear walk, 3f sheet run, & 5f heavy bowling swing |
 | `sonny_run_side_8` | `sonny-color-turnaround.jpeg` + `sonny-animation-sheet.jpeg` | OpenRouter `google/gemini-3-pro-image-preview` | `#FF00FF` | Sonny 8-pose side run stride (16f on twos) |
 | `sonny_dash_combat_side` | `sonny-color-turnaround.jpeg` | OpenRouter `google/gemini-3-pro-image-preview` | `#FF00FF` | Sonny dash crouch/snap-back, 2f side light punch, side towel, side shoot/throw |
-| `sonny_dash_smear_and_muzzle` | `sonny-color-turnaround.jpeg` | OpenRouter `google/gemini-3-pro-image-preview` | `#FF00FF` | Sonny 2× wide horizontal dash smears, 4th muzzle flash starburst, martini HUD pip |
+| `sonny_dash_smear_and_muzzle` | `sonny-color-turnaround.jpeg` | OpenRouter `google/gemini-3-pro-image-preview` | `#FF00FF` | 4th muzzle flash starburst (`fx_muzzle_2`) & martini HUD pip (2× dash smears retired in v2 pass in favor of on-model `sonny_dash_combat_side` lunge frames) |
 | `sonny_front_actions` | `sonny-color-turnaround.jpeg` | OpenRouter `google/gemini-3-pro-image-preview` | `#FF00FF` | Sonny front punch windup/strike, front/back towel catch & hold, front heavy, hurt, back punch |
 | `sonny_boss_reactions` | `sonny-color-turnaround.jpeg` | OpenRouter `google/gemini-3-pro-image-preview` | `#FF00FF` | Sonny boss crouch/block, jump takeoff, apex curl, landing squash, side/back idles, hurt, KO |
 | `bertie_idle_windup` | `bertie-turnaround.jpeg` + `bertie_attacks_reactions.png` (1 re-roll) | OpenRouter `google/gemini-3-pro-image-preview` | `#FF00FF` | Bertie 4f arms-crossed idle/taunt + 4f juggle wind-up |
@@ -236,4 +236,4 @@ All **68 shipped WebP files** (driving **204 deterministic clips**) are generate
 | `ivy` (Level 8) | 2.87 MB | 0.34 MB | **3.21 MB** | 70.0 MB | PASS (`< 6 MB` / `< 128 MB`) |
 | `kewpie` (Level 9) | 2.96 MB | 0.35 MB | **3.30 MB** | 72.1 MB | PASS (`< 6 MB` / `< 128 MB`) |
 | `labyrinth` (Stage 10) | 2.49 MB | 0.34 MB | **2.83 MB** | 68.1 MB | PASS (`< 6 MB` / `< 128 MB`) |
-| **All 10 Stages + Shell CDN Total** | **8.77 MB** (68 WebPs) | — | — | **Worst 2-stage LRU pair (`bertie+bessie`): 105.9 MB** | **22.1 MB RGBA headroom** |
+| **All 10 Stages + Shell CDN Total** | **8.69 MB** (68 WebPs) | — | — | **Worst 2-stage LRU pair (`bertie+bessie`): 105.9 MB** | **22.1 MB RGBA headroom** |
