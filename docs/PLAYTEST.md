@@ -1,5 +1,34 @@
 # Sonny's Shining — Human Playtest & Feel Tuning Checklist
 
+## 2026-12-14: Fixed Sonny's Walking, Running, Dashing & 120 Hz Sprite Flashing
+
+**Answering your playtest note:** Good eyes — your iPhone's 120 Hz ProMotion OLED wasn't hallucinating a missing frame; there were **8 real sprite-stack, pivot, cadence, and state-flapping bugs** baked into Sonny's locomotion animations across every direction and mode, made razor-sharp by 120 Hz zero-blur display timing.
+
+### Root Causes Found
+1. **Side Idle (`sonny_idle_side`):** Looped a crouched dash anticipation pose (`sonny_dash_0`) and an angry punch wind-up (`sonny_punch_wind`) into standing idle — flashing dash/punch poses whenever Sonny stopped or reversed direction.
+2. **Side Run (`sonny_run_side` — Left/Right in Rooms & Boss Fight):** Included a broken limp-arms flat-footed squat (`sonny_run_5`) and a flat-footed crouch (`sonny_run_1`, 40 px shorter), AND its foot-based `pivotX` swung **51 px horizontally** between extended stride and passing poses (teleporting Sonny's torso/head back and forth on every step, and ~90 px on left/right turns).
+3. **Walking Down/Front (`sonny_walk_front`):** `sonny_walk_front_1` was a **180° opposite-facing (left) crouched sprint pose** spliced between upright right-facing walk frames, plus an uneven repeating second half.
+4. **Walking Up/Back (`sonny_walk_back` & `sonny_idle_back`):** `sonny_walk_back_3` was a 3/4 profile turnaround that snapped Sonny's head 90° right every 12 frames, and `sonny_idle_back` whipped his head 180° over his shoulder twice a second when stopping.
+5. **Dashing (`sonny_dodge_side`):** `sonny_dash_1` vs `sonny_dash_2` had an **89 px head/body pivot mismatch** (oscillating Sonny back and forth every 2 frames during smears), and a front-facing frog-squat (`sonny_land`) was spliced onto the end of horizontal dashes.
+6. **Boss Stride Cadence & Moonwalking:** Boss speed (`7.5 px/f × 0.18 = 1.35 ticks/f`) skipped integer ticks so every odd run frame flashed for **1 single 60 Hz frame** (16.7 ms), post-dodge decay oversped `walkT`, and moving left away from a boss kept Sonny facing right (moonwalking).
+7. **Direction-Reversal & Dodge-End Flapping:** Crossing zero velocity during Left↔Right or Up↔Down reversals (and on dodge/hurt/jump-land exit) dropped `state` to `"idle"` for **1 single frame**, flashing `sonny_punch_wind` / `sonny_dash_0` mid-run; analog thumbsticks near diagonals also lacked facing hysteresis.
+8. **120 Hz & Pause Screen Shake:** `drawGame()` called `Math.random()` for screen shake per `requestAnimationFrame` callback (120 Hz jitter & continuous shake on pause), invuln blink ran on raw `time` instead of `animTick`, and `landSquash` skipped tick 0.
+
+### What Was Fixed
+- Cleaned every Sonny locomotion clip (`sonny_idle_side`, `sonny_idle_back`, `sonny_walk_front`, `sonny_walk_back`, `sonny_run_side`, `sonny_dodge_side`) using only verified existing hand-inked sprites in smooth order (zero foreign/broken poses; zero new art needed).
+- Re-anchored Sonny's locomotion pivots to his upper-torso centroid (`torsoSole`) and nose-locked `sonny_dash_1`/`sonny_dash_2` (`0 px` smear oscillation) while leaving combat/KO/fatality anchors untouched.
+- Normalized stride cadence per mode speed (`5.4` Room/Labyrinth, `7.5` Boss) with clamped `walkT`, added move-intent + hysteresis across Room/Boss/Labyrinth and diagonal `facingFor` hysteresis, made Sonny face left cleanly when running/dashing away in Boss fights, and locked screen shake + invuln blink strictly to fixed 60 Hz `animTick` / `stepFx`.
+- Added automated WebP pixel/anchor/purity/anti-flap/60 Hz-vs-120 Hz unit tests (`web/game/tests/sonnyAnim.test.ts`) and 14 real Headless Chrome CDP before/after strips (`docs/overhaul/sonny-strip-before-after-*.png`).
+
+### How to Check It on Your iPhone (120 Hz OLED)
+1. Open **`https://sonnys-shining.vercel.app/play?level=charlie`** (or `?level=bertie`), hard-refresh once so the new build loads, and check all four directions with the virtual thumbstick:
+   - **Left & Right:** Smooth, level head-and-torso stride with zero flat-footed squat flashes, zero horizontal jumping, and zero angry punch/dash pose on stop or sudden Left↔Right reversal.
+   - **Up (Back) & Down (Front):** Walking up stays cleanly facing away (no snout flashing right, no 180° shoulder-whip on stop); walking down stays upright in one direction (no crouched left-flip).
+   - **Dodge / Dash:** Crisp anticipation → steady horizontal smear with zero left-right shudder → clean braking tuck (no front-facing frog-squat or 1-frame flash into run/idle).
+2. Enter **Boss Fight** (`CONTINUE: BERTIE'S BOSS` or `/play?unlock=all`): run toward (right) and away (left) from Bertie, flick Left↔Right rapidly, stop, jump/land, and dash — Sonny turns cleanly left when running away, turns right to face Bertie on stop/block/towel/attack, and plays rock-steady drawn-on-twos cels identical at 60 Hz and 120 Hz.
+
+---
+
 ## 2026-12-14: Fair Health & Street Fighter Versus HUD in Boss-Fight Mode
 
 **Answering your playtest note:** You're right—Sonny previously fought every boss with his 18 HP lead-up pool (`3 pips × 6`) against 240–340 HP bosses (over 13× smaller on Bertie alone), dying in 3–5 hits while bosses took 15–21 hits to KO.
