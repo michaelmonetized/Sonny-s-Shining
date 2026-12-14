@@ -5,6 +5,7 @@
 import { emit } from "../core/events";
 import { approach, clamp } from "../core/math";
 import { randRange } from "../core/rng";
+import { bossAttackDamage } from "../data/difficulty";
 import { PROJECTILES } from "../data/projectiles";
 import type { BossDef, PatternId, ProjKind } from "../data/types";
 import type { BossCtx, BossProj, BossState } from "./boss";
@@ -37,8 +38,9 @@ function safeSpawnX(bossX: number, playerX: number, speed: number, dir: 1 | -1):
   return clamp(Math.min(desired, playerX - minDist), STAGE_MIN_X + 80, STAGE_W - 260);
 }
 
-function spawn(s: BossState, p: Omit<BossProj, "id" | "grace" | "spin">) {
-  s.projectiles.push({ ...p, id: s.nextId++, grace: -1, spin: 0 });
+function spawn(ctx: BossCtx, s: BossState, p: Omit<BossProj, "id" | "grace" | "spin">) {
+  const dmg = p.owner === "boss" ? bossAttackDamage(p.dmg, ctx.def.hp) : p.dmg;
+  s.projectiles.push({ ...p, dmg, id: s.nextId++, grace: -1, spin: 0 });
 }
 
 export function stepActivePattern(ctx: BossCtx, s: BossState) {
@@ -66,7 +68,7 @@ export function stepActivePattern(ctx: BossCtx, s: BossState) {
         const y0 = 400;
         const tx = clamp(p.x + randRange(ctx.rng, -60, 60), STAGE_MIN_X + 40, b.x - 180);
         const spec = PROJECTILES[cfg.projKind];
-        spawn(s, {
+        spawn(ctx, s, {
           kind: cfg.projKind,
           owner: "boss",
           x: x0,
@@ -100,7 +102,7 @@ export function stepActivePattern(ctx: BossCtx, s: BossState) {
       if (b.spawned === 0) {
         const spec = PROJECTILES[cfg.projKind];
         const sx = safeSpawnX(b.x, p.x, cfg.speed, dir);
-        spawn(s, {
+        spawn(ctx, s, {
           kind: cfg.projKind,
           owner: "boss",
           x: sx,
@@ -137,7 +139,7 @@ export function stepActivePattern(ctx: BossCtx, s: BossState) {
         const kind: ProjKind = f.gold ? cfg.goldKind : cfg.projKind;
         const spec = PROJECTILES[kind];
         const sx = safeSpawnX(b.x, p.x, cfg.speed, dir);
-        spawn(s, {
+        spawn(ctx, s, {
           kind,
           owner: "boss",
           x: sx,
@@ -201,7 +203,7 @@ export function stepActivePattern(ctx: BossCtx, s: BossState) {
         b.x = approach(b.x, cfg.stopX, cfg.speed);
         if (cfg.dropKind && b.spawned === 0 && b.x < (def.startX + cfg.stopX) * 0.55) {
           const spec = PROJECTILES[cfg.dropKind];
-          spawn(s, {
+          spawn(ctx, s, {
             kind: cfg.dropKind,
             owner: "boss",
             x: b.x,
@@ -248,7 +250,7 @@ export function stepActivePattern(ctx: BossCtx, s: BossState) {
         // Rain target positions were computed during telegraph so ground warning rings match exact drops!
         const targets = b.rainTargets.length > 0 ? b.rainTargets : computeRainTargets(ctx, s, count);
         for (const tx of targets) {
-          spawn(s, {
+          spawn(ctx, s, {
             kind: cfg.projKind,
             owner: "boss",
             x: tx,
@@ -288,7 +290,7 @@ export function stepActivePattern(ctx: BossCtx, s: BossState) {
         const kind: ProjKind = isGold ? cfg.goldKind : cfg.projKind;
         const spec = PROJECTILES[kind];
         const sx = safeSpawnX(b.x, p.x, cfg.speed, dir);
-        spawn(s, {
+        spawn(ctx, s, {
           kind,
           owner: "boss",
           x: sx,
@@ -333,7 +335,7 @@ export function stepActivePattern(ctx: BossCtx, s: BossState) {
       if (b.spawned === 0 && b.pf >= Math.round(cfg.swingFrames * 0.45)) {
         const spec = PROJECTILES[cfg.projKind];
         const sx = safeSpawnX(b.x, p.x, cfg.projSpeed, dir);
-        spawn(s, {
+        spawn(ctx, s, {
           kind: cfg.projKind,
           owner: "boss",
           x: sx,

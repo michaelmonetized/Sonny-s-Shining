@@ -5,7 +5,7 @@ import { hashState } from "../core/math";
 import { ALL_BOSSES, getBoss } from "../data/bosses";
 import { BERTIE_BOSS } from "../data/bosses/bertie";
 import { CAMPAIGN } from "../data/campaign";
-import { JUMP_AIRTIME, JUMP_APEX, PLAYER_BOSS, PLAYER_ROOM, TOWEL } from "../data/difficulty";
+import { bossAttackDamage, JUMP_AIRTIME, JUMP_APEX, PLAYER_BOSS, PLAYER_ROOM, TOWEL } from "../data/difficulty";
 import { ENEMIES } from "../data/enemies";
 import { ALL_LEVELS, getLevel } from "../data/levels";
 import { BERTIE_LEVEL } from "../data/levels/bertie";
@@ -389,7 +389,7 @@ describe("all 8 bosses structural fairness, no-flip text & live avoidance", () =
       stepBoss(c, s, input({ pressed: press, held: press }));
       if (s.boss.pattern !== "fan") break;
     }
-    expect(hp0 - s.player.hp.hp).toBeLessThanOrEqual(PROJECTILES.glass.dmg);
+    expect(hp0 - s.player.hp.hp).toBeLessThanOrEqual(bossAttackDamage(PROJECTILES.gold.dmg, BERTIE_BOSS.hp));
   });
 
   test("live charge avoidance (Charlie): jumping over low hitbox takes 0 damage", () => {
@@ -447,12 +447,22 @@ describe("all 8 bosses structural fairness, no-flip text & live avoidance", () =
     s.boss.phase = "active";
     s.boss.pf = 0;
     const hp0 = s.player.hp.hp;
+    let sawHook = false;
     for (let i = 0; i < 220; i++) {
       // Crouch under pendulum hook & catch/dodge trailing wrench if needed
       stepBoss(c, s, input({ held: BTN.DOWN, my: 1 }));
+      if (s.boss.hookActive) {
+        sawHook = true;
+        expect(s.boss.hookY - 18).toBeGreaterThan(playerBox(s.player).y1);
+      }
       if (s.boss.pattern !== "hook") break;
     }
-    expect(s.player.hp.hp).toBeGreaterThanOrEqual(hp0 - PROJECTILES.wrench.dmg);
+    expect(sawHook).toBe(true);
+    const blockedWrench = Math.max(
+      1,
+      Math.round(bossAttackDamage(PROJECTILES.wrench.dmg, harry.hp) * PLAYER_BOSS.blockFactor),
+    );
+    expect(s.player.hp.hp).toBeGreaterThanOrEqual(hp0 - blockedWrench);
   });
 
   test("live rain fairness (all rain bosses): guaranteed gap <= 240px from Sonny & zero-gravity drops clear at y <= 0", () => {

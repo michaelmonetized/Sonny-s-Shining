@@ -1,6 +1,6 @@
 /** Shared HUD pieces: parchment panels, health segments, score, Ball Launcher meter, plate lettering. */
 import { BTN } from "../core/input";
-import { LAUNCHER } from "../data/difficulty";
+import { BOSS_HP_SEGMENTS, LAUNCHER } from "../data/difficulty";
 import type { Assets } from "../engine/assets";
 import type { OverhaulImages } from "../engine/overhaulAssets";
 import { resolveStep } from "../logic/fatality";
@@ -272,6 +272,7 @@ function tintCache(img: HTMLImageElement, color: string): HTMLCanvasElement | nu
 /**
  * Draw canonical plate hand-lettering with optional maxW clamp (prevents wide boss names
  * overlapping the boss HP bar) and crisp display-text fallback when an image isn't loaded.
+ * `x` is the anchor coordinate interpreted according to `align` ("left" | "center" | "right").
  */
 export function lettering(
   ctx: Ctx,
@@ -283,12 +284,18 @@ export function lettering(
   color?: string,
   maxW?: number,
   fallbackFont = "serif",
+  align: CanvasTextAlign = "left",
 ) {
   const img = A[`${id}.png`];
   if (!img) {
     const word = LETTER_FALLBACK[id];
     const sz = Math.min(h * 0.78, maxW ? (maxW / Math.max(1, word.length)) * 1.45 : h * 0.78);
-    text(ctx, word, x, y + h * 0.78, sz, fallbackFont, { color: color ?? INK });
+    text(ctx, word, x, y + h / 2, sz, fallbackFont, {
+      color: color ?? INK,
+      align,
+      baseline: "middle",
+      maxWidth: maxW,
+    });
     return maxW ?? sz * word.length * 0.6;
   }
   let w = (img.width / img.height) * h;
@@ -300,12 +307,13 @@ export function lettering(
     dh = h * s;
     dy = y + (h - dh) / 2;
   }
+  const dx = align === "right" ? x - w : align === "center" ? x - w / 2 : x;
   if (color) {
     const c = tintCache(img, color);
-    if (c) ctx.drawImage(c, x, dy, w, dh);
-    else ctx.drawImage(img, x, dy, w, dh);
+    if (c) ctx.drawImage(c, dx, dy, w, dh);
+    else ctx.drawImage(img, dx, dy, w, dh);
   } else {
-    ctx.drawImage(img, x, dy, w, dh);
+    ctx.drawImage(img, dx, dy, w, dh);
   }
   return w;
 }
@@ -368,6 +376,140 @@ export function playerHud(
       color: "#f2c14e",
       outline: 7,
       maxWidth: 396,
+    });
+  }
+}
+
+/**
+ * Draw a 7-segment boss-fight health bar.
+ * When `drainTowardRight` is true (Sonny on left), outer-left segments empty first and partial
+ * fills stay anchored on the right edge so the bar visibly drains toward the center "VS".
+ * When false (Boss on right), outer-right segments empty first and partial fills stay anchored
+ * on the left edge, draining leftward toward the center "VS".
+ */
+function drawVersusHealthBar(
+  ctx: Ctx,
+  hp: Health,
+  startX: number,
+  segY: number,
+  fillColor: string,
+  drainTowardRight: boolean,
+) {
+  const segs = BOSS_HP_SEGMENTS;
+  const maxHp = hp.max > 0 ? hp.max : 1;
+  const per = maxHp / segs;
+  for (let i = 0; i < segs; i++) {
+    const sx = startX + i * 82;
+    const k = drainTowardRight ? segs - 1 - i : i;
+    const f = hp.max > 0 ? Math.max(0, Math.min(1, (hp.hp - k * per) / per)) : 0;
+    ctx.fillStyle = "#2b2420";
+    ctx.beginPath();
+    ctx.roundRect(sx, segY, 74, 34, 8);
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    if (f > 0) {
+      const fillW = Math.min(68, Math.max(2, Math.round(68 * f)));
+      const fillX = drainTowardRight ? sx + 3 + (68 - fillW) : sx + 3;
+      ctx.fillStyle = fillColor;
+      ctx.beginPath();
+      ctx.roundRect(fillX, segY + 3, fillW, 28, Math.min(6, fillW / 2));
+      ctx.fill();
+      if (fillW > 10) {
+        ctx.fillStyle = "rgba(255,255,255,0.28)";
+        ctx.fillRect(fillX + 5, segY + 6, fillW - 10, 4);
+      }
+    }
+  }
+}
+
+/**
+ * Street Fighter-style versus HUD for boss fights (1920x1080):
+ * - Row 1 (y=20..100, mirrored around x=960): Sonny's 7-segment gold bar on left draining
+ *   toward center "VS", mirrored opposite the boss's 7-segment crimson/enraged bar on right.
+ * - Row 2 (y=120..176, strictly outside the centered FINISH HIM! panel [520..1400]):
+ *   Lives badge + optional Ball Launcher sub-plaque on left, Score + Combo on right.
+ */
+export function bossVersusHud(
+  ctx: Ctx,
+  A: Assets,
+  F: Fonts,
+  playerHp: Health,
+  bossHp: Health,
+  bossLetterId: LetterId,
+  bossEnraged: boolean,
+  lives: number,
+  score: ScoreState,
+  launcher?: LauncherState,
+  overhaul?: OverhaulImages,
+) {
+  // Row 1: Mirrored fighter health plaques (exact symmetry around x = 960)
+  panel(ctx, 24, 20, 790, 80, PARCHMENT.light, overhaul);
+  lettering(ctx, A, "letter-sonny", 120, 32, 56, undefined, 164, F.display, "center");
+  drawVersusHealthBar(ctx, playerHp, 216, 43, "#e0a83a", true);
+
+  text(ctx, "VS", 960, 60, 52, F.display, {
+    align: "center",
+    baseline: "middle",
+    color: "#f2c14e",
+    outline: 8,
+  });
+
+  panel(ctx, 1106, 20, 790, 80, PARCHMENT.light, overhaul);
+  drawVersusHealthBar(ctx, bossHp, 1138, 43, bossEnraged ? "#e8743b" : "#b8323a", false);
+  lettering(ctx, A, bossLetterId, 1800, 32, 56, undefined, 164, F.display, "center");
+
+  // Row 2 Left: Lives badge (visual [14..178]) + Launcher badge (visual [186..508], clear of FINISH HIM! [520..1400])
+  panel(ctx, 24, 120, 144, 56, PARCHMENT.light, overhaul);
+  text(ctx, `LIVES x${lives}`, 96, 157, 26, F.hand, { align: "center", maxWidth: 120 });
+
+  if (launcher?.unlocked) {
+    const ready = launcher.shots > 0;
+    panel(ctx, 196, 120, 302, 56, ready ? "#f6e5b8" : PARCHMENT.light, overhaul);
+    text(ctx, ready ? `READY [${label("special")}]` : "LAUNCHER", 210, 156, 22, F.hand, {
+      color: ready ? "#6e2430" : INK,
+      maxWidth: 144,
+    });
+    if (ready) {
+      for (let i = 0; i < LAUNCHER.shotsPerCharge; i++) {
+        const filled = i < launcher.shots;
+        const cx = 386 + i * 38;
+        inked(ctx, (c) => ellipsePath(c, cx, 148, 13, 13), filled ? "#1d1a1b" : "#cdb486", 3);
+        if (filled) {
+          ctx.fillStyle = "#f2c14e";
+          ctx.beginPath();
+          ctx.arc(cx - 3.5, 144.5, 2.5, 0, Math.PI * 2);
+          ctx.arc(cx + 3.5, 144.5, 2.5, 0, Math.PI * 2);
+          ctx.arc(cx, 150.5, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    } else {
+      const frac = Math.max(0, Math.min(1, launcher.charge / LAUNCHER.maxCharge));
+      inked(ctx, (c) => c.roundRect(360, 138, 124, 20, 6), "#2b2420", 3);
+      if (frac > 0) {
+        const fillW = Math.min(118, Math.max(2, Math.round(118 * frac)));
+        ctx.fillStyle = "#d6a13f";
+        ctx.beginPath();
+        ctx.roundRect(363, 141, fillW, 14, Math.min(4, fillW / 2));
+        ctx.fill();
+      }
+    }
+  }
+
+  // Row 2 Right: Score badge (visual [1510..1906], right-aligned with Boss bar) + Combo
+  panel(ctx, 1520, 120, 376, 56, PARCHMENT.light, overhaul);
+  text(ctx, `SCORE ${String(score.score).padStart(6, "0")}`, 1708, 160, 34, F.hand, {
+    align: "center",
+    maxWidth: 344,
+  });
+  if (score.combo >= 2) {
+    text(ctx, `${score.combo} HIT COMBO  x${multiplier(score).toFixed(1)}`, 1708, 224, 34, F.display, {
+      align: "center",
+      color: "#f2c14e",
+      outline: 7,
+      maxWidth: 376,
     });
   }
 }

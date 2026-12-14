@@ -301,7 +301,7 @@ export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: str
       <canvas ref={canvasRef} className="play-canvas" tabIndex={0} aria-label="Sonny's Shining game" />
       {touch && !isGalleryUi && (
         <div
-          className={`pad pad-preset-${padPreset}`}
+          className={`pad pad-preset-${padPreset}${ui.scene === "boss" ? " pad-boss" : ""}`}
           onContextMenu={(e) => e.preventDefault()}
         >
           <div

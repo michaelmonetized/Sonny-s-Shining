@@ -802,7 +802,7 @@ describe("Fixed-60Hz FX Trackers (syncFxFromState) & Sprite FX Cap", () => {
   test("animTick freezes during hitstop & pause, spawns muzzle flash only for Sonny throws, and caps fx.sprites", () => {
     const fx = createFx();
     const g = createGame(12345, defaultSave());
-    const bs = createBoss(getBoss("bertie"), createHealth());
+    const bs = createBoss(getBoss("bertie"));
     g.scene = "boss";
     g.play = { kind: "boss", state: bs };
 
@@ -856,7 +856,7 @@ describe("Fixed-60Hz FX Trackers (syncFxFromState) & Sprite FX Cap", () => {
       select: (b: ReturnType<typeof createBoss>["boss"]) => { clipId: string; mirror?: boolean },
       form = 0,
     ) => {
-      const b = createBoss(getBoss(bossId), createHealth()).boss;
+      const b = createBoss(getBoss(bossId)).boss;
       b.phase = "active";
       b.pattern = pattern;
       b.enraged = enraged;
@@ -922,7 +922,7 @@ describe("Fixed-60Hz FX Trackers (syncFxFromState) & Sprite FX Cap", () => {
     );
 
     // Harry hook wrench-release offset (`pf - 29` on pf=29..41) & un-mirrored charge retreat (`subPhase === 1`)
-    const hb = createBoss(getBoss("harry"), createHealth()).boss;
+    const hb = createBoss(getBoss("harry")).boss;
     hb.phase = "active";
     hb.pattern = "hook";
     hb.pf = 15;
@@ -941,7 +941,7 @@ describe("Fixed-60Hz FX Trackers (syncFxFromState) & Sprite FX Cap", () => {
     expect(selectHarryBossClip(hb, 26, 10, 0, false).mirror).toBe(false);
 
     // Ivy rain & swoop (safe mirror on swoop retreat)
-    const ib = createBoss(getBoss("ivy"), createHealth()).boss;
+    const ib = createBoss(getBoss("ivy")).boss;
     ib.phase = "active";
     ib.pattern = "rain";
     ib.pf = 10;
@@ -953,7 +953,7 @@ describe("Fixed-60Hz FX Trackers (syncFxFromState) & Sprite FX Cap", () => {
     expect(selectIvyBossClip(ib, 24, 10, 0, false)).toEqual({ clipId: "ivy_swoop_fly", tick: 39, mirror: true });
 
     // Kewpie transform priority even when `flash=8` and `enrageRecoil=10` fire simultaneously at 55% HP!
-    const kb = createBoss(getBoss("kewpie"), createHealth()).boss;
+    const kb = createBoss(getBoss("kewpie")).boss;
     kb.phase = "transform";
     kb.form = 1;
     kb.enraged = true;
@@ -1153,7 +1153,7 @@ describe("Interactive Gallery (8 Pages), Headless Stages 1-10 & Shell Smoke, Pol
 
         // BossCard scene
         g.scene = "bossCard";
-        const bs = createBoss(getBoss(st), createHealth());
+        const bs = createBoss(getBoss(st));
         g.play = { kind: "boss", state: bs };
         expect(() => drawGame(ctx, g, {}, fx, F, 45, new Set(), fakeOvl, "abc1234")).not.toThrow();
 

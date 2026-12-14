@@ -1,5 +1,40 @@
 # Sonny's Shining — Human Playtest & Feel Tuning Checklist
 
+## 2026-12-14: Fair Health & Street Fighter Versus HUD in Boss-Fight Mode
+
+**Answering your playtest note:** You're right—Sonny previously fought every boss with his 18 HP lead-up pool (`3 pips × 6`) against 240–340 HP bosses (over 13× smaller on Bertie alone), dying in 3–5 hits while bosses took 15–21 hits to KO.
+
+### What Changed
+1. **Lead-up rooms & Bonus Chase untouched:** Sonny still uses his **3 gold martini pips (`3 × 6 = 18 HP`)**, unchanged room damage (`DMG_MINOR = 2`, `DMG_MAJOR = 6`), unchanged hotdog/pie heals (`+3` / `+6`), unchanged lives (`3`), and unchanged lead-up HUD.
+2. **Boss-mode health parity (all 8 bosses + Kewpie Form 1 & Form 2):** Whenever a boss fight starts, Sonny switches to a boss-mode health pool whose max HP **equals that boss's max HP** (`240` vs Bertie up to `340` vs Kewpie).
+   - **Lead-up → Boss transition:** Finishing a lead-up room alive enters the boss fight at **full boss-mode HP** (`def.hp / def.hp`); the 18-point pip scale is never carried into boss mode.
+   - **Boss → Next Stage:** Beating a boss and advancing into the next stage (next room or Stage 6 Midnight Chase) cleanly restores Sonny's normal **3-pip (`18 / 18`)** lead-up health.
+   - **Retries, Continues, Pause Restart & Boss Checkpoints:** Dying in a boss fight with lives remaining (`down`), continuing from Game Over (3 fresh lives), picking `RESTART CHECKPOINT` from Pause, or loading a saved `CONTINUE: <BOSS> BOSS` checkpoint all start the rematch cleanly at **full parity HP (`def.hp / def.hp`)** against a full-HP boss.
+   - **Kewpie Form 1 → Form 2:** Kewpie uses one shared `340 HP` pool across both forms (clamping at `Math.ceil(340 × 0.55) = 188 / 340` for the 75-frame tuxedo-rip transform without healing). Sonny keeps his matching `340` max HP and current HP intact across the transform.
+3. **Street Fighter-style Versus HUD:** In boss mode, Sonny's 3-pip bar is replaced by a mirrored **7-segment gold health bar** across the top-left opposite the boss's **7-segment crimson/enraged bar** on the top-right, with `"VS"` centered between them and **both bars draining toward the center** as hits land. Lives (`LIVES x3`), Ball Launcher (when unlocked), Score, and Combo sit cleanly in Row 2 outside `FINISH HIM!`, leaving the arena floor and mobile touch controls unobstructed (on touch devices, the top-center utility buttons shift to bottom-center during boss fights).
+4. **Re-tuned Boss Damage (Boss Mode Only):** Boss attacks now scale via `bossAttackDamage(rawDmg, bossMaxHp) = Math.ceil((rawDmg × bossMaxHp) / 42)` (`7 segments × 6`), preserving the exact 1/3-segment (minor), 2/3-segment (medium), and 1-segment (major) visual grammar on Sonny's 7-segment bar while keeping Sonny's outgoing damage (returns, melee, Launcher), boss HP pools, and crouch-block (`1/3` damage) intact.
+
+### Boss HP Pools, Damage Numbers & Seeded Bot Results (10 Seeds / Boss)
+
+| Stage | Boss | Sonny & Boss HP | Old Dmg (Min/Med/Maj) | New Boss Dmg (Unblocked) | New Blocked (1/3) | Careful Bot Win (Before → After) | Idle Hits-to-KO (Before → After) |
+|-------|------|-----------------|-----------------------|--------------------------|-------------------|----------------------------------|----------------------------------|
+| 1 | **Bertie** | 240 vs 240 | 2 / 4 / 6 | **12 / 23 / 35** | 4 / 8 / 12 | 10/10 → 10/10 (100% HP) | 5.0 → **11.0** |
+| 2 | **Charlie** | 250 vs 250 | 2 / 4 / 6 | **12 / 24 / 36** | 4 / 8 / 12 | 10/10 → 10/10 (100% HP) | 5.0 → **15.0** |
+| 3 | **Desi** | 260 vs 260 | 2 / 4 / 6 | **13 / 25 / 38** | 4 / 8 / 13 | 10/10 → 10/10 (100% HP) | 5.0 → **16.2** |
+| 4 | **Tippi** | 260 vs 260 | 2 / 4 / 6 | **13 / 25 / 38** | 4 / 8 / 13 | 10/10 → 10/10 (100% HP) | 6.0 → **15.0** |
+| 5 | **Bessie** | 280 vs 280 | 2 / 4 / 6 | **14 / 27 / 40** | 5 / 9 / 13 | 10/10 → 10/10 (100% HP) | 5.0 → **11.0** |
+| 7 | **Harry** | 290 vs 290 | 2 / 4 / 6 | **14 / 28 / 42** | 5 / 9 / 14 | 10/10 → 10/10 (100% HP) | 4.0 → **9.0** |
+| 8 | **Ivy** | 300 vs 300 | 2 / 4 / 6 | **15 / 29 / 43** | 5 / 10 / 14 | 10/10 → 10/10 (100% HP) | 4.3 → **12.5** |
+| 9 | **Kewpie** (F1 & F2) | 340 vs 340 | 2 / 4 / 6 | **17 / 33 / 49** | 6 / 11 / 16 | 10/10 → 10/10 (100% HP) | 5.0 → **11.0** |
+
+### How to Check It (`https://sonnys-shining.vercel.app/play`)
+1. Open `/play?level=bertie` — confirm Sonny still has his **3 gold pips** during the speakeasy room lead-up.
+2. Reach Bertie's boss fight (or use `/play?unlock=all` → Level Select, or `CONTINUE: BERTIE'S BOSS`) — confirm the **mirrored 7-segment Street Fighter bars** across the top with `"VS"` in the center, and let a bottle or shaker hit Sonny to watch his gold bar drain **rightward toward the center** (while holding `S`/`↓` crouch-blocks for 1/3 damage).
+3. Check a later boss with the Ball Launcher unlocked (e.g. Bessie `/play?level=bessie` or Kewpie `/play?level=kewpie`) to confirm `LIVES x3` + `LAUNCHER` on Row 2 left and `SCORE` on Row 2 right stay completely clear of the health bars, arena, and `FINISH HIM!`.
+4. Visual before/after proof plates: `docs/overhaul/boss-health-before-after-bertie.png`, `docs/overhaul/boss-health-before-after-bessie.png`, `docs/overhaul/boss-health-before-after-kewpie.png`, and `docs/overhaul/boss-health-after-damaged-bertie.png`.
+
+---
+
 ## 2026-12-13: why you saw no change, and what is different now
 
 **Why `/play` looked unchanged on 2026-12-13:**  

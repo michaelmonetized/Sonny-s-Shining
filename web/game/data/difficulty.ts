@@ -1,12 +1,25 @@
 /** Tuning constants. All times are in 60 Hz frames; distances in world px. */
 export const HP_PER_SEGMENT = 6;
 export const HP_SEGMENTS = 3;
+/** Number of segments shown on both fighters' bars in Street Fighter boss-fight mode. */
+export const BOSS_HP_SEGMENTS = 7;
 export const DMG_MINOR = 2;
 export const DMG_MAJOR = 6;
 export const HEAL_HOTDOG = 3;
 export const HEAL_PIE = 6;
 export const START_LIVES = 3;
 export const HURT_IFRAMES = 60;
+
+/**
+ * Scale a raw lead-up damage tier (DMG_MINOR = 2, medium = 4, DMG_MAJOR = 6) onto Sonny's
+ * boss-mode health pool (`bossMaxHp`). Maps the 3-pip room grammar 1:1 onto the 7-segment
+ * boss bar (minor = 1/3 seg, medium = 2/3 seg, major = 1 full seg). Uses Math.ceil so every
+ * boss cleanly KOs on hit 7 for major attacks without leaving a 1-3 HP sliver.
+ */
+export function bossAttackDamage(rawDmg: number, bossMaxHp: number): number {
+  if (rawDmg <= 0) return 0;
+  return Math.max(1, Math.ceil((rawDmg * bossMaxHp) / (BOSS_HP_SEGMENTS * HP_PER_SEGMENT)));
+}
 
 export const TOWEL = {
   /** frames from press until the projectile reaches the catch radius */

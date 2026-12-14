@@ -13,7 +13,7 @@ import { drawCharlieBoss } from "./charlie";
 import { drawDesiBoss } from "./desi";
 import { drawFx, type Fx } from "./fx";
 import { drawHarryBoss } from "./harry";
-import { finisherStepLabel, launcherHud, lettering, panel, playerHud, text, type Fonts, type LetterId } from "./hud";
+import { bossVersusHud, finisherStepLabel, panel, text, type Fonts, type LetterId } from "./hud";
 import { contactShadow, ellipsePath, inked, line, type Ctx } from "./ink";
 import { drawIvyBoss } from "./ivy";
 import { drawKewpieBoss } from "./kewpie";
@@ -270,32 +270,20 @@ export function drawBoss(
     else if (def.id === "kewpie") drawLevel9ForegroundOverlay(ctx, overhaul, fgPx, 0);
   }
 
-  // HUD: player bar + Ball Launcher meter + segmented Boss HP bar with clamped plate lettering
-  playerHud(ctx, A, F, p.hp, g.lives, g.score, undefined, undefined, overhaul);
-  launcherHud(ctx, F, g.launcher, overhaul);
-
-  panel(ctx, 1110, 980, 790, 80, undefined, overhaul);
-  const letterId = `letter-${def.id}` as LetterId;
-  lettering(ctx, A, letterId, 1124, 988, 60, undefined, 164, F.display);
-  const segs = 7;
-  const per = b.hp.max / segs;
-  for (let i = 0; i < segs; i++) {
-    const f = Math.max(0, Math.min(1, (b.hp.hp - i * per) / per));
-    const x = 1300 + i * 82;
-    ctx.fillStyle = "#2b2420";
-    ctx.beginPath();
-    ctx.roundRect(x, 1000, 74, 34, 8);
-    ctx.fill();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    if (f > 0) {
-      ctx.fillStyle = b.enraged ? "#e8743b" : "#b8323a";
-      ctx.beginPath();
-      ctx.roundRect(x + 3, 1003, 68 * f, 28, 6);
-      ctx.fill();
-    }
-  }
+  // HUD: Street Fighter-style mirrored versus health bars, lives, Ball Launcher & score
+  bossVersusHud(
+    ctx,
+    A,
+    F,
+    p.hp,
+    b.hp,
+    `letter-${def.id}` as LetterId,
+    b.enraged,
+    g.lives,
+    g.score,
+    g.launcher,
+    overhaul,
+  );
 
   // Device-aware FINISH HIM! sequence prompt (handles →, ←, J, K, L, E cleanly across keyboard/pad/touch!)
   if (s.phase === "finish" && s.matcher) {

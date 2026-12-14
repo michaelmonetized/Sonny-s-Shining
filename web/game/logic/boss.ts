@@ -6,7 +6,15 @@
 import { emit, type GameEvent } from "../core/events";
 import { BTN, has, type InputFrame } from "../core/input";
 import { approach, clamp } from "../core/math";
-import { HURT_IFRAMES, LAUNCHER, PLAYER_BOSS as PB, PLAYER_ROOM as P, RETURN_MULT, TOWEL } from "../data/difficulty";
+import {
+  bossAttackDamage,
+  HURT_IFRAMES,
+  LAUNCHER,
+  PLAYER_BOSS as PB,
+  PLAYER_ROOM as P,
+  RETURN_MULT,
+  TOWEL,
+} from "../data/difficulty";
 import { PROJECTILES } from "../data/projectiles";
 import type { BossDef, BossId, PatternId, ProjKind } from "../data/types";
 import { createMatcher, stepMatcher, type SeqMatcher } from "./fatality";
@@ -115,6 +123,15 @@ export interface BossCtx {
 export const INTRO_FRAMES = 80;
 export const TRANSFORM_FRAMES = 75;
 
+/** Sonny's boss-mode health pool: exact parity with the boss's max HP. */
+export function createBossHealth(def: BossDef): Health {
+  return createHealth(1, def.hp);
+}
+
+/**
+ * Create a boss encounter state. Sonny defaults to full boss-mode parity HP (`def.hp / def.hp`).
+ * Any explicit `hp` override (tests only) must use the `0..def.hp` scale.
+ */
 export function createBoss(def: BossDef, hp?: Health): BossState {
   const seq = activeSequence(def, 0);
   return {
@@ -135,7 +152,7 @@ export function createBoss(def: BossDef, hp?: Health): BossState {
       dodgeCool: 0,
       hitDone: false,
       crouching: false,
-      hp: hp ?? createHealth(),
+      hp: hp ?? createBossHealth(def),
       walkT: 0,
     },
     towel: createTowel(),
@@ -192,11 +209,17 @@ export function bossAttackBox(def: BossDef, b: BossActor) {
   if (b.phase !== "active") return null;
   if (b.pattern === "charge" && b.subPhase === 0 && def.patterns.charge) {
     const c = def.patterns.charge;
-    return { x0: b.x - c.hitW / 2, x1: b.x + c.hitW / 2, y0: 0, y1: c.hitH, dmg: c.dmg };
+    return { x0: b.x - c.hitW / 2, x1: b.x + c.hitW / 2, y0: 0, y1: c.hitH, dmg: bossAttackDamage(c.dmg, def.hp) };
   }
   if (b.pattern === "swoop" && b.subPhase === 0 && def.patterns.swoop) {
     const sw = def.patterns.swoop;
-    return { x0: b.x - 95, x1: b.x + 95, y0: Math.max(sw.y0, b.yOffset), y1: Math.max(sw.y1, b.yOffset + 160), dmg: sw.dmg };
+    return {
+      x0: b.x - 95,
+      x1: b.x + 95,
+      y0: Math.max(sw.y0, b.yOffset),
+      y1: Math.max(sw.y1, b.yOffset + 160),
+      dmg: bossAttackDamage(sw.dmg, def.hp),
+    };
   }
   return null;
 }
@@ -212,6 +235,7 @@ function iframes(p: BossPlayer) {
   return p.invuln > 0 || (p.state === "dodge" && p.sf >= P.dodgeIframes[0] && p.sf <= P.dodgeIframes[1]);
 }
 
+/** Apply already-scaled boss-mode damage to Sonny (respects 1/3 crouch blockFactor). */
 function hurtPlayer(ctx: BossCtx, s: BossState, amount: number, blockable: boolean) {
   const p = s.player;
   if (iframes(p)) return false;
@@ -262,6 +286,9 @@ function hitBoss(ctx: BossCtx, s: BossState, amount: number, power: number, x: n
       b.yOffset = 0;
       b.hookActive = false;
       b.rainTargets = [];
+      for (const pr of s.projectiles) {
+        if (pr.owner === "boss") pr.life = 0;
+      }
       s.projectiles = s.projectiles.filter((pr) => pr.owner === "player");
       emit(ctx, { t: "transform", name: ctx.def.name });
       return;
@@ -352,6 +379,7 @@ function stepPlayer(ctx: BossCtx, s: BossState, input: InputFrame) {
   if (throwNow && s.towel.heldKind) {
     const q = s.towel.heldQuality ?? "good";
     const kind = s.towel.heldKind as ProjKind;
+    // Always use PROJECTILES[kind].returnBase (never towel.heldDamage, which stores scaled boss projectile damage).
     const base = PROJECTILES[kind]?.returnBase ?? 4;
     s.projectiles.push({
       id: s.nextId++,
@@ -471,7 +499,7 @@ function stepPlayer(ctx: BossCtx, s: BossState, input: InputFrame) {
     if (p.x > wall) {
       p.x = wall;
       if (fighting && s.boss.phase !== "telegraph" && s.boss.phase !== "transform" && p.state !== "dodge") {
-        hurtPlayer(ctx, s, def.contactDmg, false);
+        hurtPlayer(ctx, s, bossAttackDamage(def.contactDmg, def.hp), false);
       }
       p.vx = Math.min(p.vx, -4);
     }
@@ -481,7 +509,7 @@ function stepPlayer(ctx: BossCtx, s: BossState, input: InputFrame) {
   if (fighting && s.boss.hookActive && def.patterns.hook) {
     const hb = { x0: s.boss.hookX - 38, x1: s.boss.hookX + 38, y0: s.boss.hookY - 18, y1: s.boss.hookY + 50 };
     if (boxesOverlap(playerBox(p), hb)) {
-      hurtPlayer(ctx, s, def.patterns.hook.dmg, true);
+      hurtPlayer(ctx, s, bossAttackDamage(def.patterns.hook.dmg, def.hp), true);
     }
   }
 

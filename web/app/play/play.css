@@ -201,6 +201,12 @@
   pointer-events: auto;
 }
 
+/* In boss mode, top-center holds the Street Fighter VS divider between mirrored HP bars; move utility buttons to the open bottom-center strip. */
+.pad.pad-boss .pad-utils {
+  top: auto;
+  bottom: max(12px, env(safe-area-inset-bottom, 0px));
+}
+
 .pad-util {
   min-width: 44px;
   height: 44px;
