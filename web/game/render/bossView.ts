@@ -211,12 +211,15 @@ export function drawBoss(
   ctx.save();
   if (p.invuln > 0 && p.state !== "hurt") {
     if (g.save.settings.reducedFlashing) ctx.globalAlpha = 0.65;
-    else if (Math.floor(time / 12) % 2 === 0) ctx.globalAlpha = 0.45;
+    else if (Math.floor(animTick / 12) % 2 === 0) ctx.globalAlpha = 0.45;
   }
+  const resolvedAction = p.crouching ? "crouch" : !p.onGround && p.state === "jump" ? "jump" : action;
+  const dir: 1 | -1 =
+    (resolvedAction === "dodge" || (resolvedAction === "walk" && fx.track.landSquash === 0)) && p.vx < -0.1 ? -1 : 1;
   const drewOverhaulSonny = drawSonnyOverhaul(ctx, overhaul, p.x, FLOOR_Y - p.y, {
     view: "side",
-    dir: p.state === "dodge" ? (p.vx >= 0 ? 1 : -1) : 1,
-    action: p.crouching ? "crouch" : !p.onGround && p.state === "jump" ? "jump" : action,
+    dir,
+    action: resolvedAction,
     sf: p.sf,
     walkT: p.walkT,
     animTick,
@@ -224,12 +227,13 @@ export function drawBoss(
     height: Math.round(SONNY_H * 1.18),
     flashAlpha: !reduced && p.state === "hurt" ? 0.5 : 0,
     landSquash: fx.track.landSquash,
+    stridePxPerTick: 7.5,
   });
   if (!drewOverhaulSonny) {
     const crouch = p.crouching ? 0.62 : 1;
     ctx.translate(p.x, FLOOR_Y - p.y);
     ctx.scale(1, crouch);
-    drawSonny(ctx, 0, 0, { view: "side", dir: 1, action: p.crouching ? "idle" : action, phase: p.walkT * 0.05, t, time, height: SONNY_H });
+    drawSonny(ctx, 0, 0, { view: "side", dir, action: p.crouching ? "idle" : action, phase: p.walkT * 0.05, t, time: animTick, height: SONNY_H });
   }
   ctx.restore();
   if (p.crouching) text(ctx, "BLOCK", p.x, FLOOR_Y - 150, 28, F.hand, { align: "center", color: "#86e4e0", outline: 5 });

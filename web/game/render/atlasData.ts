@@ -458,7 +458,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "w": 218,
       "h": 290,
       "refH": 290,
-      "pivotX": 102,
+      "pivotX": 100,
       "pivotY": 288
     },
     "sonny_walk_front_3": {
@@ -467,7 +467,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "w": 209,
       "h": 290,
       "refH": 290,
-      "pivotX": 111,
+      "pivotX": 101,
       "pivotY": 288
     },
     "sonny_walk_front_0": {
@@ -476,7 +476,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "w": 203,
       "h": 290,
       "refH": 290,
-      "pivotX": 92,
+      "pivotX": 91,
       "pivotY": 288
     },
     "sonny_walk_back_3": {
@@ -485,7 +485,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "w": 175,
       "h": 290,
       "refH": 290,
-      "pivotX": 64,
+      "pivotX": 76,
       "pivotY": 288
     },
     "sonny_idle_front_3": {
@@ -494,7 +494,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "w": 158,
       "h": 290,
       "refH": 290,
-      "pivotX": 81,
+      "pivotX": 76,
       "pivotY": 288
     },
     "sonny_idle_front_0": {
@@ -503,7 +503,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "w": 148,
       "h": 290,
       "refH": 290,
-      "pivotX": 76,
+      "pivotX": 72,
       "pivotY": 288
     },
     "sonny_walk_back_1": {
@@ -512,7 +512,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "w": 147,
       "h": 290,
       "refH": 290,
-      "pivotX": 68,
+      "pivotX": 77,
       "pivotY": 287
     },
     "sonny_idle_front_2": {
@@ -521,7 +521,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "w": 145,
       "h": 290,
       "refH": 290,
-      "pivotX": 72,
+      "pivotX": 76,
       "pivotY": 288
     },
     "sonny_walk_back_2": {
@@ -530,7 +530,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "w": 138,
       "h": 290,
       "refH": 290,
-      "pivotX": 62,
+      "pivotX": 67,
       "pivotY": 287
     },
     "sonny_walk_back_0": {
@@ -539,7 +539,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "w": 135,
       "h": 290,
       "refH": 290,
-      "pivotX": 59,
+      "pivotX": 67,
       "pivotY": 287
     },
     "sonny_run_2": {
@@ -548,7 +548,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "w": 205,
       "h": 284,
       "refH": 290,
-      "pivotX": 96,
+      "pivotX": 101,
       "pivotY": 282
     },
     "sonny_run_6": {
@@ -557,7 +557,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "w": 197,
       "h": 284,
       "refH": 290,
-      "pivotX": 97,
+      "pivotX": 87,
       "pivotY": 282
     },
     "sonny_run_7": {
@@ -566,7 +566,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "w": 318,
       "h": 278,
       "refH": 290,
-      "pivotX": 206,
+      "pivotX": 168,
       "pivotY": 276
     },
     "sonny_run_3": {
@@ -575,7 +575,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "w": 287,
       "h": 278,
       "refH": 290,
-      "pivotX": 174,
+      "pivotX": 143,
       "pivotY": 276
     },
     "sonny_run_0": {
@@ -584,7 +584,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "w": 282,
       "h": 278,
       "refH": 290,
-      "pivotX": 191,
+      "pivotX": 155,
       "pivotY": 276
     },
     "sonny_run_4": {
@@ -602,7 +602,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "w": 258,
       "h": 267,
       "refH": 290,
-      "pivotX": 157,
+      "pivotX": 132,
       "pivotY": 264
     },
     "sonny_sheet_run_1": {
@@ -611,7 +611,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "w": 263,
       "h": 261,
       "refH": 290,
-      "pivotX": 168,
+      "pivotX": 141,
       "pivotY": 258
     },
     "sonny_walk_front_1": {
@@ -620,7 +620,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "w": 255,
       "h": 261,
       "refH": 290,
-      "pivotX": 134,
+      "pivotX": 131,
       "pivotY": 259
     },
     "sonny_idle_front_1": {
@@ -629,7 +629,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "w": 184,
       "h": 261,
       "refH": 290,
-      "pivotX": 88,
+      "pivotX": 94,
       "pivotY": 259
     },
     "sonny_sheet_run_2": {
@@ -638,7 +638,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "w": 270,
       "h": 255,
       "refH": 290,
-      "pivotX": 160,
+      "pivotX": 144,
       "pivotY": 252
     },
     "sonny_run_5": {
@@ -647,7 +647,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "w": 237,
       "h": 244,
       "refH": 290,
-      "pivotX": 110,
+      "pivotX": 123,
       "pivotY": 242
     },
     "sonny_run_1": {
@@ -656,7 +656,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "w": 228,
       "h": 244,
       "refH": 290,
-      "pivotX": 106,
+      "pivotX": 111,
       "pivotY": 242
     }
   },
@@ -676,7 +676,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "w": 237,
       "h": 313,
       "refH": 290,
-      "pivotX": 65,
+      "pivotX": 115,
       "pivotY": 311
     },
     "sonny_towel_open": {
@@ -820,7 +820,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "w": 164,
       "h": 290,
       "refH": 290,
-      "pivotX": 87,
+      "pivotX": 86,
       "pivotY": 288
     },
     "sonny_idle_back_0": {
@@ -829,7 +829,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "w": 125,
       "h": 290,
       "refH": 290,
-      "pivotX": 62,
+      "pivotX": 59,
       "pivotY": 288
     },
     "sonny_heavy_2": {
@@ -847,7 +847,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "w": 214,
       "h": 261,
       "refH": 290,
-      "pivotX": 98,
+      "pivotX": 103,
       "pivotY": 259
     },
     "sonny_dash_0": {
@@ -856,7 +856,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "w": 203,
       "h": 255,
       "refH": 290,
-      "pivotX": 93,
+      "pivotX": 101,
       "pivotY": 253
     },
     "sonny_dash_1": {
@@ -865,7 +865,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "w": 613,
       "h": 232,
       "refH": 290,
-      "pivotX": 390,
+      "pivotX": 416,
       "pivotY": 230
     },
     "sonny_dash_2": {
@@ -874,7 +874,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "w": 538,
       "h": 232,
       "refH": 290,
-      "pivotX": 283,
+      "pivotX": 341,
       "pivotY": 230
     },
     "sonny_heavy_3": {
@@ -901,7 +901,7 @@ export const OVERHAUL_FRAMES: Record<OverhaulAtlasKey, Record<string, FrameRect>
       "w": 166,
       "h": 220,
       "refH": 290,
-      "pivotX": 67,
+      "pivotX": 73,
       "pivotY": 218
     },
     "sonny_crouch_side": {
@@ -4862,49 +4862,51 @@ export const CLIPS: Record<string, ClipDef> = {
     id: "sonny_idle_front",
     atlas: "sonny-a",
     frames: ["sonny_idle_front_0", "sonny_idle_front_1", "sonny_idle_front_0", "sonny_idle_front_3", "sonny_idle_front_2", "sonny_idle_front_3"],
-    hold: [10, 8, 10, 10, 4, 10],
+    hold: [14, 8, 14, 14, 6, 14],
     loop: true,
     allowMirror: false,
   },
   sonny_idle_side: {
     id: "sonny_idle_side",
     atlas: "sonny-b",
-    frames: ["sonny_idle_side_0", "sonny_dash_0", "sonny_idle_side_0", "sonny_punch_wind"],
-    hold: [12, 8, 12, 8],
+    frames: ["sonny_idle_side_0"],
+    hold: 4,
     loop: true,
     allowMirror: true,
   },
   sonny_idle_back: {
     id: "sonny_idle_back",
     atlas: "sonny-b",
-    frames: ["sonny_idle_back_0", "sonny_idle_back_1"],
-    hold: [18, 14],
+    frames: ["sonny_idle_back_0"],
+    hold: 4,
     loop: true,
     allowMirror: false,
   },
   sonny_walk_front: {
     id: "sonny_walk_front",
     atlas: "sonny-a",
-    frames: ["sonny_walk_front_0", "sonny_walk_front_1", "sonny_walk_front_2", "sonny_walk_front_3", "sonny_walk_front_0", "sonny_walk_front_2"],
-    hold: 2,
+    // 4-pose 16f cycle matching stride & footstep dust cadence (omits opposite-facing crouched sonny_walk_front_1)
+    frames: ["sonny_walk_front_0", "sonny_walk_front_3", "sonny_walk_front_2", "sonny_walk_front_3"],
+    hold: 4,
     loop: true,
     allowMirror: false,
-    events: { 0: "footstep", 6: "footstep" },
+    events: { 0: "footstep", 8: "footstep" },
   },
   sonny_walk_back: {
     id: "sonny_walk_back",
     atlas: "sonny-a",
-    frames: ["sonny_walk_back_0", "sonny_walk_back_1", "sonny_walk_back_2", "sonny_walk_back_3", "sonny_walk_back_2", "sonny_walk_back_1"],
-    hold: 2,
+    // 4-pose 16f canonical pure rear-view cycle (omits 3/4 turnaround sonny_walk_back_3)
+    frames: ["sonny_walk_back_0", "sonny_walk_back_1", "sonny_walk_back_2", "sonny_walk_back_1"],
+    hold: 4,
     loop: true,
     allowMirror: false,
-    events: { 0: "footstep", 6: "footstep" },
+    events: { 0: "footstep", 8: "footstep" },
   },
   sonny_run_side: {
     id: "sonny_run_side",
     atlas: "sonny-a",
-    // 8 unique drawings x hold 2 = 16 native 60 Hz frames (0.267s stride, foot-plant squash on frames 1 & 5)
-    frames: ["sonny_run_0", "sonny_run_1", "sonny_run_2", "sonny_run_3", "sonny_run_4", "sonny_run_5", "sonny_run_6", "sonny_run_7"],
+    // 8 cels x hold 2 = 16 native 60 Hz frames; passing foot-plants (run_2, run_6) hit footstep ticks 2 & 10
+    frames: ["sonny_run_0", "sonny_run_2", "sonny_run_4", "sonny_run_3", "sonny_run_7", "sonny_run_6", "sonny_run_4", "sonny_run_3"],
     hold: 2,
     loop: true,
     allowMirror: true,
@@ -4913,9 +4915,9 @@ export const CLIPS: Record<string, ClipDef> = {
   sonny_dodge_side: {
     id: "sonny_dodge_side",
     atlas: "sonny-b",
-    // 18f exact match to PLAYER_ROOM.dodgeFrames: 2f anticipation -> 8f smear (4x2) -> 4f tuck -> 4f snap
-    frames: ["sonny_dash_0", "sonny_dash_1", "sonny_dash_2", "sonny_dash_1", "sonny_dash_2", "sonny_dash_3", "sonny_land"],
-    hold: [2, 2, 2, 2, 2, 4, 4],
+    // 18f exact match to PLAYER_ROOM.dodgeFrames: 2f anticipation -> 12f nose-locked smear (6x2) -> 4f braking tuck
+    frames: ["sonny_dash_0", "sonny_dash_1", "sonny_dash_2", "sonny_dash_1", "sonny_dash_2", "sonny_dash_1", "sonny_dash_2", "sonny_dash_3"],
+    hold: [2, 2, 2, 2, 2, 2, 2, 4],
     loop: false,
     allowMirror: true,
     events: { 2: "dust" },

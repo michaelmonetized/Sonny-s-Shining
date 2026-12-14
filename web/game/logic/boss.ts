@@ -407,7 +407,8 @@ function stepPlayer(ctx: BossCtx, s: BossState, input: InputFrame) {
   const mx = input.mx > 0.3 ? 1 : input.mx < -0.3 ? -1 : 0;
   // Angular-sector crouch: prevents diagonal walk drift from triggering unwanted crouches!
   const analogDown = input.my > 0.6 && Math.abs(input.my) > 1.3 * Math.abs(input.mx);
-  p.crouching = fighting && p.onGround && !busy && (has(input.held, BTN.DOWN) || analogDown);
+  const wantsCrouch = fighting && (has(input.held, BTN.DOWN) || analogDown);
+  p.crouching = wantsCrouch && p.onGround && !busy;
 
   if (!busy && fighting) {
     if (has(input.pressed, BTN.SPECIAL) && canFireLauncher(ctx.launcher)) {
@@ -456,23 +457,31 @@ function stepPlayer(ctx: BossCtx, s: BossState, input: InputFrame) {
     }
   }
 
+  const resolveBossGround = (wasWalking: boolean): "crouch" | "walk" | "idle" => {
+    if (wantsCrouch) {
+      p.crouching = true;
+      return "crouch";
+    }
+    const moving = (fighting && mx !== 0) || Math.abs(p.vx) > (wasWalking ? 0.35 : 0.65);
+    return moving ? "walk" : "idle";
+  };
   if (p.state === "dodge") {
-    if (p.sf >= P.dodgeFrames) p.state = p.onGround ? "idle" : "jump";
+    if (p.sf >= P.dodgeFrames) p.state = p.onGround ? resolveBossGround(true) : "jump";
   } else if (p.state === "hurt") {
     p.vx *= 0.85;
-    if (p.sf >= 16) p.state = p.onGround ? "idle" : "jump";
+    if (p.sf >= 16) p.state = p.onGround ? resolveBossGround(false) : "jump";
   } else {
     const slow = p.state === "light" ? 0.3 : p.state === "heavy" ? 0.1 : p.crouching ? 0 : 1;
     p.vx = approach(p.vx, fighting ? mx * PB.speed * slow : 0, 1.6);
-    if (p.state === "light" && p.sf >= P.lightFrames) p.state = "idle";
-    if (p.state === "heavy" && p.sf >= P.heavyFrames) p.state = "idle";
-    if (p.state === "throw" && p.sf >= 12) p.state = "idle";
+    if (p.state === "light" && p.sf >= P.lightFrames) p.state = p.onGround ? resolveBossGround(false) : "jump";
+    if (p.state === "heavy" && p.sf >= P.heavyFrames) p.state = p.onGround ? resolveBossGround(false) : "jump";
+    if (p.state === "throw" && p.sf >= 12) p.state = p.onGround ? resolveBossGround(false) : "jump";
     if (p.onGround && (p.state === "idle" || p.state === "walk" || p.state === "jump" || p.state === "crouch")) {
-      p.state = p.crouching ? "crouch" : Math.abs(p.vx) > 0.5 ? "walk" : "idle";
+      p.state = p.crouching ? "crouch" : resolveBossGround(p.state === "walk");
     }
   }
   p.x += p.vx;
-  p.walkT += Math.abs(p.vx);
+  if (p.state === "walk" && p.onGround) p.walkT += Math.min(PB.speed, Math.abs(p.vx));
   if (!p.onGround) {
     p.vy -= PB.gravity;
     p.y += p.vy;
@@ -480,7 +489,7 @@ function stepPlayer(ctx: BossCtx, s: BossState, input: InputFrame) {
       p.y = 0;
       p.vy = 0;
       p.onGround = true;
-      if (p.state === "jump") p.state = "idle";
+      if (p.state === "jump") p.state = resolveBossGround(false);
     }
   }
 

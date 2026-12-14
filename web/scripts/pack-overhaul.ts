@@ -24,7 +24,7 @@ for (const f of readdirSync(OUT_DIR)) {
 }
 
 type ChromaMode = "magenta" | "green" | "white";
-type PivotMode = "sole" | "center" | "topLeft" | "topRight" | "bottomLeft" | "bottomRight";
+type PivotMode = "sole" | "torsoSole" | "center" | "topLeft" | "topRight" | "bottomLeft" | "bottomRight";
 
 interface ExtractSpec {
   id: string;
@@ -34,6 +34,8 @@ interface ExtractSpec {
   chroma: ChromaMode;
   targetH: number;
   pivot: PivotMode;
+  /** Optional nose-locked horizontal pivot offset from maxOpaqueX (clamped to [0, rw]) for wide trailing-smear frames */
+  pivotXFromRight?: number;
   flipX?: boolean;
   /** Keep small disconnected pieces like sparks/stars/speed-lines (default true for fx/smear) */
   keepSmall?: boolean;
@@ -453,12 +455,16 @@ async function extractSprite(spec: ExtractSpec): Promise<CutSprite> {
   let opaqueCount = 0;
   let bottomSumX = 0;
   let bottomCount = 0;
+  let minOpaqueY = rh;
   let maxOpaqueY = 0;
+  let maxOpaqueX = 0;
   for (let y = 0; y < rh; y++) {
     for (let x = 0; x < rw; x++) {
       if (resized.data[(y * rw + x) * 4 + 3] > 128) {
         opaqueCount++;
+        if (y < minOpaqueY) minOpaqueY = y;
         if (y > maxOpaqueY) maxOpaqueY = y;
+        if (x > maxOpaqueX) maxOpaqueX = x;
       }
     }
   }
@@ -479,7 +485,27 @@ async function extractSprite(spec: ExtractSpec): Promise<CutSprite> {
 
   let pivotX = Math.round(rw / 2);
   let pivotY = maxOpaqueY;
-  if (spec.pivot === "sole") {
+  if (spec.pivotXFromRight !== undefined) {
+    pivotX = Math.max(0, Math.min(rw, maxOpaqueX - spec.pivotXFromRight));
+    pivotY = maxOpaqueY;
+  } else if (spec.pivot === "torsoSole") {
+    // Upper-torso centroid (25%..58% vertical span) keeps head/chest rock-steady across extended strides & mirrors
+    const spanH = Math.max(1, maxOpaqueY - minOpaqueY);
+    const y0 = Math.floor(minOpaqueY + spanH * 0.25);
+    const y1 = Math.ceil(minOpaqueY + spanH * 0.58);
+    let torsoSumX = 0;
+    let torsoCount = 0;
+    for (let y = y0; y <= y1; y++) {
+      for (let x = 0; x < rw; x++) {
+        if (resized.data[(y * rw + x) * 4 + 3] > 128) {
+          torsoSumX += x;
+          torsoCount++;
+        }
+      }
+    }
+    pivotX = torsoCount > 0 ? Math.round(torsoSumX / torsoCount) : Math.round(rw / 2);
+    pivotY = maxOpaqueY;
+  } else if (spec.pivot === "sole") {
     // Blend 60% foot center + 40% bbox center for rock-steady run cycles
     pivotX = Math.round(footCenterX * 0.6 + (rw / 2) * 0.4);
     pivotY = maxOpaqueY;
@@ -710,42 +736,42 @@ const SONNY_H = 290;
 // 1. Sonny A (Idles, Front Walk, Back Walk from animation sheet, 8-frame Side Run)
 const sonnyASpecs: ExtractSpec[] = [
   // Front idles (non-mirrorable due to "Sonny" pocket script)
-  { id: "sonny_idle_front_0", src: "sonny_idles_walk_front.png", box: gridBox(4, 2, 0, 0), chroma: "magenta", targetH: SONNY_H, pivot: "sole" },
-  { id: "sonny_idle_front_1", src: "sonny_idles_walk_front.png", box: gridBox(4, 2, 1, 0), chroma: "magenta", targetH: Math.round(SONNY_H * 0.9), refH: SONNY_H, pivot: "sole" },
-  { id: "sonny_idle_front_2", src: "sonny_idles_walk_front.png", box: gridBox(4, 2, 2, 0), chroma: "magenta", targetH: SONNY_H, pivot: "sole" },
-  { id: "sonny_idle_front_3", src: "sonny_idles_walk_front.png", box: gridBox(4, 2, 3, 0), chroma: "magenta", targetH: SONNY_H, pivot: "sole" },
+  { id: "sonny_idle_front_0", src: "sonny_idles_walk_front.png", box: gridBox(4, 2, 0, 0), chroma: "magenta", targetH: SONNY_H, pivot: "torsoSole" },
+  { id: "sonny_idle_front_1", src: "sonny_idles_walk_front.png", box: gridBox(4, 2, 1, 0), chroma: "magenta", targetH: Math.round(SONNY_H * 0.9), refH: SONNY_H, pivot: "torsoSole" },
+  { id: "sonny_idle_front_2", src: "sonny_idles_walk_front.png", box: gridBox(4, 2, 2, 0), chroma: "magenta", targetH: SONNY_H, pivot: "torsoSole" },
+  { id: "sonny_idle_front_3", src: "sonny_idles_walk_front.png", box: gridBox(4, 2, 3, 0), chroma: "magenta", targetH: SONNY_H, pivot: "torsoSole" },
   // Front walk
-  { id: "sonny_walk_front_0", src: "sonny_idles_walk_front.png", box: gridBox(4, 2, 0, 1), chroma: "magenta", targetH: SONNY_H, pivot: "sole" },
-  { id: "sonny_walk_front_1", src: "sonny_idles_walk_front.png", box: gridBox(4, 2, 1, 1), chroma: "magenta", targetH: Math.round(SONNY_H * 0.9), refH: SONNY_H, pivot: "sole" },
-  { id: "sonny_walk_front_2", src: "sonny_idles_walk_front.png", box: gridBox(4, 2, 2, 1), chroma: "magenta", targetH: SONNY_H, pivot: "sole" },
-  { id: "sonny_walk_front_3", src: "sonny_idles_walk_front.png", box: gridBox(4, 2, 3, 1), chroma: "magenta", targetH: SONNY_H, pivot: "sole" },
+  { id: "sonny_walk_front_0", src: "sonny_idles_walk_front.png", box: gridBox(4, 2, 0, 1), chroma: "magenta", targetH: SONNY_H, pivot: "torsoSole" },
+  { id: "sonny_walk_front_1", src: "sonny_idles_walk_front.png", box: gridBox(4, 2, 1, 1), chroma: "magenta", targetH: Math.round(SONNY_H * 0.9), refH: SONNY_H, pivot: "torsoSole" },
+  { id: "sonny_walk_front_2", src: "sonny_idles_walk_front.png", box: gridBox(4, 2, 2, 1), chroma: "magenta", targetH: SONNY_H, pivot: "torsoSole" },
+  { id: "sonny_walk_front_3", src: "sonny_idles_walk_front.png", box: gridBox(4, 2, 3, 1), chroma: "magenta", targetH: SONNY_H, pivot: "torsoSole" },
   // Back walk (true frames extracted & colored directly from sonny-animation-sheet.jpeg!)
-  { id: "sonny_walk_back_0", src: "sonny_rows23_colored.png", box: gridBox(4, 3, 0, 0), chroma: "magenta", targetH: SONNY_H, pivot: "sole" },
-  { id: "sonny_walk_back_1", src: "sonny_rows23_colored.png", box: gridBox(4, 3, 1, 0), chroma: "magenta", targetH: SONNY_H, pivot: "sole" },
-  { id: "sonny_walk_back_2", src: "sonny_rows23_colored.png", box: gridBox(4, 3, 2, 0), chroma: "magenta", targetH: SONNY_H, pivot: "sole" },
-  { id: "sonny_walk_back_3", src: "sonny_rows23_colored.png", box: gridBox(4, 3, 3, 0), chroma: "magenta", targetH: SONNY_H, pivot: "sole" },
+  { id: "sonny_walk_back_0", src: "sonny_rows23_colored.png", box: gridBox(4, 3, 0, 0), chroma: "magenta", targetH: SONNY_H, pivot: "torsoSole" },
+  { id: "sonny_walk_back_1", src: "sonny_rows23_colored.png", box: gridBox(4, 3, 1, 0), chroma: "magenta", targetH: SONNY_H, pivot: "torsoSole" },
+  { id: "sonny_walk_back_2", src: "sonny_rows23_colored.png", box: gridBox(4, 3, 2, 0), chroma: "magenta", targetH: SONNY_H, pivot: "torsoSole" },
+  { id: "sonny_walk_back_3", src: "sonny_rows23_colored.png", box: gridBox(4, 3, 3, 0), chroma: "magenta", targetH: SONNY_H, pivot: "torsoSole" },
   // Full 8-frame Side Run cycle (drawn on twos = 16 native frames!)
-  { id: "sonny_run_0", src: "sonny_run_side_8.png", box: gridBox(4, 2, 0, 0), chroma: "white", targetH: Math.round(SONNY_H * 0.96), refH: SONNY_H, pivot: "sole" },
-  { id: "sonny_run_1", src: "sonny_run_side_8.png", box: gridBox(4, 2, 1, 0), chroma: "white", targetH: Math.round(SONNY_H * 0.84), refH: SONNY_H, pivot: "sole" },
-  { id: "sonny_run_2", src: "sonny_run_side_8.png", box: gridBox(4, 2, 2, 0), chroma: "white", targetH: Math.round(SONNY_H * 0.98), refH: SONNY_H, pivot: "sole" },
-  { id: "sonny_run_3", src: "sonny_run_side_8.png", box: gridBox(4, 2, 3, 0), chroma: "white", targetH: Math.round(SONNY_H * 0.96), refH: SONNY_H, pivot: "sole" },
-  { id: "sonny_run_4", src: "sonny_run_side_8.png", box: gridBox(4, 2, 0, 1), chroma: "white", targetH: Math.round(SONNY_H * 0.96), refH: SONNY_H, pivot: "sole" },
-  { id: "sonny_run_5", src: "sonny_run_side_8.png", box: gridBox(4, 2, 1, 1), chroma: "white", targetH: Math.round(SONNY_H * 0.84), refH: SONNY_H, pivot: "sole" },
-  { id: "sonny_run_6", src: "sonny_run_side_8.png", box: gridBox(4, 2, 2, 1), chroma: "white", targetH: Math.round(SONNY_H * 0.98), refH: SONNY_H, pivot: "sole" },
-  { id: "sonny_run_7", src: "sonny_run_side_8.png", box: gridBox(4, 2, 3, 1), chroma: "white", targetH: Math.round(SONNY_H * 0.96), refH: SONNY_H, pivot: "sole" },
+  { id: "sonny_run_0", src: "sonny_run_side_8.png", box: gridBox(4, 2, 0, 0), chroma: "white", targetH: Math.round(SONNY_H * 0.96), refH: SONNY_H, pivot: "torsoSole" },
+  { id: "sonny_run_1", src: "sonny_run_side_8.png", box: gridBox(4, 2, 1, 0), chroma: "white", targetH: Math.round(SONNY_H * 0.84), refH: SONNY_H, pivot: "torsoSole" },
+  { id: "sonny_run_2", src: "sonny_run_side_8.png", box: gridBox(4, 2, 2, 0), chroma: "white", targetH: Math.round(SONNY_H * 0.98), refH: SONNY_H, pivot: "torsoSole" },
+  { id: "sonny_run_3", src: "sonny_run_side_8.png", box: gridBox(4, 2, 3, 0), chroma: "white", targetH: Math.round(SONNY_H * 0.96), refH: SONNY_H, pivot: "torsoSole" },
+  { id: "sonny_run_4", src: "sonny_run_side_8.png", box: gridBox(4, 2, 0, 1), chroma: "white", targetH: Math.round(SONNY_H * 0.96), refH: SONNY_H, pivot: "torsoSole" },
+  { id: "sonny_run_5", src: "sonny_run_side_8.png", box: gridBox(4, 2, 1, 1), chroma: "white", targetH: Math.round(SONNY_H * 0.84), refH: SONNY_H, pivot: "torsoSole" },
+  { id: "sonny_run_6", src: "sonny_run_side_8.png", box: gridBox(4, 2, 2, 1), chroma: "white", targetH: Math.round(SONNY_H * 0.98), refH: SONNY_H, pivot: "torsoSole" },
+  { id: "sonny_run_7", src: "sonny_run_side_8.png", box: gridBox(4, 2, 3, 1), chroma: "white", targetH: Math.round(SONNY_H * 0.96), refH: SONNY_H, pivot: "torsoSole" },
   // Also include the 3 canonical plate side-run poses from sonny-animation-sheet.jpeg (for gallery & fast sprint accent!)
-  { id: "sonny_sheet_run_0", src: "sonny_rows23_colored.png", box: gridBox(4, 3, 0, 1), chroma: "magenta", targetH: Math.round(SONNY_H * 0.92), refH: SONNY_H, pivot: "sole" },
-  { id: "sonny_sheet_run_1", src: "sonny_rows23_colored.png", box: gridBox(4, 3, 1, 1), chroma: "magenta", targetH: Math.round(SONNY_H * 0.90), refH: SONNY_H, pivot: "sole" },
-  { id: "sonny_sheet_run_2", src: "sonny_rows23_colored.png", box: gridBox(4, 3, 2, 1), chroma: "magenta", targetH: Math.round(SONNY_H * 0.88), refH: SONNY_H, pivot: "sole" },
+  { id: "sonny_sheet_run_0", src: "sonny_rows23_colored.png", box: gridBox(4, 3, 0, 1), chroma: "magenta", targetH: Math.round(SONNY_H * 0.92), refH: SONNY_H, pivot: "torsoSole" },
+  { id: "sonny_sheet_run_1", src: "sonny_rows23_colored.png", box: gridBox(4, 3, 1, 1), chroma: "magenta", targetH: Math.round(SONNY_H * 0.90), refH: SONNY_H, pivot: "torsoSole" },
+  { id: "sonny_sheet_run_2", src: "sonny_rows23_colored.png", box: gridBox(4, 3, 2, 1), chroma: "magenta", targetH: Math.round(SONNY_H * 0.88), refH: SONNY_H, pivot: "torsoSole" },
 ];
 
 // 2. Sonny B (Dash smears, Punches, Heavy Bowling 5f from animation sheet, Towel, Boss Crouch/Jump/Land, Side/Back Idle, Hurt, KO)
 const sonnyBSpecs: ExtractSpec[] = [
-  // Dash 4 poses (true 2x-wide Cuphead horizontal rubber-hose smears on dash_1 & dash_2!)
-  { id: "sonny_dash_0", src: "sonny_dash_combat_side.png", box: gridBox(4, 2, 0, 0), chroma: "magenta", targetH: Math.round(SONNY_H * 0.88), refH: SONNY_H, pivot: "sole" },
-  { id: "sonny_dash_1", src: "sonny_dash_smear_and_muzzle.png", box: gridBox(2, 2, 0, 0), chroma: "magenta", targetH: Math.round(SONNY_H * 0.80), refH: SONNY_H, pivot: "sole", keepSmall: true },
-  { id: "sonny_dash_2", src: "sonny_dash_smear_and_muzzle.png", box: gridBox(2, 2, 1, 0), chroma: "magenta", targetH: Math.round(SONNY_H * 0.80), refH: SONNY_H, pivot: "sole", keepSmall: true, stripHalo: true },
-  { id: "sonny_dash_3", src: "sonny_dash_combat_side.png", box: gridBox(4, 2, 3, 0), chroma: "magenta", targetH: Math.round(SONNY_H * 0.90), refH: SONNY_H, pivot: "sole" },
+  // Dash 4 poses (true 2x-wide Cuphead horizontal rubber-hose smears on dash_1 & dash_2, nose-locked!)
+  { id: "sonny_dash_0", src: "sonny_dash_combat_side.png", box: gridBox(4, 2, 0, 0), chroma: "magenta", targetH: Math.round(SONNY_H * 0.88), refH: SONNY_H, pivot: "torsoSole" },
+  { id: "sonny_dash_1", src: "sonny_dash_smear_and_muzzle.png", box: gridBox(2, 2, 0, 0), chroma: "magenta", targetH: Math.round(SONNY_H * 0.80), refH: SONNY_H, pivot: "sole", pivotXFromRight: 195, keepSmall: true },
+  { id: "sonny_dash_2", src: "sonny_dash_smear_and_muzzle.png", box: gridBox(2, 2, 1, 0), chroma: "magenta", targetH: Math.round(SONNY_H * 0.80), refH: SONNY_H, pivot: "sole", pivotXFromRight: 195, keepSmall: true, stripHalo: true },
+  { id: "sonny_dash_3", src: "sonny_dash_combat_side.png", box: gridBox(4, 2, 3, 0), chroma: "magenta", targetH: Math.round(SONNY_H * 0.90), refH: SONNY_H, pivot: "torsoSole" },
   // Light punch & towel/shoot side
   { id: "sonny_punch_wind", src: "sonny_front_actions.png", box: gridBox(4, 2, 0, 0), chroma: "magenta", targetH: SONNY_H, pivot: "sole" },
   { id: "sonny_light_0", src: "sonny_dash_combat_side.png", box: gridBox(4, 2, 0, 1), chroma: "magenta", targetH: SONNY_H, pivot: "sole" },
@@ -766,12 +792,12 @@ const sonnyBSpecs: ExtractSpec[] = [
   { id: "sonny_shoot_side", src: "sonny_dash_combat_side.png", box: gridBox(4, 2, 3, 1), chroma: "magenta", targetH: SONNY_H, pivot: "sole" },
   // Boss platforming + Side/Back idles + Hurt + KO
   { id: "sonny_crouch_side", src: "sonny_boss_reactions.png", box: gridBox(4, 2, 0, 0), chroma: "magenta", targetH: Math.round(SONNY_H * 0.72), refH: SONNY_H, pivot: "sole" },
-  { id: "sonny_jump_rise", src: "sonny_boss_reactions.png", box: gridBox(4, 2, 1, 0), chroma: "magenta", targetH: Math.round(SONNY_H * 1.08), refH: SONNY_H, pivot: "sole" },
-  { id: "sonny_jump_apex", src: "sonny_boss_reactions.png", box: gridBox(4, 2, 2, 0), chroma: "magenta", targetH: Math.round(SONNY_H * 0.76), refH: SONNY_H, pivot: "sole" },
+  { id: "sonny_jump_rise", src: "sonny_boss_reactions.png", box: gridBox(4, 2, 1, 0), chroma: "magenta", targetH: Math.round(SONNY_H * 1.08), refH: SONNY_H, pivot: "torsoSole" },
+  { id: "sonny_jump_apex", src: "sonny_boss_reactions.png", box: gridBox(4, 2, 2, 0), chroma: "magenta", targetH: Math.round(SONNY_H * 0.76), refH: SONNY_H, pivot: "torsoSole" },
   { id: "sonny_land", src: "sonny_boss_reactions.png", box: gridBox(4, 2, 3, 0), chroma: "magenta", targetH: Math.round(SONNY_H * 0.78), refH: SONNY_H, pivot: "sole" },
-  { id: "sonny_idle_side_0", src: "sonny_boss_reactions.png", box: gridBox(4, 2, 0, 1), chroma: "magenta", targetH: SONNY_H, pivot: "sole" },
-  { id: "sonny_idle_back_0", src: "sonny_boss_reactions.png", box: gridBox(4, 2, 1, 1), chroma: "magenta", targetH: SONNY_H, pivot: "sole" },
-  { id: "sonny_idle_back_1", src: "sonny_front_actions.png", box: gridBox(4, 2, 2, 1), chroma: "magenta", targetH: SONNY_H, pivot: "sole" },
+  { id: "sonny_idle_side_0", src: "sonny_boss_reactions.png", box: gridBox(4, 2, 0, 1), chroma: "magenta", targetH: SONNY_H, pivot: "torsoSole" },
+  { id: "sonny_idle_back_0", src: "sonny_boss_reactions.png", box: gridBox(4, 2, 1, 1), chroma: "magenta", targetH: SONNY_H, pivot: "torsoSole" },
+  { id: "sonny_idle_back_1", src: "sonny_front_actions.png", box: gridBox(4, 2, 2, 1), chroma: "magenta", targetH: SONNY_H, pivot: "torsoSole" },
   { id: "sonny_hurt_side", src: "sonny_boss_reactions.png", box: gridBox(4, 2, 2, 1), chroma: "magenta", targetH: SONNY_H, pivot: "sole" },
   { id: "sonny_hurt_front", src: "sonny_front_actions.png", box: gridBox(4, 2, 1, 1), chroma: "magenta", targetH: SONNY_H, pivot: "sole" },
   { id: "sonny_ko", src: "sonny_boss_reactions.png", box: gridBox(4, 2, 3, 1), chroma: "magenta", targetH: Math.round(SONNY_H * 0.56), refH: SONNY_H, pivot: "sole" },
@@ -2290,49 +2316,51 @@ export const CLIPS: Record<string, ClipDef> = {
     id: "sonny_idle_front",
     atlas: "sonny-a",
     frames: ["sonny_idle_front_0", "sonny_idle_front_1", "sonny_idle_front_0", "sonny_idle_front_3", "sonny_idle_front_2", "sonny_idle_front_3"],
-    hold: [10, 8, 10, 10, 4, 10],
+    hold: [14, 8, 14, 14, 6, 14],
     loop: true,
     allowMirror: false,
   },
   sonny_idle_side: {
     id: "sonny_idle_side",
     atlas: "sonny-b",
-    frames: ["sonny_idle_side_0", "sonny_dash_0", "sonny_idle_side_0", "sonny_punch_wind"],
-    hold: [12, 8, 12, 8],
+    frames: ["sonny_idle_side_0"],
+    hold: 4,
     loop: true,
     allowMirror: true,
   },
   sonny_idle_back: {
     id: "sonny_idle_back",
     atlas: "sonny-b",
-    frames: ["sonny_idle_back_0", "sonny_idle_back_1"],
-    hold: [18, 14],
+    frames: ["sonny_idle_back_0"],
+    hold: 4,
     loop: true,
     allowMirror: false,
   },
   sonny_walk_front: {
     id: "sonny_walk_front",
     atlas: "sonny-a",
-    frames: ["sonny_walk_front_0", "sonny_walk_front_1", "sonny_walk_front_2", "sonny_walk_front_3", "sonny_walk_front_0", "sonny_walk_front_2"],
-    hold: 2,
+    // 4-pose 16f cycle matching stride & footstep dust cadence (omits opposite-facing crouched sonny_walk_front_1)
+    frames: ["sonny_walk_front_0", "sonny_walk_front_3", "sonny_walk_front_2", "sonny_walk_front_3"],
+    hold: 4,
     loop: true,
     allowMirror: false,
-    events: { 0: "footstep", 6: "footstep" },
+    events: { 0: "footstep", 8: "footstep" },
   },
   sonny_walk_back: {
     id: "sonny_walk_back",
     atlas: "sonny-a",
-    frames: ["sonny_walk_back_0", "sonny_walk_back_1", "sonny_walk_back_2", "sonny_walk_back_3", "sonny_walk_back_2", "sonny_walk_back_1"],
-    hold: 2,
+    // 4-pose 16f canonical pure rear-view cycle (omits 3/4 turnaround sonny_walk_back_3)
+    frames: ["sonny_walk_back_0", "sonny_walk_back_1", "sonny_walk_back_2", "sonny_walk_back_1"],
+    hold: 4,
     loop: true,
     allowMirror: false,
-    events: { 0: "footstep", 6: "footstep" },
+    events: { 0: "footstep", 8: "footstep" },
   },
   sonny_run_side: {
     id: "sonny_run_side",
     atlas: "sonny-a",
-    // 8 unique drawings x hold 2 = 16 native 60 Hz frames (0.267s stride, foot-plant squash on frames 1 & 5)
-    frames: ["sonny_run_0", "sonny_run_1", "sonny_run_2", "sonny_run_3", "sonny_run_4", "sonny_run_5", "sonny_run_6", "sonny_run_7"],
+    // 8 cels x hold 2 = 16 native 60 Hz frames; passing foot-plants (run_2, run_6) hit footstep ticks 2 & 10
+    frames: ["sonny_run_0", "sonny_run_2", "sonny_run_4", "sonny_run_3", "sonny_run_7", "sonny_run_6", "sonny_run_4", "sonny_run_3"],
     hold: 2,
     loop: true,
     allowMirror: true,
@@ -2341,9 +2369,9 @@ export const CLIPS: Record<string, ClipDef> = {
   sonny_dodge_side: {
     id: "sonny_dodge_side",
     atlas: "sonny-b",
-    // 18f exact match to PLAYER_ROOM.dodgeFrames: 2f anticipation -> 8f smear (4x2) -> 4f tuck -> 4f snap
-    frames: ["sonny_dash_0", "sonny_dash_1", "sonny_dash_2", "sonny_dash_1", "sonny_dash_2", "sonny_dash_3", "sonny_land"],
-    hold: [2, 2, 2, 2, 2, 4, 4],
+    // 18f exact match to PLAYER_ROOM.dodgeFrames: 2f anticipation -> 12f nose-locked smear (6x2) -> 4f braking tuck
+    frames: ["sonny_dash_0", "sonny_dash_1", "sonny_dash_2", "sonny_dash_1", "sonny_dash_2", "sonny_dash_1", "sonny_dash_2", "sonny_dash_3"],
+    hold: [2, 2, 2, 2, 2, 2, 2, 4],
     loop: false,
     allowMirror: true,
     events: { 2: "dust" },

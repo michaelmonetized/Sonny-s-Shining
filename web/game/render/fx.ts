@@ -89,6 +89,9 @@ export interface Fx {
   sprites: SpriteFx[];
   track: FxTrackers;
   shake: number;
+  /** Deterministic 60 Hz screen-shake offsets (stepped strictly inside stepFx, never per rAF!) */
+  shakeX: number;
+  shakeY: number;
   flash: number;
   banner: { text: string; sub?: string; life: number; max: number } | null;
   seed: number;
@@ -112,7 +115,7 @@ function defaultTrackers(): FxTrackers {
 }
 
 export function createFx(): Fx {
-  return { parts: [], sprites: [], track: defaultTrackers(), shake: 0, flash: 0, banner: null, seed: 1 };
+  return { parts: [], sprites: [], track: defaultTrackers(), shake: 0, shakeX: 0, shakeY: 0, flash: 0, banner: null, seed: 1 };
 }
 
 function rnd(fx: Fx) {
@@ -380,8 +383,9 @@ export function syncFxFromState(fx: Fx, g: GameState) {
     }
 
     if (hitstop <= 0) {
-      // Landing squash detection (cancelled immediately on jump/dodge/hurt)
-      if (!tr.prevOnGround && p.onGround) {
+      // Landing squash detection (cancelled immediately on jump/dodge/hurt; preserve tick 0 on landing frame!)
+      const justLanded = !tr.prevOnGround && p.onGround;
+      if (justLanded) {
         tr.landSquash = 6;
         spawnSpriteFx(fx, "fx_dust_step", "boss", p.x, 12, 92, { vx: -1.2 });
         spawnSpriteFx(fx, "fx_dust_step", "boss", p.x, 12, 92, { vx: 1.2, mirror: true });
@@ -389,7 +393,7 @@ export function syncFxFromState(fx: Fx, g: GameState) {
       tr.prevOnGround = p.onGround;
       if (p.state === "jump" || p.state === "dodge" || p.state === "hurt") {
         tr.landSquash = 0;
-      } else if (tr.landSquash > 0) {
+      } else if (!justLanded && tr.landSquash > 0) {
         tr.landSquash--;
       }
 
@@ -474,8 +478,20 @@ export function stepFx(fx: Fx) {
   }
   fx.sprites = fx.sprites.filter((sp) => sp.tick < sp.maxTicks);
 
-  if (fx.shake > 0) fx.shake *= 0.85;
-  if (fx.shake < 0.3) fx.shake = 0;
+  if (fx.shake > 0) {
+    fx.shake *= 0.85;
+    if (fx.shake < 0.3) {
+      fx.shake = 0;
+      fx.shakeX = 0;
+      fx.shakeY = 0;
+    } else {
+      fx.shakeX = (rnd(fx) - 0.5) * fx.shake * 2;
+      fx.shakeY = (rnd(fx) - 0.5) * fx.shake * 2;
+    }
+  } else {
+    fx.shakeX = 0;
+    fx.shakeY = 0;
+  }
   if (fx.flash > 0) fx.flash--;
   if (fx.banner) {
     fx.banner.life--;
@@ -488,6 +504,9 @@ export function clearFx(fx: Fx) {
   fx.sprites = [];
   fx.track = defaultTrackers();
   fx.banner = null;
+  fx.shake = 0;
+  fx.shakeX = 0;
+  fx.shakeY = 0;
   fx.flash = 0;
 }
 

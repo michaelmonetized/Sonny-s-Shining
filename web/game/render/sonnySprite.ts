@@ -26,6 +26,8 @@ export interface SonnySpriteOpts {
   flashAlpha?: number;
   /** Optional landing squash countdown (6..1) */
   landSquash?: number;
+  /** World px per 60 Hz stride tick (defaults to Room speed 5.4; Boss passes 7.5 so cels never skip) */
+  stridePxPerTick?: number;
 }
 
 export function selectSonnyClip(opts: SonnySpriteOpts): { clipId: string; tick: number; mirror: boolean } {
@@ -75,8 +77,10 @@ export function selectSonnyClip(opts: SonnySpriteOpts): { clipId: string; tick: 
     return { clipId: "sonny_light_side", tick: sf, mirror };
   }
   if (action === "walk") {
-    // 16-tick stride on twos mapped deterministically from walkT (approx 5.4..7.5 px/f -> ~0.18 ticks per px => 16 ticks per stride!)
-    const strideTick = Math.floor(walkT * 0.18);
+    // Normalize walk distance by full-speed px/tick so full speed advances exactly 1.0 tick per 60 Hz frame
+    // (guarantees every drawn-on-twos cel holds >= 2 native frames with zero 1-frame cel flashes or float drift)
+    const pxPerTick = Math.max(1, opts.stridePxPerTick ?? 5.4);
+    const strideTick = Math.floor(Math.max(0, walkT) / pxPerTick + 1e-6);
     if (view === "front") return { clipId: "sonny_walk_front", tick: strideTick, mirror: false };
     if (view === "back") return { clipId: "sonny_walk_back", tick: strideTick, mirror: false };
     return { clipId: "sonny_run_side", tick: strideTick, mirror };

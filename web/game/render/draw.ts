@@ -76,8 +76,8 @@ export function drawGame(
   if (g.scene !== "intro" && introCache) introCache = null;
 
   ctx.save();
-  if (fx.shake > 0 && g.save.settings.shake > 0) {
-    ctx.translate((Math.random() - 0.5) * fx.shake * 2, (Math.random() - 0.5) * fx.shake * 2);
+  if (!g.paused && fx.shake > 0 && g.save.settings.shake > 0) {
+    ctx.translate(fx.shakeX, fx.shakeY);
   }
 
   const animTick = fx.track.animTick;

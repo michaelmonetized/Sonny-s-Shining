@@ -717,20 +717,22 @@ export function drawRoom(
       ctx.save();
       if (p.invuln > 0 && p.state !== "hurt") {
         if (reduced) ctx.globalAlpha = 0.65;
-        else if (Math.floor(time / 12) % 2 === 0) ctx.globalAlpha = 0.45;
+        else if (Math.floor(animTick / 12) % 2 === 0) ctx.globalAlpha = 0.45;
       }
+      const dodgeDir: 1 | -1 = Math.abs(p.vx) > 0.1 ? (p.vx > 0 ? 1 : -1) : look.dir;
       const drewOverhaulSonny = drawSonnyOverhaul(ctx, overhaul, x, y, {
         view: look.view,
-        dir: p.state === "dodge" ? (p.vx >= 0 ? 1 : -1) : look.dir,
+        dir: p.state === "dodge" ? dodgeDir : look.dir,
         action,
         sf: p.sf,
         walkT: p.walkT,
         animTick,
         height: SONNY_H,
         flashAlpha: !reduced && p.state === "hurt" ? 0.45 : 0,
+        stridePxPerTick: 5.4,
       });
       if (!drewOverhaulSonny) {
-        drawSonny(ctx, x, y, { view: look.view, dir: look.dir, action, phase: p.walkT * 0.055, t, time, height: SONNY_H });
+        drawSonny(ctx, x, y, { view: look.view, dir: look.dir, action, phase: p.walkT * 0.055, t, time: animTick, height: SONNY_H });
       }
       ctx.restore();
       if (room.towel.phase === "holding" && room.towel.heldKind) {

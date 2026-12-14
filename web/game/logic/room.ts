@@ -481,6 +481,7 @@ function stepPlayer(ctx: RoomCtx, room: RoomState, input: InputFrame) {
       p.sf = 0;
       p.dodgeCool = P.dodgeCooldown;
       const aim = aimVector(m > 0.2 ? mx : p.aimX, m > 0.2 ? my : p.aimY, p.facing);
+      p.facing = facingFor(aim.x, aim.y, p.facing);
       p.vx = aim.x * P.dodgeSpeed;
       p.vy = aim.y * P.dodgeSpeed;
       emit(ctx, { t: "dodge" });
@@ -499,20 +500,25 @@ function stepPlayer(ctx: RoomCtx, room: RoomState, input: InputFrame) {
 
   // movement
   const accel = p.onPuddle ? P.slipAccel : P.accel;
+  const moveIntent = m > 0.2;
+  const resolveRoomMove = (wasWalking: boolean): "walk" | "idle" => {
+    const speed = Math.hypot(p.vx, p.vy);
+    return wasWalking ? (moveIntent || speed > 0.4 ? "walk" : "idle") : (moveIntent || speed > 0.8 ? "walk" : "idle");
+  };
   if (p.state === "dodge") {
-    if (p.sf >= P.dodgeFrames) p.state = "idle";
+    if (p.sf >= P.dodgeFrames) p.state = resolveRoomMove(true);
   } else if (p.state === "hurt") {
     p.vx *= 0.85;
     p.vy *= 0.85;
-    if (p.sf >= 16) p.state = "idle";
+    if (p.sf >= 16) p.state = resolveRoomMove(false);
   } else {
     const slow = p.state === "light" ? 0.35 : p.state === "heavy" ? 0.15 : room.towel.phase === "holding" ? 0.8 : 1;
     p.vx = approach(p.vx, mx * P.speed * slow, P.speed * accel);
     p.vy = approach(p.vy, my * P.speed * slow, P.speed * accel);
-    if (p.state === "light" && p.sf >= P.lightFrames) p.state = "idle";
-    if (p.state === "heavy" && p.sf >= P.heavyFrames) p.state = "idle";
-    if (p.state === "throw" && p.sf >= 12) p.state = "idle";
-    if (p.state === "idle" || p.state === "walk") p.state = Math.hypot(p.vx, p.vy) > 0.6 ? "walk" : "idle";
+    if (p.state === "light" && p.sf >= P.lightFrames) p.state = resolveRoomMove(false);
+    if (p.state === "heavy" && p.sf >= P.heavyFrames) p.state = resolveRoomMove(false);
+    if (p.state === "throw" && p.sf >= 12) p.state = resolveRoomMove(false);
+    if (p.state === "idle" || p.state === "walk") p.state = resolveRoomMove(p.state === "walk");
   }
   if (p.state === "walk" || p.state === "idle") p.facing = facingFor(mx, my, p.facing);
 
@@ -520,7 +526,7 @@ function stepPlayer(ctx: RoomCtx, room: RoomState, input: InputFrame) {
   const sway = ctx.level.swayAmp ? SWAY_LUT[Math.floor(room.frame / 8) % SWAY_LUT.length] * ctx.level.swayAmp : 0;
   p.x += p.vx + sway;
   p.y += p.vy;
-  p.walkT += Math.hypot(p.vx, p.vy);
+  if (p.state === "walk") p.walkT += Math.min(P.speed, Math.hypot(p.vx, p.vy));
   pushOut(ctx.level, room, p, P.radius);
 
   // melee hits

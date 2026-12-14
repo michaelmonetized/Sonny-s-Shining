@@ -72,6 +72,7 @@ export interface LabyrinthState {
   vx: number;
   vy: number;
   facing: Facing;
+  moving: boolean;
   walkT: number;
   done: boolean;
 }
@@ -86,6 +87,7 @@ export function createLabyrinth(): LabyrinthState {
     vx: 0,
     vy: 0,
     facing: "back",
+    moving: false,
     walkT: 0,
     done: false,
   };
@@ -104,12 +106,15 @@ export function stepLabyrinth(events: GameEvent[], s: LabyrinthState, input: Inp
     mx /= m;
     my /= m;
   }
+  const moveIntent = m > 0.2;
   s.vx = approach(s.vx, mx * LABYRINTH_SPEED, 0.9);
   s.vy = approach(s.vy, my * LABYRINTH_SPEED, 0.9);
   s.x += s.vx;
   s.y += s.vy;
-  s.walkT += Math.hypot(s.vx, s.vy);
-  if (Math.hypot(s.vx, s.vy) > 0.4) s.facing = facingFor(mx, my, s.facing);
+  const speed = Math.hypot(s.vx, s.vy);
+  s.moving = s.moving ? (moveIntent || speed > 0.35) : (moveIntent || speed > 0.65);
+  if (s.moving) s.walkT += Math.min(LABYRINTH_SPEED, speed);
+  if (moveIntent || speed > 0.35) s.facing = facingFor(mx, my, s.facing);
 
   const def = LABYRINTH_ROOMS[s.roomIndex];
   for (const o of def.obstacles) resolveObstacle(s, P.radius, o);
@@ -126,6 +131,7 @@ export function stepLabyrinth(events: GameEvent[], s: LabyrinthState, input: Inp
       s.vx = 0;
       s.vy = 0;
       s.facing = "back";
+      s.moving = false;
       if (s.roomIndex === 2) emit({ events }, { t: "giggle" });
     } else {
       s.done = true;

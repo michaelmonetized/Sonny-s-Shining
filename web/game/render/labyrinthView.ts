@@ -104,7 +104,7 @@ export function drawLabyrinth(
 
   // Room-specific interactive wall features (live Sonny mirror reflections & live tracking theatrical masks)
   if (room.kind === "mirror") {
-    const walkAct = Math.hypot(s.vx, s.vy) > 0.4 ? "walk" : "idle";
+    const walkAct = s.moving ? "walk" : "idle";
     const mirrorRects = paintedBg
       ? LABYRINTH_MIRROR_RECTS
       : ([
@@ -133,6 +133,7 @@ export function drawLabyrinth(
           walkT: s.walkT,
           animTick,
           height: 182,
+          stridePxPerTick: 5.4,
         })
       ) {
         drawSonny(ctx, rx, feetY, {
@@ -224,7 +225,7 @@ export function drawLabyrinth(
     y: s.y,
     draw: () => {
       const look = sonnyLook(s.facing);
-      const walkAct = Math.hypot(s.vx, s.vy) > 0.35 ? "walk" : "idle";
+      const walkAct = s.moving ? "walk" : "idle";
       contactShadow(ctx, s.x, sy(s.y), 40, 11);
       if (
         !drawSonnyOverhaul(ctx, overhaul, s.x, sy(s.y), {
@@ -235,6 +236,7 @@ export function drawLabyrinth(
           walkT: s.walkT,
           animTick,
           height: SONNY_H,
+          stridePxPerTick: 5.4,
         })
       ) {
         drawSonny(ctx, s.x, sy(s.y), {
