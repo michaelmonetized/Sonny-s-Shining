@@ -76,12 +76,15 @@ export class InputLatch {
 
   consume(): InputFrame {
     const held = this.down | this.tapped;
-    let mx = this.axisX;
-    let my = this.axisY;
-    if (held & BTN.LEFT) mx = -1;
-    if (held & BTN.RIGHT) mx = held & BTN.LEFT ? 0 : 1;
-    if (held & BTN.UP) my = -1;
-    if (held & BTN.DOWN) my = held & BTN.UP ? 0 : 1;
+    const analogActive = Math.hypot(this.axisX, this.axisY) > 0.01;
+    let mx = analogActive ? this.axisX : 0;
+    let my = analogActive ? this.axisY : 0;
+    if (!analogActive) {
+      if (this.down & BTN.LEFT) mx = -1;
+      if (this.down & BTN.RIGHT) mx = this.down & BTN.LEFT ? 0 : 1;
+      if (this.down & BTN.UP) my = -1;
+      if (this.down & BTN.DOWN) my = this.down & BTN.UP ? 0 : 1;
+    }
     const frame: InputFrame = {
       mx,
       my,

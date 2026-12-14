@@ -119,7 +119,41 @@ function menu(ctx: Ctx, F: Fonts, items: string[], sel: number, x: number, y: nu
   });
 }
 
-export function drawGate(ctx: Ctx, A: Assets, F: Fonts, loaded: number, total: number, time: number) {
+/** Crisp phone-readable BUILD badge at top-left (x=28, y=24), clear of .pad-stick, .pad-utils & Dynamic Island. */
+export function drawBuildBadge(ctx: Ctx, F: Fonts, versionSha?: string) {
+  if (!versionSha) return;
+  const labelText = `BUILD ${versionSha.toUpperCase()}`;
+  ctx.save();
+  ctx.font = `400 36px ${F.hand}`;
+  const tw = ctx.measureText(labelText).width;
+  const w = Math.max(210, Math.ceil(tw + 44));
+  const h = 58;
+  const x = 28;
+  const y = 24;
+  ctx.fillStyle = "rgba(28, 24, 21, 0.86)";
+  ctx.strokeStyle = "#d6a13f";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 12);
+  ctx.fill();
+  ctx.stroke();
+  text(ctx, labelText, x + w / 2, y + 41, 36, F.hand, {
+    align: "center",
+    color: "#f3e6c8",
+    outline: 5,
+  });
+  ctx.restore();
+}
+
+export function drawGate(
+  ctx: Ctx,
+  A: Assets,
+  F: Fonts,
+  loaded: number,
+  total: number,
+  time: number,
+  versionSha?: string,
+) {
   // Pre-gate strictly uses CORE_ASSETS (0 KB overhaul downloaded before gate dismiss!)
   cover(ctx, A["keyart-full.jpg"], 0.55);
   if (!A["keyart-full.jpg"]) parchmentBg(ctx);
@@ -138,6 +172,7 @@ export function drawGate(ctx: Ctx, A: Assets, F: Fonts, loaded: number, total: n
     ctx.restore();
     text(ctx, "keyboard · gamepad · touch", 960, 792, 28, F.hand, { align: "center", color: "#6e2430" });
   }
+  drawBuildBadge(ctx, F, versionSha);
 }
 
 export function drawStageLoading(ctx: Ctx, F: Fonts, title: string, done: number, total: number) {
@@ -203,13 +238,7 @@ export function drawTitle(
     color: "#f3e6c8",
     outline: 5,
   });
-  if (versionSha) {
-    text(ctx, `build ${versionSha}`, 28, 1060, 22, F.hand, {
-      align: "left",
-      color: "#f3e6c8",
-      outline: 4,
-    });
-  }
+  drawBuildBadge(ctx, F, versionSha);
 }
 
 export function drawLevelSelect(
@@ -382,11 +411,12 @@ export function drawSettings(ctx: Ctx, g: GameState, F: Fonts, overhaul?: Overha
   });
 }
 
-export function drawPause(ctx: Ctx, g: GameState, F: Fonts, overhaul?: OverhaulImages) {
+export function drawPause(ctx: Ctx, g: GameState, F: Fonts, overhaul?: OverhaulImages, versionSha?: string) {
   ctx.fillStyle = "rgba(20,10,4,0.55)";
   ctx.fillRect(0, 0, 1920, 1080);
   text(ctx, "TIME OUT!", 960, 300, 100, F.display, { align: "center", color: "#f3e6c8", outline: 14 });
   menu(ctx, F, pauseItems(g), g.menu, 960, 460, 640, overhaul);
+  drawBuildBadge(ctx, F, versionSha);
 }
 
 /** Draw animated hand-inked stage cast preview inside the Stage Intro playbill card (zero legacy ensemble cutouts!). */

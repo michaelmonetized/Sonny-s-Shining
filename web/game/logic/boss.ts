@@ -17,6 +17,7 @@ import {
 } from "../data/difficulty";
 import { PROJECTILES } from "../data/projectiles";
 import type { BossDef, BossId, PatternId, ProjKind } from "../data/types";
+import { FACING_DEBOUNCE_TICKS, FACING_MIN_DWELL_TICKS } from "./facing";
 import { createMatcher, stepMatcher, type SeqMatcher } from "./fatality";
 import { createHealth, damage, isDead, type Health } from "./health";
 import { activeSequence, computeRainTargets, STAGE_MIN_X, STAGE_W, stepActivePattern, telegraphFrames } from "./patterns";
@@ -28,6 +29,8 @@ export { STAGE_MIN_X, STAGE_W };
 
 export type BossPlayerState = "idle" | "walk" | "jump" | "crouch" | "light" | "heavy" | "dodge" | "hurt" | "throw";
 
+export const BOSS_LOCO_GRACE_TICKS = 3;
+
 export interface BossPlayer {
   x: number;
   y: number;
@@ -35,6 +38,12 @@ export interface BossPlayer {
   vy: number;
   onGround: boolean;
   facing: 1 | -1;
+  /** Intentional locomotion facing for side visuals (separate from combat facing=1 for crouch block) */
+  moveDir: 1 | -1;
+  moveDirPending: (1 | -1) | null;
+  moveDirPendingTicks: number;
+  moveDirDwell: number;
+  locoGrace: number;
   state: BossPlayerState;
   sf: number;
   invuln: number;
@@ -146,6 +155,11 @@ export function createBoss(def: BossDef, hp?: Health): BossState {
       vy: 0,
       onGround: true,
       facing: 1,
+      moveDir: 1,
+      moveDirPending: null,
+      moveDirPendingTicks: 0,
+      moveDirDwell: FACING_MIN_DWELL_TICKS,
+      locoGrace: 0,
       state: "idle",
       sf: 0,
       invuln: 0,
@@ -246,6 +260,7 @@ function hurtPlayer(ctx: BossCtx, s: BossState, amount: number, blockable: boole
   if (!blocking) {
     p.state = "hurt";
     p.sf = 0;
+    p.locoGrace = 0;
     p.vx = -7;
     if (s.towel.phase === "holding") clearHeld(s.towel);
     s.towel.phase = "idle";
@@ -362,6 +377,40 @@ function stepBossActor(ctx: BossCtx, s: BossState) {
   stepActivePattern(ctx, s);
 }
 
+function stepBossMoveDir(p: BossPlayer, mx: -1 | 0 | 1, fighting: boolean, immediate = false) {
+  p.moveDirDwell = Math.min(999, p.moveDirDwell + 1);
+  if (!fighting || mx === 0) {
+    p.moveDirPending = null;
+    p.moveDirPendingTicks = 0;
+    return;
+  }
+  const desired: 1 | -1 = mx < 0 ? -1 : 1;
+  if (desired === p.moveDir) {
+    p.moveDirPending = null;
+    p.moveDirPendingTicks = 0;
+    return;
+  }
+  if (immediate) {
+    p.moveDir = desired;
+    p.moveDirPending = null;
+    p.moveDirPendingTicks = 0;
+    p.moveDirDwell = 0;
+    return;
+  }
+  if (p.moveDirPending === desired) {
+    p.moveDirPendingTicks++;
+  } else {
+    p.moveDirPending = desired;
+    p.moveDirPendingTicks = 1;
+  }
+  if (p.moveDirPendingTicks >= FACING_DEBOUNCE_TICKS && p.moveDirDwell >= FACING_MIN_DWELL_TICKS) {
+    p.moveDir = desired;
+    p.moveDirPending = null;
+    p.moveDirPendingTicks = 0;
+    p.moveDirDwell = 0;
+  }
+}
+
 function stepPlayer(ctx: BossCtx, s: BossState, input: InputFrame) {
   const def = ctx.def;
   const p = s.player;
@@ -400,6 +449,7 @@ function stepPlayer(ctx: BossCtx, s: BossState, input: InputFrame) {
     clearHeld(s.towel);
     p.state = "throw";
     p.sf = 0;
+    p.locoGrace = 0;
     emit(ctx, { t: "throw", x: p.x, y: p.y + 120 });
   }
 
@@ -432,51 +482,92 @@ function stepPlayer(ctx: BossCtx, s: BossState, input: InputFrame) {
       });
       p.state = "throw";
       p.sf = 0;
+      p.locoGrace = 0;
       emit(ctx, { t: "launcher", x: p.x, y: p.y + 120 });
     } else if (has(input.pressed, BTN.DODGE) && p.dodgeCool === 0) {
       p.state = "dodge";
       p.sf = 0;
+      p.locoGrace = 0;
       p.dodgeCool = P.dodgeCooldown;
-      p.vx = (mx || -1) * P.dodgeSpeed;
+      const dDir: 1 | -1 = mx !== 0 ? (mx < 0 ? -1 : 1) : -1;
+      p.moveDir = dDir;
+      p.moveDirPending = null;
+      p.moveDirPendingTicks = 0;
+      p.moveDirDwell = 0;
+      p.vx = dDir * P.dodgeSpeed;
       emit(ctx, { t: "dodge" });
     } else if ((has(input.pressed, BTN.UP) || has(input.pressed, BTN.JUMP)) && p.onGround) {
       p.vy = PB.jumpV;
       p.onGround = false;
       p.state = "jump";
       p.sf = 0;
+      p.locoGrace = 0;
     } else if (has(input.pressed, BTN.LIGHT) && s.towel.phase !== "holding") {
       p.state = "light";
       p.sf = 0;
+      p.locoGrace = 0;
       p.hitDone = false;
       emit(ctx, { t: "swing", heavy: false });
     } else if (has(input.pressed, BTN.HEAVY) && s.towel.phase !== "holding") {
       p.state = "heavy";
       p.sf = 0;
+      p.locoGrace = 0;
       p.hitDone = false;
       emit(ctx, { t: "swing", heavy: true });
     }
   }
 
+  const moveIntent = fighting && mx !== 0 && !wantsCrouch && p.onGround;
+  let grace = false;
+  if (p.onGround && (p.state === "idle" || p.state === "walk") && fighting && !wantsCrouch) {
+    if (moveIntent) {
+      p.locoGrace = BOSS_LOCO_GRACE_TICKS;
+    } else if (p.locoGrace > 0) {
+      grace = true;
+      p.locoGrace--;
+    }
+  } else {
+    p.locoGrace = 0;
+  }
+
   const resolveBossGround = (wasWalking: boolean): "crouch" | "walk" | "idle" => {
     if (wantsCrouch) {
       p.crouching = true;
+      p.locoGrace = 0;
       return "crouch";
     }
-    const moving = (fighting && mx !== 0) || Math.abs(p.vx) > (wasWalking ? 0.35 : 0.65);
+    const moving = moveIntent || (wasWalking && grace) || Math.abs(p.vx) > (wasWalking ? 0.35 : 0.65);
     return moving ? "walk" : "idle";
   };
+  let exitedAction = false;
   if (p.state === "dodge") {
-    if (p.sf >= P.dodgeFrames) p.state = p.onGround ? resolveBossGround(true) : "jump";
+    if (p.sf >= P.dodgeFrames) {
+      p.state = p.onGround ? resolveBossGround(true) : "jump";
+      exitedAction = true;
+    }
   } else if (p.state === "hurt") {
     p.vx *= 0.85;
-    if (p.sf >= 16) p.state = p.onGround ? resolveBossGround(false) : "jump";
+    if (p.sf >= 16) {
+      p.state = p.onGround ? resolveBossGround(false) : "jump";
+      exitedAction = true;
+    }
   } else {
     const slow = p.state === "light" ? 0.3 : p.state === "heavy" ? 0.1 : p.crouching ? 0 : 1;
     p.vx = approach(p.vx, fighting ? mx * PB.speed * slow : 0, 1.6);
-    if (p.state === "light" && p.sf >= P.lightFrames) p.state = p.onGround ? resolveBossGround(false) : "jump";
-    if (p.state === "heavy" && p.sf >= P.heavyFrames) p.state = p.onGround ? resolveBossGround(false) : "jump";
-    if (p.state === "throw" && p.sf >= 12) p.state = p.onGround ? resolveBossGround(false) : "jump";
+    if (p.state === "light" && p.sf >= P.lightFrames) {
+      p.state = p.onGround ? resolveBossGround(false) : "jump";
+      exitedAction = true;
+    }
+    if (p.state === "heavy" && p.sf >= P.heavyFrames) {
+      p.state = p.onGround ? resolveBossGround(false) : "jump";
+      exitedAction = true;
+    }
+    if (p.state === "throw" && p.sf >= 12) {
+      p.state = p.onGround ? resolveBossGround(false) : "jump";
+      exitedAction = true;
+    }
     if (p.onGround && (p.state === "idle" || p.state === "walk" || p.state === "jump" || p.state === "crouch")) {
+      if (exitedAction && moveIntent) p.locoGrace = BOSS_LOCO_GRACE_TICKS;
       p.state = p.crouching ? "crouch" : resolveBossGround(p.state === "walk");
     }
   }
@@ -489,8 +580,20 @@ function stepPlayer(ctx: BossCtx, s: BossState, input: InputFrame) {
       p.y = 0;
       p.vy = 0;
       p.onGround = true;
-      if (p.state === "jump") p.state = resolveBossGround(false);
+      if (p.state === "jump") {
+        p.state = resolveBossGround(false);
+        exitedAction = true;
+      }
     }
+  }
+  if (p.state === "walk" || p.state === "idle") {
+    stepBossMoveDir(p, mx, fighting, exitedAction);
+    if (p.state === "idle" && !moveIntent) {
+      p.moveDir = 1;
+    }
+  } else if (!fighting) {
+    p.moveDirPending = null;
+    p.moveDirPendingTicks = 0;
   }
 
   // Boss body collision:

@@ -11,6 +11,7 @@ import { START_LIVES } from "../data/difficulty";
 import { getLevel } from "../data/levels";
 import type { BossId, StageId } from "../data/types";
 import { createBoss, stepBoss, type BossState } from "./boss";
+import { computeRainTargets } from "./patterns";
 import { createChase, stepChase, type ChaseState } from "./chase";
 import { createLabyrinth, stepLabyrinth, type LabyrinthState } from "./labyrinth";
 import { createLauncher, type LauncherState } from "./launcher";
@@ -46,6 +47,8 @@ export type PlayState =
 export interface GameOptions {
   /** Runtime-only jump from ?level=<id> (never persisted to save) */
   initialStage?: StageId | null;
+  /** Runtime-only ?boss=1 jump straight into side-view boss fight (never persisted to save) */
+  initialBoss?: boolean;
   /** Runtime-only ?unlock=all flag (never persisted to save) */
   unlockAll?: boolean;
 }
@@ -132,14 +135,16 @@ export function createGame(seed: number, save: SaveData = defaultSave(), opts: G
     quit: false,
   };
   g.score.best = save.bestScore;
-  if (opts.initialStage) {
-    const entry = getStage(opts.initialStage);
+  const requestedStage = opts.initialStage ?? (opts.initialBoss ? "bertie" : null);
+  if (requestedStage) {
+    const entry = getStage(requestedStage);
     g.runtimeLevelJump = true;
     g.stageIndex = entry.index;
     g.stageId = entry.id;
     // Runtime unlock of Ball Launcher when jumping directly to stages after Tippi (index >= 4), without persisting
     if (entry.index >= 4) g.launcher.unlocked = true;
-    if (entry.kind === "labyrinth") startLabyrinth(g);
+    if (opts.initialBoss && entry.kind === "level") startBoss(g, { skipIntro: true });
+    else if (entry.kind === "labyrinth") startLabyrinth(g);
     else go(g, "intro");
   }
   return g;
@@ -240,9 +245,21 @@ export function startRoom(g: GameState) {
   go(g, "room");
 }
 
-export function startBoss(g: GameState) {
+export function startBoss(g: GameState, opts: { skipIntro?: boolean } = {}) {
   const bossDef = getBoss(g.stageId as BossId);
-  g.play = { kind: "boss", state: createBoss(bossDef) };
+  const state = createBoss(bossDef);
+  if (opts.skipIntro) {
+    state.phase = "fight";
+    state.phaseFrames = 0;
+    if (state.boss.pattern === "rain" && bossDef.patterns.rain) {
+      state.boss.rainTargets = computeRainTargets(
+        { def: bossDef, rng: g, score: g.score, events: g.events, launcher: g.launcher },
+        state,
+        bossDef.patterns.rain.count,
+      );
+    }
+  }
+  g.play = { kind: "boss", state };
   g.lastBossId = bossDef.id;
   g.result = null;
   if (canPersistProgress(g) && !g.save.reachedBoss) {

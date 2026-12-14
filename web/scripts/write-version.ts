@@ -22,6 +22,11 @@ function resolveCommit(): string {
 }
 
 const commit = resolveCommit();
+if (process.env.VERCEL_ENV === "production" && commit === "dev-local") {
+  throw new Error(
+    "write-version.ts: refusing to build production without a real commit SHA (pass --build-env BUILD_COMMIT_SHA=$(git rev-parse HEAD))",
+  );
+}
 const sha = commit === "dev-local" ? "dev" : commit.slice(0, 7);
 const outDir = resolve(import.meta.dir, "..", "public", "game");
 mkdirSync(outDir, { recursive: true });

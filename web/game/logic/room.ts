@@ -19,7 +19,7 @@ import {
 import { ENEMIES } from "../data/enemies";
 import { PROJECTILES } from "../data/projectiles";
 import type { BossId, EnemyKind, HazardKind, LevelDef, Obstacle, ProjKind } from "../data/types";
-import { aimVector, facingFor, type Facing } from "./facing";
+import { aimVector, createFacingState, facingFor, stepFacing, type Facing, type FacingState } from "./facing";
 import { createHealth, damage, heal, isDead, type Health } from "./health";
 import { addLauncherCharge, canFireLauncher, type LauncherState } from "./launcher";
 import { buildGrid, isReachable, type NavGrid } from "./pathfind";
@@ -56,12 +56,16 @@ const SWAY_LUT: readonly number[] = [
 
 export type { LauncherState };
 
+export const LOCO_GRACE_TICKS = 3;
+
 export interface Player {
   x: number;
   y: number;
   vx: number;
   vy: number;
   facing: Facing;
+  facingState: FacingState;
+  locoGrace: number;
   aimX: number;
   aimY: number;
   state: PlayerState;
@@ -208,6 +212,8 @@ export function createRoom(level: LevelDef, hp?: Health): RoomState {
     vx: 0,
     vy: 0,
     facing: "back",
+    facingState: createFacingState("back"),
+    locoGrace: 0,
     aimX: 0,
     aimY: -1,
     state: "idle",
@@ -343,6 +349,7 @@ function hurtPlayer(ctx: RoomCtx, room: RoomState, amount: number, fromX: number
   p.invuln = HURT_IFRAMES;
   p.state = "hurt";
   p.sf = 0;
+  p.locoGrace = 0;
   const d = Math.max(1, dist(p.x, p.y, fromX, fromY));
   p.vx = ((p.x - fromX) / d) * 7;
   p.vy = ((p.y - fromY) / d) * 7;
@@ -442,6 +449,7 @@ function stepPlayer(ctx: RoomCtx, room: RoomState, input: InputFrame) {
     clearHeld(room.towel);
     p.state = "throw";
     p.sf = 0;
+    p.locoGrace = 0;
     emit(ctx, { t: "throw", x: p.x, y: p.y });
   }
 
@@ -472,55 +480,103 @@ function stepPlayer(ctx: RoomCtx, room: RoomState, input: InputFrame) {
     });
     p.state = "throw";
     p.sf = 0;
+    p.locoGrace = 0;
     emit(ctx, { t: "launcher", x: p.x, y: p.y });
+  }
+
+  if (p.facingState.facing !== p.facing) {
+    p.facingState.facing = p.facing;
+    p.facingState.pending = null;
+    p.facingState.pendingTicks = 0;
   }
 
   if (!busy) {
     if (has(input.pressed, BTN.DODGE) && p.dodgeCool === 0) {
       p.state = "dodge";
       p.sf = 0;
+      p.locoGrace = 0;
       p.dodgeCool = P.dodgeCooldown;
       const aim = aimVector(m > 0.2 ? mx : p.aimX, m > 0.2 ? my : p.aimY, p.facing);
-      p.facing = facingFor(aim.x, aim.y, p.facing);
+      p.facing = stepFacing(p.facingState, aim.x, aim.y, true, true);
       p.vx = aim.x * P.dodgeSpeed;
       p.vy = aim.y * P.dodgeSpeed;
       emit(ctx, { t: "dodge" });
     } else if (has(input.pressed, BTN.LIGHT) && room.towel.phase !== "holding") {
       p.state = "light";
       p.sf = 0;
+      p.locoGrace = 0;
       p.hitIds = [];
       emit(ctx, { t: "swing", heavy: false });
     } else if (has(input.pressed, BTN.HEAVY) && room.towel.phase !== "holding") {
       p.state = "heavy";
       p.sf = 0;
+      p.locoGrace = 0;
       p.hitIds = [];
       emit(ctx, { t: "swing", heavy: true });
     }
   }
 
-  // movement
+  // movement (parallel locoGrace covers 1-3 tick key-swap / center-cross gaps without stacking after stop)
   const accel = p.onPuddle ? P.slipAccel : P.accel;
   const moveIntent = m > 0.2;
+  let grace = false;
+  if (p.state === "idle" || p.state === "walk") {
+    if (moveIntent) {
+      p.locoGrace = LOCO_GRACE_TICKS;
+    } else if (p.locoGrace > 0) {
+      grace = true;
+      p.locoGrace--;
+    }
+  } else {
+    p.locoGrace = 0;
+  }
   const resolveRoomMove = (wasWalking: boolean): "walk" | "idle" => {
     const speed = Math.hypot(p.vx, p.vy);
-    return wasWalking ? (moveIntent || speed > 0.4 ? "walk" : "idle") : (moveIntent || speed > 0.8 ? "walk" : "idle");
+    return wasWalking
+      ? moveIntent || grace || speed > 0.4
+        ? "walk"
+        : "idle"
+      : moveIntent || speed > 0.8
+        ? "walk"
+        : "idle";
   };
+  let exitedAction = false;
   if (p.state === "dodge") {
-    if (p.sf >= P.dodgeFrames) p.state = resolveRoomMove(true);
+    if (p.sf >= P.dodgeFrames) {
+      p.state = resolveRoomMove(true);
+      exitedAction = true;
+    }
   } else if (p.state === "hurt") {
     p.vx *= 0.85;
     p.vy *= 0.85;
-    if (p.sf >= 16) p.state = resolveRoomMove(false);
+    if (p.sf >= 16) {
+      p.state = resolveRoomMove(false);
+      exitedAction = true;
+    }
   } else {
     const slow = p.state === "light" ? 0.35 : p.state === "heavy" ? 0.15 : room.towel.phase === "holding" ? 0.8 : 1;
     p.vx = approach(p.vx, mx * P.speed * slow, P.speed * accel);
     p.vy = approach(p.vy, my * P.speed * slow, P.speed * accel);
-    if (p.state === "light" && p.sf >= P.lightFrames) p.state = resolveRoomMove(false);
-    if (p.state === "heavy" && p.sf >= P.heavyFrames) p.state = resolveRoomMove(false);
-    if (p.state === "throw" && p.sf >= 12) p.state = resolveRoomMove(false);
-    if (p.state === "idle" || p.state === "walk") p.state = resolveRoomMove(p.state === "walk");
+    if (p.state === "light" && p.sf >= P.lightFrames) {
+      p.state = resolveRoomMove(false);
+      exitedAction = true;
+    }
+    if (p.state === "heavy" && p.sf >= P.heavyFrames) {
+      p.state = resolveRoomMove(false);
+      exitedAction = true;
+    }
+    if (p.state === "throw" && p.sf >= 12) {
+      p.state = resolveRoomMove(false);
+      exitedAction = true;
+    }
+    if (p.state === "idle" || p.state === "walk") {
+      if (exitedAction && moveIntent) p.locoGrace = LOCO_GRACE_TICKS;
+      p.state = resolveRoomMove(p.state === "walk");
+    }
   }
-  if (p.state === "walk" || p.state === "idle") p.facing = facingFor(mx, my, p.facing);
+  if (p.state === "walk" || p.state === "idle") {
+    p.facing = stepFacing(p.facingState, mx, my, moveIntent, exitedAction);
+  }
 
   // Subtle deterministic deck sway on Kewpie's Kicking Klipper (pure integer LUT of room.frame)
   const sway = ctx.level.swayAmp ? SWAY_LUT[Math.floor(room.frame / 8) % SWAY_LUT.length] * ctx.level.swayAmp : 0;

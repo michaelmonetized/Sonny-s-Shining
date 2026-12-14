@@ -9,14 +9,22 @@
  * - Enforces reducedFlashing accessibility invariants (<= 3 Hz always, 0 Hz when reducedFlashing ON).
  */
 import type { GameEvent } from "../core/events";
+import { PLAYER_BOSS as PB, PLAYER_ROOM as P } from "../data/difficulty";
 import type { OverhaulImages } from "../engine/overhaulAssets";
 import type { GameState } from "../logic/game";
 import { clipDuration } from "./anim";
 import { drawOverhaulClip } from "./atlas";
 import { CLIPS } from "./atlasData";
 import { blobPath, inked, line, type Ctx } from "./ink";
+import {
+  createLocomotionVisual,
+  resetLocomotionVisual,
+  stepLocomotionVisual,
+  type LocomotionVisualState,
+} from "./locomotionVisual";
 import { INK } from "./palette";
 import { drawTitleCard } from "./postfx";
+import type { SonnyAction, SonnyView } from "./sonny";
 
 export type FxSpace = "room" | "boss" | "chase" | "screen";
 
@@ -80,8 +88,12 @@ export interface FxTrackers {
   muzzleVariant: number;
   prevWalkStep: number;
   prevScene: string;
+  /** Identity ref of active play state so RESTART CHECKPOINT resets trackers cleanly */
+  playRef: object | null;
   bossIntroCardTick: number;
   bossKoCardTick: number;
+  /** Fixed 60 Hz Sonny visual locomotion & transition controller */
+  loco: LocomotionVisualState;
 }
 
 export interface Fx {
@@ -109,8 +121,10 @@ function defaultTrackers(): FxTrackers {
     muzzleVariant: 0,
     prevWalkStep: -1,
     prevScene: "",
+    playRef: null,
     bossIntroCardTick: -1,
     bossKoCardTick: -1,
+    loco: createLocomotionVisual(),
   };
 }
 
@@ -309,8 +323,10 @@ export function fxEvent(fx: Fx, e: GameEvent, space: FxSpace, shakeScale: number
 export function syncFxFromState(fx: Fx, g: GameState) {
   if (g.paused) return;
   const tr = fx.track;
-  if (g.scene !== tr.prevScene) {
+  const curPlayRef = g.play?.state ?? null;
+  if (g.scene !== tr.prevScene || curPlayRef !== tr.playRef) {
     tr.prevScene = g.scene;
+    tr.playRef = curPlayRef;
     tr.prevOnGround = true;
     tr.landSquash = 0;
     tr.prevEnraged = false;
@@ -318,8 +334,10 @@ export function syncFxFromState(fx: Fx, g: GameState) {
     tr.enrageSteam = 0;
     tr.throwIsLauncher = false;
     tr.prevWalkStep = -1;
-    tr.bossIntroCardTick = g.scene === "boss" ? 0 : -1;
+    tr.bossIntroCardTick =
+      g.scene === "boss" && g.play?.kind === "boss" && g.play.state.phase === "intro" ? 0 : -1;
     tr.bossKoCardTick = -1;
+    resetLocomotionVisual(tr.loco);
   }
 
   // Determine hitstop so cel animations freeze cleanly during impact freeze-frames!
@@ -363,6 +381,41 @@ export function syncFxFromState(fx: Fx, g: GameState) {
           spawnSpriteFx(fx, "fx_dust_step", "room", p.x - p.vx * 2, p.y + 12, 62, { vx: -p.vx * 0.15 });
         }
       }
+
+      // Step fixed-60 Hz Sonny visual locomotion & transition controller (Room)
+      const view: SonnyView = p.facing === "left" || p.facing === "right" ? "side" : p.facing;
+      const baseDir: 1 | -1 = p.facing === "left" ? -1 : 1;
+      const dodgeDir: 1 | -1 = Math.abs(p.vx) > 0.1 ? (p.vx > 0 ? 1 : -1) : baseDir;
+      const towel =
+        r.towel.phase === "open" || r.towel.phase === "late"
+          ? "towel"
+          : r.towel.phase === "holding"
+            ? "hold"
+            : null;
+      const action: SonnyAction =
+        p.state === "hurt"
+          ? "hurt"
+          : p.state === "dodge"
+            ? "dodge"
+            : p.state === "light"
+              ? "light"
+              : p.state === "heavy"
+                ? "heavy"
+                : p.state === "throw"
+                  ? "throw"
+                  : towel ?? (p.state === "walk" ? "walk" : "idle");
+      stepLocomotionVisual(tr.loco, {
+        playRef: r,
+        view,
+        dir: p.state === "dodge" ? dodgeDir : baseDir,
+        action,
+        facingPending: p.facingState.pending !== null,
+        speedPx: Math.hypot(p.vx, p.vy),
+        stridePxPerTick: P.speed,
+        sf: p.sf,
+        walkT: p.walkT,
+        animTick: tr.animTick,
+      });
     }
   } else if (g.scene === "boss" && g.play?.kind === "boss") {
     const s = g.play.state;
@@ -451,7 +504,61 @@ export function syncFxFromState(fx: Fx, g: GameState) {
           });
         }
       }
+
+      // Step fixed-60 Hz Sonny visual locomotion & transition controller (Boss)
+      const towel =
+        s.towel.phase === "open" || s.towel.phase === "late"
+          ? "towel"
+          : s.towel.phase === "holding"
+            ? "hold"
+            : null;
+      const baseAction: SonnyAction =
+        p.state === "hurt"
+          ? "hurt"
+          : p.state === "dodge"
+            ? "dodge"
+            : p.state === "light"
+              ? "light"
+              : p.state === "heavy"
+                ? "heavy"
+                : p.state === "throw"
+                  ? "throw"
+                  : towel ?? (p.state === "walk" ? "walk" : "idle");
+      const resolvedAction = p.crouching ? "crouch" : !p.onGround && p.state === "jump" ? "jump" : baseAction;
+      const dir: 1 | -1 =
+        resolvedAction === "dodge" || (resolvedAction === "walk" && tr.landSquash === 0) ? p.moveDir : 1;
+      stepLocomotionVisual(tr.loco, {
+        playRef: s,
+        view: "side",
+        dir,
+        action: resolvedAction,
+        facingPending: p.moveDirPending !== null,
+        speedPx: Math.abs(p.vx),
+        stridePxPerTick: PB.speed,
+        sf: p.sf,
+        walkT: p.walkT,
+        animTick: tr.animTick,
+        vy: p.vy,
+        landSquash: tr.landSquash,
+      });
     }
+  } else if (g.scene === "labyrinth" && g.play?.kind === "labyrinth") {
+    const lab = g.play.state;
+    const view: SonnyView = lab.facing === "left" || lab.facing === "right" ? "side" : lab.facing;
+    const dir: 1 | -1 = lab.facing === "left" ? -1 : 1;
+    stepLocomotionVisual(tr.loco, {
+      playRef: lab,
+      labyrinthRoomIndex: lab.roomIndex,
+      view,
+      dir,
+      action: lab.moving ? "walk" : "idle",
+      facingPending: lab.facingState.pending !== null,
+      speedPx: Math.hypot(lab.vx, lab.vy),
+      stridePxPerTick: P.speed,
+      sf: 0,
+      walkT: lab.walkT,
+      animTick: tr.animTick,
+    });
   }
 }
 

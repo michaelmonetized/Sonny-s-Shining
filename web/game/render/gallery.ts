@@ -204,10 +204,10 @@ export function drawGallery(ctx: Ctx, st: GalleryState, O: OverhaulImages | unde
     // Row 1: Idles, Walks, Run, Dash
     const row1: Array<{ clip: string; label: string; sub: string; x: number; fx?: "dash" | "muzzle" }> = [
       { clip: "sonny_idle_front", label: "FRONT IDLE", sub: "breathe + blink", x: 185 },
-      { clip: "sonny_walk_front", label: "FRONT WALK", sub: "on twos", x: 435 },
+      { clip: "sonny_walk_front", label: "FRONT WALK", sub: "4 cels / 16f", x: 435 },
       { clip: "sonny_walk_back", label: "BACK WALK", sub: "from anim sheet", x: 685 },
       { clip: "sonny_run_side", label: "SIDE RUN", sub: "8 cels / 16f", x: 960 },
-      { clip: "sonny_dodge_side", label: "DASH SMEAR", sub: "ant→smear→snap", x: 1270, fx: "dash" },
+      { clip: "sonny_dodge_side", label: "SIDE DASH", sub: "18f lunge arc", x: 1270, fx: "dash" },
       { clip: "sonny_light_side", label: "LIGHT PUNCH", sub: "16f hit@4", x: 1550 },
       { clip: "sonny_heavy_side", label: "BOWL SWING", sub: "32f hit@13", x: 1775 },
     ];

@@ -1,12 +1,24 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { BUNDLED_BUILD_SHA } from "@/game/core/buildVersion";
 import { BTN } from "@/game/core/input";
+import {
+  autoReloadDelayMs,
+  buildReloadUrl,
+  canAutoReloadForSha,
+  commitAutoReloadSha,
+  shouldShowUpdateBanner,
+  stripReloadParam,
+  VersionMonitor,
+  type VersionUpdateInfo,
+} from "@/game/engine/versionCheck";
 import { findStageByQuery } from "@/game/data/campaign";
 import type { HostHandle, TouchUiState } from "@/game/engine/host";
 import { TouchController } from "@/game/engine/touchController";
 
 const INITIAL_UI: TouchUiState = {
+  gate: true,
   scene: "title",
   paused: false,
   panel: null,
@@ -31,6 +43,14 @@ function safeSetCapture(el: Element, pointerId: number) {
   }
 }
 
+function getSafeSessionStorage(): Storage | null {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
 export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: string; fontHand: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const hostRef = useRef<HostHandle | null>(null);
@@ -42,11 +62,13 @@ export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: str
 
   const [touch, setTouch] = useState(false);
   const [isGalleryUi, setIsGalleryUi] = useState(false);
+  const [isAutoplayUi, setIsAutoplayUi] = useState(false);
   const [ui, setUi] = useState<TouchUiState>(INITIAL_UI);
   const [pressedIds, setPressedIds] = useState<ReadonlySet<string>>(() => new Set());
   const [padPreset, setPadPreset] = useState<PadPreset>("std");
   const [canFullscreen, setCanFullscreen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<VersionUpdateInfo | null>(null);
 
   const syncPressed = useCallback(() => {
     const ctrl = touchCtrlRef.current;
@@ -71,11 +93,24 @@ export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: str
 
   useEffect(() => {
     // Hydrate touch preset & fullscreen capability strictly inside useEffect (zero SSR mismatch; zero storage access in ?gallery=1!)
-    const isGalleryParam = new URLSearchParams(window.location.search).get("gallery") === "1";
+    const params = new URLSearchParams(window.location.search);
+    const isGalleryParam = params.get("gallery") === "1";
+    const isAutoplayParam = params.has("autoplay");
     if (isGalleryParam) {
       window.setTimeout(() => setIsGalleryUi(true), 0);
     }
+    if (isAutoplayParam) {
+      window.setTimeout(() => setIsAutoplayUi(true), 0);
+    }
     if (!isGalleryParam) {
+      const cleaned = stripReloadParam(window.location.href);
+      if (cleaned) {
+        try {
+          window.history.replaceState(null, "", cleaned);
+        } catch {
+          /* ignore restricted history API */
+        }
+      }
       try {
         const saved = window.sessionStorage.getItem(PAD_STORAGE_KEY);
         if (saved === "std" || saved === "compact" || saved === "highvis") {
@@ -94,6 +129,78 @@ export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: str
     document.addEventListener("fullscreenchange", onFsChange);
     return () => document.removeEventListener("fullscreenchange", onFsChange);
   }, []);
+
+  // Stale-tab version monitor: checks /game/version.json (no-store) on startup, visibilitychange, pageshow(persisted), and online
+  useEffect(() => {
+    if (isGalleryUi || isAutoplayUi || typeof fetch !== "function") return;
+    const monitor = new VersionMonitor({
+      bundledSha: BUNDLED_BUILD_SHA,
+      fetchFn: (input, init) => fetch(input, init),
+      onUpdate: (info) => setUpdateInfo(info),
+    });
+    void monitor.check(true);
+
+    const onVis = () => {
+      if (document.visibilityState === "visible") {
+        void monitor.check(false);
+      }
+    };
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) {
+        void monitor.check(true);
+      }
+    };
+    const onOnline = () => {
+      void monitor.check(false);
+    };
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("pageshow", onPageShow);
+    window.addEventListener("online", onOnline);
+    return () => {
+      monitor.dispose();
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("pageshow", onPageShow);
+      window.removeEventListener("online", onOnline);
+    };
+  }, [isGalleryUi, isAutoplayUi]);
+
+  // Safe auto-reload on gate/title (1.5s) or paused (2.5s, cancelled on Resume); NEVER mid-fight!
+  useEffect(() => {
+    if (!updateInfo || isGalleryUi || isAutoplayUi) return;
+    const delay = autoReloadDelayMs(ui);
+    if (delay === null) return;
+    const storage = getSafeSessionStorage();
+    if (!canAutoReloadForSha(storage, updateInfo.latestSha)) return;
+
+    let timer: number | null = null;
+    const clearTimer = () => {
+      if (timer !== null) {
+        window.clearTimeout(timer);
+        timer = null;
+      }
+    };
+    const schedule = () => {
+      clearTimer();
+      if (document.visibilityState !== "visible") return;
+      timer = window.setTimeout(() => {
+        timer = null;
+        if (document.visibilityState !== "visible") return;
+        const st = getSafeSessionStorage();
+        if (!commitAutoReloadSha(st, updateInfo.latestSha)) return;
+        window.location.replace(buildReloadUrl(window.location.href, updateInfo.latestSha));
+      }, delay);
+    };
+    schedule();
+    const onVis = () => {
+      if (document.visibilityState === "visible") schedule();
+      else clearTimer();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      clearTimer();
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [updateInfo, ui, isGalleryUi, isAutoplayUi]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -120,6 +227,7 @@ export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: str
     const parsedSeed = rawSeed !== null && rawSeed.trim() !== "" ? Number(rawSeed) : NaN;
     const seed = Number.isFinite(parsedSeed) ? Math.floor(parsedSeed) : undefined;
     const initialStage = findStageByQuery(params.get("level"))?.id ?? null;
+    const initialBoss = params.get("boss") === "1";
     const unlockAll = params.get("unlock") === "all";
     const gallery = params.get("gallery") === "1";
     const rawStrip = params.get("strip");
@@ -145,6 +253,7 @@ export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: str
           debug: (params.get("debug") ?? "").split(",").filter(Boolean),
           seed,
           initialStage,
+          initialBoss,
           unlockAll,
           gallery,
           galleryStrip,
@@ -243,6 +352,12 @@ export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: str
     }
   };
 
+  const showUpdateBanner = Boolean(updateInfo && !isGalleryUi && shouldShowUpdateBanner(ui));
+  const triggerManualReload = () => {
+    if (!updateInfo) return;
+    window.location.replace(buildReloadUrl(window.location.href, updateInfo.latestSha));
+  };
+
   const renderButtons = () => {
     if (ui.paused || ui.panel !== null) {
       return (
@@ -297,8 +412,31 @@ export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: str
   };
 
   return (
-    <main className="play-root">
+    <main className={`play-root${showUpdateBanner ? " has-update-banner" : ""}`}>
       <canvas ref={canvasRef} className="play-canvas" tabIndex={0} aria-label="Sonny's Shining game" />
+      {showUpdateBanner && updateInfo && (
+        <button
+          type="button"
+          className={`update-banner${touch ? " has-touch" : ""}`}
+          role="status"
+          aria-live="polite"
+          onPointerDown={(e) => {
+            e.stopPropagation();
+          }}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+          }}
+          onClick={(e) => {
+            e.stopPropagation();
+            triggerManualReload();
+          }}
+        >
+          NEW VERSION AVAILABLE — TAP TO RELOAD
+          <span className="update-banner-sub">
+            {updateInfo.currentSha.toUpperCase()} → {updateInfo.latestSha.toUpperCase()}
+          </span>
+        </button>
+      )}
       {touch && !isGalleryUi && (
         <div
           className={`pad pad-preset-${padPreset}${ui.scene === "boss" ? " pad-boss" : ""}`}

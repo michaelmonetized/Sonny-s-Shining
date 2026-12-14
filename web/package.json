@@ -4,8 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "prebuild": "bun scripts/write-version.ts",
-    "build": "next build",
+    "build": "bun scripts/write-version.ts && next build",
     "start": "next start",
     "lint": "eslint",
     "test": "bun test game",

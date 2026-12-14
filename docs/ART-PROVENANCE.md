@@ -138,16 +138,23 @@ This document records the exact source, generation pipeline, reference plates, a
 | `shell_medallions_a` | `bertie`, `charlie`, `desi`, `harry`, `ivy` turnarounds | Antigravity `image-generator` | `#FF00FF` (`borderFlood`) | 5 text-free circular Art Deco portrait medallions (`med_bertie`, `med_charlie`, `med_desi`, `med_harry`, `med_ivy`) + `ui_map_pin_active`, `ui_padlock`, `ui_bubble_gold` |
 | `shell_medallions_b` | `tippi`, `bessie`, `kewpie`, `lucy` turnarounds | Antigravity `image-generator` | `#00FF00` (`borderFlood`) | 5 text-free circular Art Deco portrait medallions (`med_tippi`, `med_bessie`, `med_chase`, `med_kewpie`, `med_labyrinth`) + `ui_map_wreck`, `ui_music_note`, `ui_playbill_crest` |
 
+### Sonny Locomotion Continuity Pass (2026-12-14)
+
+| Sheet ID | Source Reference Plate(s) | Generator / Model | Chroma | Output Role |
+|---|---|---|---|---|
+| `sonny_run_side_v2` | `art/reference/sonny-color-turnaround.jpeg`, `art/reference/sonny-animation-sheet.jpeg`, `sonny_run_0` ref | Antigravity `image-generator` | `#FF00FF` | Cohesive forward-leaning side-run Contact/Down/Passing poses (`sonny_run_0..2, 4..6`, sheet-uniform scaled, replacing jarring upright/squat mismatches; paired with on-model reach pose from `sonny_run_side_8`) |
+| `sonny_front_and_transitions_v2` | `sonny_idle_front_0`, `sonny_idle_side_0`, `sonny_run_0` refs (derived from `sonny-color-turnaround.jpeg`) | Antigravity `image-generator` | `#FF00FF` | Row 1: 4 true straight-on frontal walk poses (`sonny_walk_front_0..3`, forward `"Sonny"` pocket, `allowMirror: false`). Row 2: matched side-idle breathe (`sonny_idle_side_1` in `sonny-b`) + side transitions (`sonny_run_start`, `sonny_run_stop`, `sonny_turn_side` in `sonny-a`, `allowMirror: true`) |
+
 ---
 
 ## 3. Shipped Packed Atlases (`web/public/game/overhaul/`)
 
-All **68 shipped WebP files** (driving **201 deterministic clips**) are generated reproducibly by `cd web && bun run art:pack` and indexed in `web/game/render/atlasData.ts`.
+All **68 shipped WebP files** (driving **204 deterministic clips**) are generated reproducibly by `cd web && bun run art:pack` and indexed in `web/game/render/atlasData.ts`.
 
 | Atlas Key | Content-Hashed File | Dimensions (px) | Disk Weight | Decoded RGBA | Load Group |
 |---|---|---:|---:|---:|---|
-| `sonny-a` | `sonny-a.f3b67035.webp` | `1936 × 856` | ~356 KB | 6.3 MB | `Shared` |
-| `sonny-b` | `sonny-b.3b0e9758.webp` | `2032 × 1152` | ~419 KB | 8.9 MB | `Shared` |
+| `sonny-a` | `sonny-a.aabb8765.webp` | `1944 × 848` | ~277 KB | 6.3 MB | `Shared` |
+| `sonny-b` | `sonny-b.b2b7983f.webp` | `2032 × 1152` | ~410 KB | 8.9 MB | `Shared` |
 | `fx-shared` | `fx-shared.1824ab16.webp` | `2016 × 640` | ~270 KB | 4.9 MB | `Shared` |
 | `hud-cards` | `hud-cards.355e0735.webp` | `1992 × 536` | ~88 KB | 4.1 MB | `Shared` |
 | `post-grain` | `post-grain.784e7af1.webp` | `960 × 540` | ~524 KB | 2.0 MB | `Shared` |

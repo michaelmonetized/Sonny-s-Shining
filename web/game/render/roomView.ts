@@ -108,7 +108,7 @@ import {
   drawVelvetRope,
 } from "./props";
 import { drawSonny, type SonnyAction, type SonnyView } from "./sonny";
-import { drawSonnyOverhaul } from "./sonnySprite";
+import { computeSonnyBbox, drawSonnyOverhaul, selectSonnyClip, type SonnyDebugCollector } from "./sonnySprite";
 import type { WaitressPose } from "./waitress";
 
 export const SONNY_H = 210;
@@ -176,6 +176,7 @@ export function drawRoom(
   time: number,
   debug: Set<string>,
   overhaul?: OverhaulImages,
+  sonnyDebug?: SonnyDebugCollector,
 ) {
   const L = getLevel(room.levelId);
   const camY = Math.round(room.cam.y);
@@ -720,7 +721,8 @@ export function drawRoom(
         else if (Math.floor(animTick / 12) % 2 === 0) ctx.globalAlpha = 0.45;
       }
       const dodgeDir: 1 | -1 = Math.abs(p.vx) > 0.1 ? (p.vx > 0 ? 1 : -1) : look.dir;
-      const drewOverhaulSonny = drawSonnyOverhaul(ctx, overhaul, x, y, {
+      const resolvedPose = fx.track.loco.active && fx.track.loco.playRef === room ? fx.track.loco.displayed : null;
+      const sonnyOpts = {
         view: look.view,
         dir: p.state === "dodge" ? dodgeDir : look.dir,
         action,
@@ -730,7 +732,32 @@ export function drawRoom(
         height: SONNY_H,
         flashAlpha: !reduced && p.state === "hurt" ? 0.45 : 0,
         stridePxPerTick: 5.4,
-      });
+        resolvedPose,
+      };
+      if (sonnyDebug) {
+        const sel = selectSonnyClip(sonnyOpts);
+        const info = computeSonnyBbox(sel.clipId, sel.tick, x, y, SONNY_H, sel.mirror);
+        sonnyDebug.sample = {
+          feetX: x,
+          feetY: y,
+          bbox: info.bbox,
+          clipId: sel.clipId,
+          frameId: info.frameId,
+          tick: sel.tick,
+          mirror: info.mirror,
+          facing: p.facing,
+          state: p.state,
+          action,
+          simFrame: g.frame,
+          animTick,
+          walkT: p.walkT,
+          vx: p.vx,
+          vy: p.vy,
+          invuln: p.invuln,
+          hitstop: room.hitstop,
+        };
+      }
+      const drewOverhaulSonny = drawSonnyOverhaul(ctx, overhaul, x, y, sonnyOpts);
       if (!drewOverhaulSonny) {
         drawSonny(ctx, x, y, { view: look.view, dir: look.dir, action, phase: p.walkT * 0.055, t, time: animTick, height: SONNY_H });
       }

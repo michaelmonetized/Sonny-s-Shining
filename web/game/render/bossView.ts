@@ -30,7 +30,7 @@ import { INK, ROOM } from "./palette";
 import { drawProjectile } from "./props";
 import { drawBossCutout } from "./roomView";
 import { drawSonny, type SonnyAction } from "./sonny";
-import { drawSonnyOverhaul } from "./sonnySprite";
+import { computeSonnyBbox, drawSonnyOverhaul, selectSonnyClip, type SonnyDebugCollector } from "./sonnySprite";
 import { drawTippiBoss } from "./tippi";
 
 export const FLOOR_Y = BOSS_FLOOR_Y;
@@ -50,6 +50,7 @@ export function drawBoss(
   F: Fonts,
   time: number,
   overhaul?: OverhaulImages,
+  sonnyDebug?: SonnyDebugCollector,
 ) {
   const def = getBoss(s.bossId);
   const fDef = def.forms ? def.forms[s.boss.form] : def;
@@ -121,7 +122,7 @@ export function drawBoss(
         : b.pose === "lean"
           ? -0.08
           : b.pose === "dazed"
-            ? Math.sin(time * 0.08) * 0.08
+            ? Math.sin(animTick * 0.08) * 0.08
             : 0;
   // Additive recoil lean & rubber-hose hit squash (preserves telegraph/dazed leans!)
   const lean = baseLean + flashFrac * 0.06;
@@ -163,7 +164,7 @@ export function drawBoss(
 
   if (b.pose === "dazed") {
     for (let i = 0; i < 4; i++) {
-      const a = time * 0.12 + (i * Math.PI) / 2;
+      const a = animTick * 0.12 + (i * Math.PI) / 2;
       text(ctx, "★", b.x + Math.cos(a) * 90, bossFeetY - bossH + 30 + Math.sin(a) * 20, 44, F.display, {
         align: "center",
         color: "#f2c14e",
@@ -213,22 +214,51 @@ export function drawBoss(
     if (g.save.settings.reducedFlashing) ctx.globalAlpha = 0.65;
     else if (Math.floor(animTick / 12) % 2 === 0) ctx.globalAlpha = 0.45;
   }
-  const resolvedAction = p.crouching ? "crouch" : !p.onGround && p.state === "jump" ? "jump" : action;
+  const resolvedAction: SonnyAction | "jump" | "crouch" = p.crouching ? "crouch" : !p.onGround && p.state === "jump" ? "jump" : action;
   const dir: 1 | -1 =
-    (resolvedAction === "dodge" || (resolvedAction === "walk" && fx.track.landSquash === 0)) && p.vx < -0.1 ? -1 : 1;
-  const drewOverhaulSonny = drawSonnyOverhaul(ctx, overhaul, p.x, FLOOR_Y - p.y, {
-    view: "side",
+    resolvedAction === "dodge" || (resolvedAction === "walk" && fx.track.landSquash === 0) ? p.moveDir : 1;
+  const resolvedPose = fx.track.loco.active && fx.track.loco.playRef === s ? fx.track.loco.displayed : null;
+  const sonnyH = Math.round(SONNY_H * 1.18);
+  const sonnyFeetY = FLOOR_Y - p.y;
+  const sonnyOpts = {
+    view: "side" as const,
     dir,
     action: resolvedAction,
     sf: p.sf,
     walkT: p.walkT,
     animTick,
     vy: p.vy,
-    height: Math.round(SONNY_H * 1.18),
+    height: sonnyH,
     flashAlpha: !reduced && p.state === "hurt" ? 0.5 : 0,
     landSquash: fx.track.landSquash,
     stridePxPerTick: 7.5,
-  });
+    resolvedPose,
+  };
+  if (sonnyDebug) {
+    const sel = selectSonnyClip(sonnyOpts);
+    const info = computeSonnyBbox(sel.clipId, sel.tick, p.x, sonnyFeetY, sonnyH, sel.mirror);
+    sonnyDebug.sample = {
+      feetX: p.x,
+      feetY: sonnyFeetY,
+      bbox: info.bbox,
+      clipId: sel.clipId,
+      frameId: info.frameId,
+      tick: sel.tick,
+      mirror: info.mirror,
+      facing: info.mirror ? "left" : "right",
+      state: p.state,
+      action: resolvedAction,
+      simFrame: g.frame,
+      animTick,
+      walkT: p.walkT,
+      vx: p.vx,
+      vy: p.vy,
+      invuln: p.invuln,
+      hitstop: s.hitstop,
+    };
+  }
+  const drewOverhaulSonny = drawSonnyOverhaul(ctx, overhaul, p.x, sonnyFeetY, sonnyOpts);
+  void time;
   if (!drewOverhaulSonny) {
     const crouch = p.crouching ? 0.62 : 1;
     ctx.translate(p.x, FLOOR_Y - p.y);

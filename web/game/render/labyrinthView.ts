@@ -27,7 +27,8 @@ import { INK, PARCHMENT } from "./palette";
 import { drawBoothBack, drawBoothFront, drawPillar, drawPinRack, drawTableBack, drawTableFront } from "./props";
 import { sonnyLook } from "./roomView";
 import { drawSonny } from "./sonny";
-import { drawSonnyOverhaul } from "./sonnySprite";
+import type { LocomotionVisualState } from "./locomotionVisual";
+import { computeSonnyBbox, drawSonnyOverhaul, selectSonnyClip, type SonnyDebugCollector } from "./sonnySprite";
 
 const SONNY_H = 210;
 
@@ -38,6 +39,8 @@ export function drawLabyrinth(
   F: Fonts,
   animTick: number,
   overhaul?: OverhaulImages,
+  loco?: LocomotionVisualState,
+  sonnyDebug?: SonnyDebugCollector,
 ) {
   const room = LABYRINTH_ROOMS[s.roomIndex];
   const sy = (y: number) => LABYRINTH_WALL + y * FLOOR_SY - 60;
@@ -226,20 +229,45 @@ export function drawLabyrinth(
     draw: () => {
       const look = sonnyLook(s.facing);
       const walkAct = s.moving ? "walk" : "idle";
-      contactShadow(ctx, s.x, sy(s.y), 40, 11);
-      if (
-        !drawSonnyOverhaul(ctx, overhaul, s.x, sy(s.y), {
-          view: look.view,
-          dir: look.dir,
+      const feetY = sy(s.y);
+      contactShadow(ctx, s.x, feetY, 40, 11);
+      const resolvedPose = loco?.active && loco.playRef === s ? loco.displayed : null;
+      const sonnyOpts = {
+        view: look.view,
+        dir: look.dir,
+        action: walkAct as "walk" | "idle",
+        sf: 0,
+        walkT: s.walkT,
+        animTick,
+        height: SONNY_H,
+        stridePxPerTick: 5.4,
+        resolvedPose,
+      };
+      if (sonnyDebug) {
+        const sel = selectSonnyClip(sonnyOpts);
+        const info = computeSonnyBbox(sel.clipId, sel.tick, s.x, feetY, SONNY_H, sel.mirror);
+        sonnyDebug.sample = {
+          feetX: s.x,
+          feetY,
+          bbox: info.bbox,
+          clipId: sel.clipId,
+          frameId: info.frameId,
+          tick: sel.tick,
+          mirror: info.mirror,
+          facing: s.facing,
+          state: walkAct,
           action: walkAct,
-          sf: 0,
-          walkT: s.walkT,
+          simFrame: g.frame,
           animTick,
-          height: SONNY_H,
-          stridePxPerTick: 5.4,
-        })
-      ) {
-        drawSonny(ctx, s.x, sy(s.y), {
+          walkT: s.walkT,
+          vx: s.vx,
+          vy: s.vy,
+          invuln: 0,
+          hitstop: 0,
+        };
+      }
+      if (!drawSonnyOverhaul(ctx, overhaul, s.x, feetY, sonnyOpts)) {
+        drawSonny(ctx, s.x, feetY, {
           view: look.view,
           dir: look.dir,
           action: walkAct,

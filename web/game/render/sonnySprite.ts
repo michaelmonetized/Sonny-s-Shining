@@ -4,9 +4,37 @@
  * using deterministic 60 Hz clips drawn on twos. Enforces allowMirror=false on front "Sonny"-script poses.
  */
 import type { OverhaulImages } from "../engine/overhaulAssets";
+import { evaluateClip } from "./anim";
 import { drawOverhaulClip } from "./atlas";
+import { CLIPS, OVERHAUL_FRAMES, type OverhaulAtlasKey } from "./atlasData";
 import type { Ctx } from "./ink";
+import type { ResolvedSonnyPose } from "./locomotionVisual";
 import type { SonnyAction, SonnyView } from "./sonny";
+
+/** Runtime-only DOM-free debug sample populated when ?debug=sonnyrect is enabled. */
+export interface SonnyRectSample {
+  feetX: number;
+  feetY: number;
+  bbox: { x0: number; y0: number; w: number; h: number };
+  clipId: string;
+  frameId: string;
+  tick: number;
+  mirror: boolean;
+  facing: string;
+  state: string;
+  action: string;
+  simFrame: number;
+  animTick: number;
+  walkT: number;
+  vx: number;
+  vy: number;
+  invuln: number;
+  hitstop: number;
+}
+
+export interface SonnyDebugCollector {
+  sample: SonnyRectSample | null;
+}
 
 export interface SonnySpriteOpts {
   view: SonnyView;
@@ -28,9 +56,18 @@ export interface SonnySpriteOpts {
   landSquash?: number;
   /** World px per 60 Hz stride tick (defaults to Room speed 5.4; Boss passes 7.5 so cels never skip) */
   stridePxPerTick?: number;
+  /** Optional pre-resolved 60 Hz pose from LocomotionVisualState (handles transitions + >=2-tick cel lock) */
+  resolvedPose?: ResolvedSonnyPose | null;
 }
 
 export function selectSonnyClip(opts: SonnySpriteOpts): { clipId: string; tick: number; mirror: boolean } {
+  if (opts.resolvedPose) {
+    return {
+      clipId: opts.resolvedPose.clipId,
+      tick: opts.resolvedPose.tick,
+      mirror: opts.resolvedPose.mirror,
+    };
+  }
   const { view, dir, action, sf, walkT, animTick, vy = 0, landSquash = 0 } = opts;
   const mirror = view === "side" && dir < 0;
 
@@ -77,8 +114,6 @@ export function selectSonnyClip(opts: SonnySpriteOpts): { clipId: string; tick: 
     return { clipId: "sonny_light_side", tick: sf, mirror };
   }
   if (action === "walk") {
-    // Normalize walk distance by full-speed px/tick so full speed advances exactly 1.0 tick per 60 Hz frame
-    // (guarantees every drawn-on-twos cel holds >= 2 native frames with zero 1-frame cel flashes or float drift)
     const pxPerTick = Math.max(1, opts.stridePxPerTick ?? 5.4);
     const strideTick = Math.floor(Math.max(0, walkT) / pxPerTick + 1e-6);
     if (view === "front") return { clipId: "sonny_walk_front", tick: strideTick, mirror: false };
@@ -90,6 +125,37 @@ export function selectSonnyClip(opts: SonnySpriteOpts): { clipId: string; tick: 
   if (view === "front") return { clipId: "sonny_idle_front", tick: animTick, mirror: false };
   if (view === "back") return { clipId: "sonny_idle_back", tick: animTick, mirror: false };
   return { clipId: "sonny_idle_side", tick: animTick, mirror };
+}
+
+/** Compute mirror-aware logical 1920x1080 bbox for a Sonny clip draw at (feetX, feetY). */
+export function computeSonnyBbox(
+  clipId: string,
+  tick: number,
+  feetX: number,
+  feetY: number,
+  height: number,
+  mirror: boolean,
+): { frameId: string; mirror: boolean; bbox: { x0: number; y0: number; w: number; h: number } } {
+  const clip = CLIPS[clipId];
+  if (!clip) {
+    return { frameId: "", mirror: false, bbox: { x0: feetX - 70, y0: feetY - height, w: 140, h: height } };
+  }
+  const sample = evaluateClip(clip, tick);
+  const f = OVERHAUL_FRAMES[clip.atlas as OverhaulAtlasKey]?.[sample.frameId];
+  const effectiveMirror = Boolean(clip.allowMirror && mirror);
+  if (!f) {
+    return { frameId: sample.frameId, mirror: effectiveMirror, bbox: { x0: feetX - 70, y0: feetY - height, w: 140, h: height } };
+  }
+  const s = height / Math.max(1, f.refH);
+  const w = f.w * s;
+  const h = f.h * s;
+  const x0 = effectiveMirror ? feetX - (f.w - f.pivotX) * s : feetX - f.pivotX * s;
+  const y0 = feetY - f.pivotY * s;
+  return {
+    frameId: sample.frameId,
+    mirror: effectiveMirror,
+    bbox: { x0, y0, w, h },
+  };
 }
 
 /** Draw Sonny from the hand-inked overhaul sprite atlas. Returns false only if atlases aren't loaded yet. */

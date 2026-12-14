@@ -17,6 +17,7 @@ import { drawEnding, drawLabyrinth } from "./labyrinthView";
 import { drawMap } from "./mapView";
 import { drawPostLayer } from "./postfx";
 import { drawRoom } from "./roomView";
+import type { SonnyDebugCollector } from "./sonnySprite";
 import {
   drawBossCard,
   drawControls,
@@ -44,20 +45,21 @@ function drawActivePlay(
   time: number,
   debug: Set<string>,
   overhaul?: OverhaulImages,
+  sonnyDebug?: SonnyDebugCollector,
 ) {
   if (!g.play) return;
   switch (g.play.kind) {
     case "room":
-      drawRoom(ctx, g, g.play.state, A, fx, F, time, debug, overhaul);
+      drawRoom(ctx, g, g.play.state, A, fx, F, time, debug, overhaul, sonnyDebug);
       break;
     case "boss":
-      drawBoss(ctx, g, g.play.state, A, fx, F, time, overhaul);
+      drawBoss(ctx, g, g.play.state, A, fx, F, time, overhaul, sonnyDebug);
       break;
     case "chase":
       drawChase(ctx, g, g.play.state, A, fx, F, time, overhaul);
       break;
     case "labyrinth":
-      drawLabyrinth(ctx, g, g.play.state, F, fx.track.animTick, overhaul);
+      drawLabyrinth(ctx, g, g.play.state, F, fx.track.animTick, overhaul, fx.track.loco, sonnyDebug);
       break;
   }
 }
@@ -72,6 +74,7 @@ export function drawGame(
   debug: Set<string>,
   overhaul?: OverhaulImages,
   versionSha?: string,
+  sonnyDebug?: SonnyDebugCollector,
 ) {
   if (g.scene !== "intro" && introCache) introCache = null;
 
@@ -125,10 +128,10 @@ export function drawGame(
     case "boss":
     case "chase":
     case "labyrinth":
-      drawActivePlay(ctx, g, A, fx, F, time, debug, overhaul);
+      drawActivePlay(ctx, g, A, fx, F, time, debug, overhaul, sonnyDebug);
       break;
     case "down":
-      drawActivePlay(ctx, g, A, fx, F, time, debug, overhaul);
+      drawActivePlay(ctx, g, A, fx, F, time, debug, overhaul, sonnyDebug);
       drawDown(ctx, g, F, overhaul);
       break;
     case "gameover":
@@ -159,7 +162,7 @@ export function drawGame(
   // Global 1930s film grain + vignette + subtle edge flicker post layer (settings toggle + 0 Hz reducedFlashing)
   drawPostLayer(ctx, overhaul, fx.track.animTick, g.save.settings.filmGrain, g.save.settings.reducedFlashing);
 
-  if (g.paused) drawPause(ctx, g, F, overhaul);
+  if (g.paused) drawPause(ctx, g, F, overhaul, versionSha);
   if (g.panel === "controls") drawControls(ctx, F, overhaul);
   if (g.panel === "settings") drawSettings(ctx, g, F, overhaul);
 }

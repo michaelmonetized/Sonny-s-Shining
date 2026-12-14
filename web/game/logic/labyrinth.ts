@@ -7,8 +7,8 @@ import type { InputFrame } from "../core/input";
 import { approach, clamp } from "../core/math";
 import { PLAYER_ROOM as P } from "../data/difficulty";
 import type { Obstacle } from "../data/types";
-import { facingFor, type Facing } from "./facing";
-import { resolveObstacle } from "./room";
+import { createFacingState, stepFacing, type Facing, type FacingState } from "./facing";
+import { LOCO_GRACE_TICKS, resolveObstacle } from "./room";
 
 export type LabyrinthRoomKind = "mirror" | "mask" | "red" | "collection";
 
@@ -72,6 +72,8 @@ export interface LabyrinthState {
   vx: number;
   vy: number;
   facing: Facing;
+  facingState: FacingState;
+  locoGrace: number;
   moving: boolean;
   walkT: number;
   done: boolean;
@@ -87,6 +89,8 @@ export function createLabyrinth(): LabyrinthState {
     vx: 0,
     vy: 0,
     facing: "back",
+    facingState: createFacingState("back"),
+    locoGrace: 0,
     moving: false,
     walkT: 0,
     done: false,
@@ -106,15 +110,27 @@ export function stepLabyrinth(events: GameEvent[], s: LabyrinthState, input: Inp
     mx /= m;
     my /= m;
   }
+  if (s.facingState.facing !== s.facing) {
+    s.facingState.facing = s.facing;
+    s.facingState.pending = null;
+    s.facingState.pendingTicks = 0;
+  }
   const moveIntent = m > 0.2;
+  let grace = false;
+  if (moveIntent) {
+    s.locoGrace = LOCO_GRACE_TICKS;
+  } else if (s.locoGrace > 0) {
+    grace = true;
+    s.locoGrace--;
+  }
   s.vx = approach(s.vx, mx * LABYRINTH_SPEED, 0.9);
   s.vy = approach(s.vy, my * LABYRINTH_SPEED, 0.9);
   s.x += s.vx;
   s.y += s.vy;
   const speed = Math.hypot(s.vx, s.vy);
-  s.moving = s.moving ? (moveIntent || speed > 0.35) : (moveIntent || speed > 0.65);
+  s.moving = s.moving ? moveIntent || grace || speed > 0.35 : moveIntent || speed > 0.65;
   if (s.moving) s.walkT += Math.min(LABYRINTH_SPEED, speed);
-  if (moveIntent || speed > 0.35) s.facing = facingFor(mx, my, s.facing);
+  s.facing = stepFacing(s.facingState, mx, my, moveIntent, false);
 
   const def = LABYRINTH_ROOMS[s.roomIndex];
   for (const o of def.obstacles) resolveObstacle(s, P.radius, o);
@@ -131,6 +147,8 @@ export function stepLabyrinth(events: GameEvent[], s: LabyrinthState, input: Inp
       s.vx = 0;
       s.vy = 0;
       s.facing = "back";
+      s.facingState = createFacingState("back");
+      s.locoGrace = 0;
       s.moving = false;
       if (s.roomIndex === 2) emit({ events }, { t: "giggle" });
     } else {

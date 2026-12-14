@@ -3,6 +3,7 @@
  * lazy per-stage asset loading, click/tap-to-start gate, and TouchUiState publishing.
  * The only module that touches window/document.
  */
+import { BUNDLED_BUILD_SHA } from "../core/buildVersion";
 import { BTN, EMPTY_INPUT, type InputFrame } from "../core/input";
 import { FixedLoop } from "../core/loop";
 import { CAMPAIGN, getStage } from "../data/campaign";
@@ -25,6 +26,7 @@ import {
 import { inputHint, type Fonts } from "../render/hud";
 import { isOverhauledStage } from "../render/overhaulShared";
 import { drawGate, drawStageLoading } from "../render/screens";
+import type { SonnyDebugCollector } from "../render/sonnySprite";
 import { CORE_ASSETS, STAGE_ASSETS, createAssetLoader } from "./assets";
 import { Audio } from "./audio";
 import { attachDevices } from "./devices";
@@ -34,6 +36,7 @@ export const VIEW_W = 1920;
 export const VIEW_H = 1080;
 
 export interface TouchUiState {
+  gate: boolean;
   scene: Scene;
   paused: boolean;
   panel: Panel;
@@ -47,6 +50,8 @@ export interface HostOptions {
   debug: string[];
   seed?: number;
   initialStage?: StageId | null;
+  /** Runtime-only ?boss=1 jump straight into side-view boss fight (never saved) */
+  initialBoss?: boolean;
   unlockAll?: boolean;
   /** Runtime-only /play?gallery=1 debug viewer (never reads or writes localStorage/save!) */
   gallery?: boolean;
@@ -114,23 +119,18 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
   const g: GameState = createGame(
     opts.seed ?? (Date.now() & 0x7fffffff),
     isGallery ? defaultSave({ prefersReducedMotion }) : loadSave(storage, { prefersReducedMotion }),
-    { initialStage: opts.initialStage, unlockAll: opts.unlockAll },
+    { initialStage: opts.initialStage, initialBoss: opts.initialBoss, unlockAll: opts.unlockAll },
   );
   const bot = opts.autoplay && !isGallery ? createBot() : null;
   const galleryState = isGallery
     ? createGalleryState(opts.galleryStrip ?? null, prefersReducedMotion, opts.galleryPage ?? 0)
     : null;
-  let versionSha: string | undefined;
-
-  // Fetch live build version stamp non-blockingly (/game/version.json)
-  if (typeof fetch === "function") {
-    void fetch("/game/version.json", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j: { sha?: string } | null) => {
-        if (!disposed && j && typeof j.sha === "string" && j.sha.length > 0) versionSha = j.sha;
-      })
-      .catch(() => undefined);
-  }
+  // Always display the SHA baked into the running JS bundle (never overwritten by remote version.json!)
+  const versionSha: string = BUNDLED_BUILD_SHA;
+  const trackSonnyRect = debug.has("sonnyrect");
+  const sonnyDebug: SonnyDebugCollector | undefined = trackSonnyRect ? { sample: null } : undefined;
+  const sonnyHistory: Record<string, unknown>[] = [];
+  let rafIndex = 0;
 
   let coreLoaded = 0;
   let coreDone = false;
@@ -156,6 +156,7 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
   const emitUi = () => {
     if (!opts.onUiState) return;
     const next: TouchUiState = {
+      gate,
       scene: g.scene,
       paused: g.paused,
       panel: g.panel,
@@ -164,6 +165,7 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
     };
     if (
       lastUi &&
+      lastUi.gate === next.gate &&
       lastUi.scene === next.scene &&
       lastUi.paused === next.paused &&
       lastUi.panel === next.panel &&
@@ -368,6 +370,7 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
         maybePrefetch();
       }
     }
+    emitUi();
     syncAudioScene();
   };
 
@@ -458,14 +461,52 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
   window.addEventListener("pagehide", onPageHide);
   document.addEventListener("visibilitychange", onVisibility);
 
+  const publishSonnyRect = (now: number, steps: number) => {
+    if (!trackSonnyRect) return;
+    const rect = canvas.getBoundingClientRect();
+    const canvasBackingDpr = rect.width > 0 ? canvas.width / rect.width : 1;
+    const snap: Record<string, unknown> = {
+      ...(sonnyDebug?.sample ?? {}),
+      hasSonny: Boolean(sonnyDebug?.sample),
+      scene: g.scene,
+      paused: g.paused,
+      gate,
+      ready: !gate && !stageLoading,
+      rafIndex,
+      rafSteps: steps,
+      rafNow: now,
+      devicePixelRatio: window.devicePixelRatio || 1,
+      canvasBackingDpr,
+      canvasRect: {
+        left: rect.left,
+        top: rect.top,
+        width: rect.width,
+        height: rect.height,
+      },
+    };
+    const w = window as unknown as Record<string, unknown>;
+    w.__sonny = snap;
+    if (sonnyDebug?.sample) {
+      sonnyHistory.push(snap);
+      if (sonnyHistory.length > 600) sonnyHistory.shift();
+      w.__sonnyHistory = sonnyHistory;
+    }
+  };
+
   const frame = (now: number) => {
     if (disposed) return;
     raf = requestAnimationFrame(frame);
     if (scale <= 0) return;
+    rafIndex++;
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
 
     if (gate) {
-      time++;
+      if (document.hidden) {
+        loop.reset();
+        return;
+      }
+      const gateSteps = loop.tick(now);
+      time += gateSteps;
       // Allow gamepad-only players to dismiss the start gate
       if (devices.pollGamepads()) {
         inputHint.kind = "pad";
@@ -474,7 +515,9 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
           return;
         }
       }
-      drawGate(ctx, loader.assets, opts.fonts, coreLoaded, CORE_ASSETS.length, time);
+      drawGate(ctx, loader.assets, opts.fonts, coreLoaded, CORE_ASSETS.length, time, versionSha);
+      if (sonnyDebug) sonnyDebug.sample = null;
+      publishSonnyRect(now, gateSteps);
       if (bot && coreDone) start();
       return;
     }
@@ -515,6 +558,8 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
       loop.reset();
       syncAudioScene();
       drawStageLoading(ctx, opts.fonts, getStage(g.stageId).title, stageDone, stageTotal);
+      if (sonnyDebug) sonnyDebug.sample = null;
+      publishSonnyRect(now, 0);
       return;
     }
 
@@ -594,8 +639,12 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
 
     if (stageLoading) {
       drawStageLoading(ctx, opts.fonts, getStage(g.stageId).title, stageDone, stageTotal);
+      if (sonnyDebug) sonnyDebug.sample = null;
+      publishSonnyRect(now, steps);
     } else {
-      drawGame(ctx, g, loader.assets, fx, opts.fonts, time, debug, overhaul.images, versionSha);
+      if (sonnyDebug) sonnyDebug.sample = null;
+      drawGame(ctx, g, loader.assets, fx, opts.fonts, time, debug, overhaul.images, versionSha, sonnyDebug);
+      publishSonnyRect(now, steps);
     }
   };
 
@@ -638,6 +687,11 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
       window.removeEventListener("blur", pauseIfPlaying);
       window.removeEventListener("pagehide", onPageHide);
       document.removeEventListener("visibilitychange", onVisibility);
+      if (trackSonnyRect) {
+        const w = window as unknown as Record<string, unknown>;
+        delete w.__sonny;
+        delete w.__sonnyHistory;
+      }
       audio.close();
     },
   };

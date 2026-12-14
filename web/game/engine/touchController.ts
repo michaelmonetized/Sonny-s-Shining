@@ -50,8 +50,14 @@ export interface StickOffset {
   ay: number;
 }
 
+/** Stateless spatial radial deadzone hysteresis (zero variable-rate EMA!). */
+export const STICK_DEADZONE_ENTER = 0.22;
+export const STICK_DEADZONE_EXIT = 0.14;
+export const STICK_ACTIVE_MIN_OUT = 0.24;
+
 export class TouchController {
   private stick: ActiveStick | null = null;
+  private stickActiveZone = false;
   private stickDirs = 0;
   private buttons = new Map<number, { id: string; bits: number }>();
   private combinedMask = 0;
@@ -83,8 +89,25 @@ export class TouchController {
     const r = Math.min(mag, s.radius);
     const nx = mag > 0.001 ? (dx / mag) * r : 0;
     const ny = mag > 0.001 ? (dy / mag) * r : 0;
-    const ax = s.radius > 0 ? nx / s.radius : 0;
-    const ay = s.radius > 0 ? ny / s.radius : 0;
+    const rawAx = s.radius > 0 ? nx / s.radius : 0;
+    const rawAy = s.radius > 0 ? ny / s.radius : 0;
+    const normMag = Math.hypot(rawAx, rawAy);
+    if (!this.stickActiveZone && normMag >= STICK_DEADZONE_ENTER) {
+      this.stickActiveZone = true;
+    } else if (this.stickActiveZone && normMag < STICK_DEADZONE_EXIT) {
+      this.stickActiveZone = false;
+    }
+    let ax = 0;
+    let ay = 0;
+    if (this.stickActiveZone && normMag > 0.001) {
+      const clamped = Math.max(STICK_DEADZONE_EXIT, Math.min(1, normMag));
+      const scaled = Math.min(
+        1,
+        STICK_ACTIVE_MIN_OUT + ((clamped - STICK_DEADZONE_EXIT) / (1 - STICK_DEADZONE_EXIT)) * (1 - STICK_ACTIVE_MIN_OUT),
+      );
+      ax = (rawAx / normMag) * scaled;
+      ay = (rawAy / normMag) * scaled;
+    }
     this.getSink()?.setAxis(ax, ay);
     let dirs = this.stickDirs;
     for (const d of DIRS) {
@@ -105,6 +128,7 @@ export class TouchController {
     // Ignore secondary fingers while the stick is already held
     if (this.stick !== null) return null;
     this.stick = { pointerId, cx: centerX, cy: centerY, radius: Math.max(32, radius) };
+    this.stickActiveZone = false;
     // Notify host with press(0) so tapping the stick also dismisses the start gate
     this.getSink()?.press(0);
     return this.evaluateStick(clientX, clientY);
@@ -119,6 +143,7 @@ export class TouchController {
   stickUp(pointerId: number): boolean {
     if (!this.stick || this.stick.pointerId !== pointerId) return false;
     this.stick = null;
+    this.stickActiveZone = false;
     this.stickDirs = 0;
     this.getSink()?.setAxis(0, 0);
     this.syncButtons();
@@ -141,6 +166,7 @@ export class TouchController {
 
   releaseAll() {
     this.stick = null;
+    this.stickActiveZone = false;
     this.stickDirs = 0;
     this.buttons.clear();
     this.pressedButtonIds.clear();
