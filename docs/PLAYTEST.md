@@ -1,5 +1,27 @@
 # Sonny's Shining — Human Playtest & Feel Tuning Checklist
 
+## 2026-12-16: Real-Time 3D Gory Cinematic Fatalities & Mobile Fatality Input Rework
+
+### How to Trigger the Fatality on iPhone Now
+1. Beat any boss to enter the **`FINISH HIM!`** window (now a generous **5.5 s**, or **6.0 s** on Kewpie, plus **+0.6 s grace** added each time you land a step). The old `KNOCKOUT!` card no longer covers the prompt, and directional arrows automatically flip if the boss is standing to Sonny's left.
+2. On touchscreen, the virtual thumbstick automatically swaps into a dedicated **4-button Fatality Pad** (`◄` / `►` on the left, `PUNCH` / `SWING` on the right):
+   - Follow the highlighted gold/crimson **`TAP`** / **`FINISH!`** button — each landed step turns emerald green (`✓`) with a chime.
+   - Rapid double-taps (`→ →`) and thumb rolls (`►` + `PUNCH`) register cleanly without dropped edges, while wrong taps never reset your progress.
+3. On keyboard / gamepad, enter the shown arrows + `J` / `K` (or D-pad + `X` / `Y`) as usual.
+
+### How to Preview Any Boss's 3D Fatality Directly (`?fatality=1`)
+- Open **`https://sonnys-shining.vercel.app/play?fatality=1`** (defaults to Bertie) or jump straight to any of the 8 bosses with **`&boss=<id>`**:
+  - `bertie`, `charlie`, `desi`, `tippi`, `bessie`, `harry`, `ivy`, `kewpie`
+  - Example: **`https://sonnys-shining.vercel.app/play?fatality=1&boss=kewpie`**
+- At the end of the preview, tap/click **`REPLAY`** (or press `R` / `Enter`) to rewatch, or **`NEXT BOSS ▸`** (`→` / `N`) to cycle through all 8 bosses without touching your campaign save progress.
+- **What's new in the payoff:** Replaced the old 3-panel comic strip with a real-time **Three.js WebGL 3D noir-gore cinematic** (6-shot camera choreography: Dutch push-in, telephoto Sonny snarl + weapon close-up, 180° boss terror dolly-zoom, hitstop + 0.16× slow-mo arterial eruption with exposed cracked ribs, 3 rapid carnage cuts, expanding glossy blood pool, dripping lens blood splatters, 2.39:1 letterbox, synchronized gore DSP audio, and embossed `FATALITY` stamp; respects `reducedFlashing` at 0 Hz and falls back cleanly to a matching 2D cinematic if WebGL is unavailable).
+
+### How to Skip After First Viewing
+- The **first time** you watch a boss's fatality, it plays out in full and saves that boss locally (`seenFatalities`).
+- On **every repeat viewing** of that boss (in campaign play or via `REPLAY` in `?fatality=1`), a gold-bordered **`SKIP ▸▸`** button appears in the bottom-right corner after ~0.4 s — tap/click it, or press **`Enter`** / **`Space`** / Gamepad **`A`** to jump straight to the results (or preview end bar).
+
+---
+
 ## 2026-12-14 (Pass 2): Rebuilt Sonny Run/Front-Walk/Dash Art, Transitions, Touch Hysteresis & Stale-Tab Auto-Update
 
 ### How to Force a Fresh Load on Your iPhone (One-Time Setup)
