@@ -41,7 +41,7 @@ export const CHARLIE_BOSS: BossDef = {
   flipA: false,
   flipB: false,
   finisher: ["B", "F", BTN.HEAVY],
-  finisherWindow: 210,
+  finisherWindow: 330,
   finisherName: "SPECIAL OF THE DAY",
   koNote: "Back into the alley dumpster.",
 };

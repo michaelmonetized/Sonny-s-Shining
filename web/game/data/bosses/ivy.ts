@@ -51,7 +51,7 @@ export const IVY_BOSS: BossDef = {
   flipA: false,
   flipB: false,
   finisher: ["B", "B", BTN.LIGHT],
-  finisherWindow: 210,
+  finisherWindow: 330,
   finisherName: "LIGHTS OUT",
   koNote: "Darkness settles over the container tower.",
 };

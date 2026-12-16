@@ -41,7 +41,7 @@ export const HARRY_BOSS: BossDef = {
   flipA: false,
   flipB: false,
   finisher: ["F", "F", BTN.HEAVY],
-  finisherWindow: 210,
+  finisherWindow: 330,
   finisherName: "CHOP SHOP CHOP",
   koNote: "Out cold on the hangar floor.",
 };

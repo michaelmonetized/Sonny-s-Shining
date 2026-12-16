@@ -13,7 +13,8 @@ import {
   VersionMonitor,
   type VersionUpdateInfo,
 } from "@/game/engine/versionCheck";
-import { findStageByQuery } from "@/game/data/campaign";
+import { BOSS_IDS, findStageByQuery } from "@/game/data/campaign";
+import type { BossId } from "@/game/data/types";
 import type { HostHandle, TouchUiState } from "@/game/engine/host";
 import { TouchController } from "@/game/engine/touchController";
 
@@ -24,7 +25,22 @@ const INITIAL_UI: TouchUiState = {
   panel: null,
   launcherUnlocked: false,
   launcherReady: false,
+  reducedFlashing: false,
+  bossFinish: null,
+  finisherUi: null,
 };
+
+function parseFatalityBossQuery(params: URLSearchParams): BossId {
+  const rawBoss = params.get("boss")?.trim().toLowerCase() ?? "";
+  if (rawBoss && rawBoss !== "1" && (BOSS_IDS as readonly string[]).includes(rawBoss)) {
+    return rawBoss as BossId;
+  }
+  const rawLevel = params.get("level")?.trim().toLowerCase() ?? "";
+  if (rawLevel && (BOSS_IDS as readonly string[]).includes(rawLevel)) {
+    return rawLevel as BossId;
+  }
+  return "bertie";
+}
 
 type PadPreset = "std" | "compact" | "highvis";
 const PAD_PRESETS: readonly PadPreset[] = ["std", "compact", "highvis"];
@@ -53,6 +69,7 @@ function getSafeSessionStorage(): Storage | null {
 
 export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: string; fontHand: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const glCanvasRef = useRef<HTMLCanvasElement>(null);
   const hostRef = useRef<HostHandle | null>(null);
   const knobRef = useRef<HTMLDivElement>(null);
   const touchCtrlRef = useRef<TouchController | null>(null);
@@ -86,10 +103,13 @@ export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: str
     setPressedIds((prev) => (prev.size === 0 ? prev : new Set()));
   }, [resetKnob]);
 
-  // Release any held touch inputs whenever dynamic button layouts swap (prevents stuck buttons on unmount)
+  const isBossFinish = Boolean(ui.bossFinish);
+
+  // Release any held touch inputs whenever dynamic button layouts swap (prevents stuck buttons on unmount).
+  // Keyed on Boolean(ui.bossFinish), NOT on ui.bossFinish.index, so landing steps never drops held touches!
   useEffect(() => {
     releaseAllTouch();
-  }, [ui.scene, ui.paused, ui.panel, releaseAllTouch]);
+  }, [ui.scene, ui.paused, ui.panel, isBossFinish, releaseAllTouch]);
 
   useEffect(() => {
     // Hydrate touch preset & fullscreen capability strictly inside useEffect (zero SSR mismatch; zero storage access in ?gallery=1!)
@@ -248,6 +268,7 @@ export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: str
     const initialBoss = params.get("boss") === "1";
     const unlockAll = params.get("unlock") === "all";
     const gallery = params.get("gallery") === "1";
+    const initialFatality: BossId | null = !gallery && params.get("fatality") === "1" ? parseFatalityBossQuery(params) : null;
     const rawStrip = params.get("strip");
     const galleryStrip = rawStrip === "run" || rawStrip === "dash" ? rawStrip : null;
     const rawPage = params.get("page");
@@ -267,11 +288,13 @@ export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: str
         if (disposed) return;
         hostRef.current = startGame(canvas, {
           fonts: { display: fontDisplay, hand: fontHand },
+          glCanvas: glCanvasRef.current,
           autoplay: params.has("autoplay"),
           debug: (params.get("debug") ?? "").split(",").filter(Boolean),
           seed,
           initialStage,
           initialBoss,
+          initialFatality,
           unlockAll,
           gallery,
           galleryStrip,
@@ -370,10 +393,131 @@ export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: str
     }
   };
 
+  const triggerSkipFinisher = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    e.currentTarget.blur();
+    canvasRef.current?.focus();
+    hostRef.current?.skipFinisher();
+  };
+
+  const triggerReplayFatality = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    e.currentTarget.blur();
+    canvasRef.current?.focus();
+    hostRef.current?.replayFatality();
+  };
+
+  const triggerNextFatalityBoss = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    e.currentTarget.blur();
+    canvasRef.current?.focus();
+    hostRef.current?.nextFatalityBoss();
+  };
+
+  // Keyboard convenience for ?fatality=1 preview end screen (R = replay, Right/N = next boss)
+  useEffect(() => {
+    if (!ui.finisherUi?.isPreview || !ui.finisherUi.previewFinished) return;
+    const onPreviewKey = (e: KeyboardEvent) => {
+      if (e.code === "KeyR" || e.code === "Enter") {
+        e.preventDefault();
+        hostRef.current?.replayFatality();
+      } else if (e.code === "ArrowRight" || e.code === "KeyN") {
+        e.preventDefault();
+        hostRef.current?.nextFatalityBoss();
+      }
+    };
+    window.addEventListener("keydown", onPreviewKey);
+    return () => window.removeEventListener("keydown", onPreviewKey);
+  }, [ui.finisherUi?.isPreview, ui.finisherUi?.previewFinished]);
+
   const showUpdateBanner = Boolean(updateInfo && !isGalleryUi && !isAutoplayUi && shouldShowUpdateBanner(ui));
   const triggerManualReload = () => {
     if (!updateInfo) return;
     window.location.replace(buildReloadUrl(window.location.href, updateInfo.latestSha));
+  };
+
+  const nextFinishStep = ui.bossFinish ? ui.bossFinish.steps[ui.bossFinish.index] ?? null : null;
+
+  const renderFatalityTouchPad = () => {
+    if (!ui.bossFinish) return null;
+    const nextKind = nextFinishStep?.kind ?? null;
+    const leftNext = nextKind === "left";
+    const rightNext = nextKind === "right";
+    const lightNext = nextKind === "light";
+    const heavyNext = nextKind === "heavy";
+    return (
+      <>
+        <div className="pad-fatality-dirs" role="group" aria-label="Fatality directions">
+          <button
+            type="button"
+            className={`pad-btn pad-fat-btn b-fat-dir${leftNext ? " next-step" : ""}${pressedIds.has("fat-left") ? " pressed" : ""}`}
+            aria-label="Fatality Left"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              safeSetCapture(e.currentTarget, e.pointerId);
+              if (touchCtrlRef.current?.buttonDown(e.pointerId, "fat-left", BTN.LEFT)) syncPressed();
+            }}
+            onPointerUp={(e) => onButtonRelease(e.pointerId)}
+            onPointerCancel={(e) => onButtonRelease(e.pointerId)}
+            onLostPointerCapture={(e) => onButtonRelease(e.pointerId)}
+          >
+            <span className="fat-arrow">◄</span>
+            {leftNext && <span className="fat-cue">TAP</span>}
+          </button>
+          <button
+            type="button"
+            className={`pad-btn pad-fat-btn b-fat-dir${rightNext ? " next-step" : ""}${pressedIds.has("fat-right") ? " pressed" : ""}`}
+            aria-label="Fatality Right"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              safeSetCapture(e.currentTarget, e.pointerId);
+              if (touchCtrlRef.current?.buttonDown(e.pointerId, "fat-right", BTN.RIGHT)) syncPressed();
+            }}
+            onPointerUp={(e) => onButtonRelease(e.pointerId)}
+            onPointerCancel={(e) => onButtonRelease(e.pointerId)}
+            onLostPointerCapture={(e) => onButtonRelease(e.pointerId)}
+          >
+            <span className="fat-arrow">►</span>
+            {rightNext && <span className="fat-cue">TAP</span>}
+          </button>
+        </div>
+        <div className="pad-fatality-actions" role="group" aria-label="Fatality strike buttons">
+          <button
+            type="button"
+            className={`pad-btn pad-fat-btn b-light${lightNext ? " next-step strike-ready" : ""}${pressedIds.has("fat-light") ? " pressed" : ""}`}
+            aria-label="Fatality Punch"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              safeSetCapture(e.currentTarget, e.pointerId);
+              // Pure BTN.LIGHT (never BTN.CONFIRM) so trailing taps never skip into results!
+              if (touchCtrlRef.current?.buttonDown(e.pointerId, "fat-light", BTN.LIGHT)) syncPressed();
+            }}
+            onPointerUp={(e) => onButtonRelease(e.pointerId)}
+            onPointerCancel={(e) => onButtonRelease(e.pointerId)}
+            onLostPointerCapture={(e) => onButtonRelease(e.pointerId)}
+          >
+            <span>PUNCH</span>
+            {lightNext && <span className="fat-cue">FINISH!</span>}
+          </button>
+          <button
+            type="button"
+            className={`pad-btn pad-fat-btn b-heavy${heavyNext ? " next-step strike-ready" : ""}${pressedIds.has("fat-heavy") ? " pressed" : ""}`}
+            aria-label="Fatality Swing"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              safeSetCapture(e.currentTarget, e.pointerId);
+              if (touchCtrlRef.current?.buttonDown(e.pointerId, "fat-heavy", BTN.HEAVY)) syncPressed();
+            }}
+            onPointerUp={(e) => onButtonRelease(e.pointerId)}
+            onPointerCancel={(e) => onButtonRelease(e.pointerId)}
+            onLostPointerCapture={(e) => onButtonRelease(e.pointerId)}
+          >
+            <span>SWING</span>
+            {heavyNext && <span className="fat-cue">FINISH!</span>}
+          </button>
+        </div>
+      </>
+    );
   };
 
   const renderButtons = () => {
@@ -431,7 +575,10 @@ export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: str
 
   return (
     <main className={`play-root${showUpdateBanner ? " has-update-banner" : ""}`}>
-      <canvas ref={canvasRef} className="play-canvas" tabIndex={0} aria-label="Sonny's Shining game" />
+      <div className="play-stage">
+        <canvas ref={canvasRef} className="play-canvas" tabIndex={0} aria-label="Sonny's Shining game" />
+        <canvas ref={glCanvasRef} className="play-canvas-3d" aria-hidden="true" />
+      </div>
       {showUpdateBanner && updateInfo && (
         <button
           type="button"
@@ -455,28 +602,75 @@ export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: str
           </span>
         </button>
       )}
-      {touch && !isGalleryUi && (
+      {!isGalleryUi && !ui.gate && ui.finisherUi && (
+        <div className={`cinema-controls${ui.reducedFlashing ? " reduced-motion" : ""}`}>
+          {ui.finisherUi.canSkip && (
+            <button
+              type="button"
+              className="cinema-btn cinema-skip"
+              aria-label="Skip fatality cinematic"
+              onPointerDown={(e) => e.stopPropagation()}
+              onKeyDown={(e) => e.stopPropagation()}
+              onClick={triggerSkipFinisher}
+            >
+              SKIP ▸▸
+              {!touch && <span className="cinema-key">ENTER / SPACE</span>}
+            </button>
+          )}
+          {ui.finisherUi.isPreview && ui.finisherUi.previewFinished && (
+            <div className="cinema-preview-bar" role="group" aria-label="Fatality preview controls">
+              <button
+                type="button"
+                className="cinema-btn cinema-replay"
+                aria-label="Replay fatality cinematic"
+                onPointerDown={(e) => e.stopPropagation()}
+                onKeyDown={(e) => e.stopPropagation()}
+                onClick={triggerReplayFatality}
+              >
+                ↻ REPLAY {ui.finisherUi.bossId.toUpperCase()}
+              </button>
+              <button
+                type="button"
+                className="cinema-btn cinema-next"
+                aria-label="Preview next boss fatality"
+                onPointerDown={(e) => e.stopPropagation()}
+                onKeyDown={(e) => e.stopPropagation()}
+                onClick={triggerNextFatalityBoss}
+              >
+                NEXT BOSS ▸
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+      {touch && !isGalleryUi && ui.scene !== "finisher" && (
         <div
-          className={`pad pad-preset-${padPreset}${ui.scene === "boss" ? " pad-boss" : ""}`}
+          className={`pad pad-preset-${padPreset}${ui.scene === "boss" ? " pad-boss" : ""}${ui.reducedFlashing ? " pad-reduced" : ""}`}
           onContextMenu={(e) => e.preventDefault()}
         >
-          <div
-            className="pad-stick"
-            role="group"
-            aria-label="Movement stick"
-            onPointerDown={stickDown}
-            onPointerMove={stickMove}
-            onPointerUp={stickRelease}
-            onPointerCancel={stickRelease}
-            onLostPointerCapture={stickRelease}
-          >
-            <span className="stick-dir stick-up" aria-hidden="true">▲</span>
-            <span className="stick-dir stick-down" aria-hidden="true">▼</span>
-            <span className="stick-dir stick-left" aria-hidden="true">◄</span>
-            <span className="stick-dir stick-right" aria-hidden="true">►</span>
-            <div ref={knobRef} className="pad-knob" />
-          </div>
-          {renderButtons()}
+          {ui.bossFinish ? (
+            renderFatalityTouchPad()
+          ) : (
+            <>
+              <div
+                className="pad-stick"
+                role="group"
+                aria-label="Movement stick"
+                onPointerDown={stickDown}
+                onPointerMove={stickMove}
+                onPointerUp={stickRelease}
+                onPointerCancel={stickRelease}
+                onLostPointerCapture={stickRelease}
+              >
+                <span className="stick-dir stick-up" aria-hidden="true">▲</span>
+                <span className="stick-dir stick-down" aria-hidden="true">▼</span>
+                <span className="stick-dir stick-left" aria-hidden="true">◄</span>
+                <span className="stick-dir stick-right" aria-hidden="true">►</span>
+                <div ref={knobRef} className="pad-knob" />
+              </div>
+              {renderButtons()}
+            </>
+          )}
           <div className="pad-utils">
             <button
               type="button"

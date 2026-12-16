@@ -14,6 +14,7 @@ export type GameEvent =
   | { t: "bossHit"; x: number; y: number; power: number }
   | { t: "announce"; text: string; sub?: string }
   | { t: "finisher"; fatal: boolean }
+  | { t: "finisherStep"; index: number; total: number }
   | { t: "launcher"; x: number; y: number }
   | { t: "launcherReady" }
   | { t: "transform"; name: string }

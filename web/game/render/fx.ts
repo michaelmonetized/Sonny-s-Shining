@@ -430,10 +430,9 @@ export function syncFxFromState(fx: Fx, g: GameState) {
       tr.bossIntroCardTick = -1;
     }
 
-    if (s.phase === "finish" || s.phase === "done") {
-      if (tr.bossKoCardTick < 0) tr.bossKoCardTick = 0;
-      else tr.bossKoCardTick++;
-    }
+    // Do NOT trigger bossKoCardTick during `s.phase === "finish"` (otherwise KNOCKOUT! obscures FINISH HIM! boxes).
+    // Lesser K.O. renders card_knockout cleanly inside fatalities.ts; fatal plays the 3D cinematic directly.
+    tr.bossKoCardTick = -1;
 
     if (hitstop <= 0) {
       // Landing squash detection (cancelled immediately on jump/dodge/hurt; preserve tick 0 on landing frame!)
@@ -736,8 +735,10 @@ export function drawBanner(
 
   const b = fx.banner;
   if (!b) return;
-  // Suppress redundant text "FIGHT!" when raster "READY?"/"LAST CALL!" card is active
-  if (overhaul?.["hud-cards"] && (b.text === "FIGHT!" || b.text === "FINISH NOW!")) return;
+  // Suppress redundant "FINISH NOW!" unconditionally (bossView draws the dedicated FINISH HIM! prompt!)
+  // and suppress "FIGHT!" when raster "READY?"/"LAST CALL!" card is active.
+  if (b.text === "FINISH NOW!") return;
+  if (overhaul?.["hud-cards"] && b.text === "FIGHT!") return;
 
   const t = 1 - b.life / b.max;
   const pop = t < 0.12 ? 0.6 + (t / 0.12) * 0.5 : t > 0.85 ? 1.1 - ((t - 0.85) / 0.15) * 0.6 : 1.1 - Math.min(0.1, (t - 0.12) * 0.4);

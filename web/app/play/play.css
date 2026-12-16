@@ -14,11 +14,27 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.play-canvas {
+.play-stage {
+  position: relative;
+  box-shadow: 0 0 0 4px #0d0a07;
+  background: #0b0406;
+  overflow: hidden;
+}
+
+.play-canvas,
+.play-canvas-3d {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   display: block;
   outline: none;
   image-rendering: auto;
-  box-shadow: 0 0 0 4px #0d0a07;
+}
+
+.play-canvas-3d {
+  pointer-events: none;
+  z-index: 2;
 }
 
 .pad {
@@ -29,6 +45,7 @@
   --pad-stick-sz: clamp(118px, 22vmin, 152px);
   position: absolute;
   inset: 0;
+  z-index: 10;
   pointer-events: none;
   -webkit-tap-highlight-color: transparent;
 }
@@ -260,6 +277,170 @@
   font-size: 12px;
   font-weight: 700;
   color: #6e2430;
+}
+
+/* Dedicated Touch Fatality Input Pad (shown only during boss FINISH HIM! window) */
+.pad-fatality-dirs {
+  position: absolute;
+  left: max(14px, env(safe-area-inset-left, 0px), 2.8vw);
+  bottom: max(14px, env(safe-area-inset-bottom, 0px), 3vh);
+  display: flex;
+  gap: 12px;
+  pointer-events: auto;
+}
+
+.pad-fatality-actions {
+  position: absolute;
+  right: max(14px, env(safe-area-inset-right, 0px), 2.8vw);
+  bottom: max(14px, env(safe-area-inset-bottom, 0px), 3vh);
+  display: flex;
+  gap: 12px;
+  pointer-events: auto;
+}
+
+.pad-fat-btn {
+  width: clamp(64px, 18vmin, 76px);
+  height: clamp(64px, 18vmin, 76px);
+  border-radius: 18px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 13px;
+  letter-spacing: 0.03em;
+  opacity: 0.94;
+}
+
+.b-fat-dir {
+  background: #f3e6c8;
+  color: #0d0a07;
+}
+
+.fat-arrow {
+  font-size: 26px;
+  line-height: 1;
+}
+
+.fat-cue {
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: #b81622;
+  color: #fff5e6;
+}
+
+.pad-fat-btn.next-step {
+  border-color: #d91c28;
+  background: #f2c14e;
+  color: #0d0a07;
+  box-shadow: 0 0 0 3px #f2c14e, 0 0 18px rgba(217, 28, 40, 0.85);
+  animation: fat-pulse 0.65s ease-in-out infinite alternate;
+}
+
+.pad-fat-btn.next-step.strike-ready {
+  background: linear-gradient(180deg, #e62936 0%, #9c0d18 100%);
+  color: #fff6e8;
+  border-color: #f2c14e;
+  box-shadow: 0 0 0 3px #f2c14e, 0 0 24px rgba(230, 41, 54, 0.95);
+}
+
+.pad-fat-btn.next-step.strike-ready .fat-cue {
+  background: #f2c14e;
+  color: #160608;
+}
+
+.pad.pad-reduced .pad-fat-btn.next-step,
+.cinema-controls.reduced-motion .cinema-btn {
+  animation: none;
+}
+
+@keyframes fat-pulse {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.06);
+  }
+}
+
+/* Cinema overlay controls (visible on both desktop & touch during fatality, never obscured by .pad) */
+.cinema-controls {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+}
+
+.cinema-btn {
+  pointer-events: auto;
+  min-height: 44px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 3px solid #d6a13f;
+  background: rgba(20, 6, 8, 0.88);
+  color: #f3e6c8;
+  font: 700 14px/1.15 Georgia, serif;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.72);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cinema-btn:active {
+  transform: scale(0.95);
+}
+
+.cinema-skip {
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right, 0px), 2.6vw);
+  bottom: max(14px, env(safe-area-inset-bottom, 0px), 2.6vh);
+  border-color: #f2c14e;
+}
+
+.cinema-key {
+  font-size: 10.5px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(242, 193, 78, 0.2);
+  color: #f2c14e;
+}
+
+.cinema-preview-bar {
+  position: absolute;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom, 0px), 2.4vh);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.cinema-replay {
+  background: linear-gradient(180deg, #b81a26 0%, #6d0b14 100%);
+  border-color: #f2c14e;
+  color: #fff6e8;
+}
+
+.cinema-next {
+  background: rgba(24, 16, 14, 0.92);
+  border-color: #d6a13f;
+  color: #f2c14e;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pad-fat-btn.next-step {
+    animation: none;
+  }
 }
 
 .rotate-hint {

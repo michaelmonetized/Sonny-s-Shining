@@ -23,29 +23,40 @@ export interface InputFrame {
   held: number;
   pressed: number;
   released: number;
+  /** Optional ordered queue of newly pressed button masks since the previous fixed step (never collapses rapid double-taps). */
+  pressEvents?: readonly number[];
 }
 
 export const EMPTY_INPUT: InputFrame = Object.freeze({ mx: 0, my: 0, held: 0, pressed: 0, released: 0 });
 
 export const has = (mask: number, b: number) => (mask & b) !== 0;
 
+export const MAX_PRESS_EVENTS = 32;
+
 /**
  * Latches device edges between sim steps. Devices call press/release at any time;
  * the sim calls consume() once per fixed step. A tap that starts and ends between two
  * steps is still seen as pressed (and held) for exactly one step; when one rAF tick runs
- * several steps, only the first step sees the edge.
+ * several steps, only the first step sees the edge. Rapid same-button double-taps between
+ * steps are preserved in chronological order inside `pressEvents`.
  */
 export class InputLatch {
   private down = 0;
   private pressedLatch = 0;
   private releasedLatch = 0;
   private tapped = 0;
+  private pressQueue: number[] = [];
   axisX = 0;
   axisY = 0;
 
   press(b: number) {
     const newly = b & ~this.down;
-    if (newly) this.pressedLatch |= newly;
+    if (newly) {
+      this.pressedLatch |= newly;
+      if (this.pressQueue.length < MAX_PRESS_EVENTS) {
+        this.pressQueue.push(newly);
+      }
+    }
     this.down |= b;
     this.tapped |= b;
   }
@@ -70,6 +81,7 @@ export class InputLatch {
     this.pressedLatch = 0;
     this.releasedLatch = 0;
     this.tapped = 0;
+    this.pressQueue = [];
     this.axisX = 0;
     this.axisY = 0;
   }
@@ -85,13 +97,25 @@ export class InputLatch {
       if (this.down & BTN.UP) my = -1;
       if (this.down & BTN.DOWN) my = this.down & BTN.UP ? 0 : 1;
     }
-    const frame: InputFrame = {
-      mx,
-      my,
-      held,
-      pressed: this.pressedLatch,
-      released: this.releasedLatch,
-    };
+    const evs = this.pressQueue;
+    this.pressQueue = [];
+    const frame: InputFrame =
+      evs.length > 0
+        ? {
+            mx,
+            my,
+            held,
+            pressed: this.pressedLatch,
+            released: this.releasedLatch,
+            pressEvents: evs,
+          }
+        : {
+            mx,
+            my,
+            held,
+            pressed: this.pressedLatch,
+            released: this.releasedLatch,
+          };
     this.pressedLatch = 0;
     this.releasedLatch = 0;
     this.tapped = 0;

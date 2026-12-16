@@ -51,7 +51,7 @@ export const BESSIE_BOSS: BossDef = {
   flipA: false,
   flipB: false,
   finisher: ["B", "F", BTN.LIGHT],
-  finisherWindow: 210,
+  finisherWindow: 330,
   finisherName: "FINAL SPIN",
   koNote: "The turntable stops. The door key clatters free.",
 };

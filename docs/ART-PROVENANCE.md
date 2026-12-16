@@ -237,3 +237,13 @@ All **68 shipped WebP files** (driving **204 deterministic clips**) are generate
 | `kewpie` (Level 9) | 2.96 MB | 0.35 MB | **3.30 MB** | 72.1 MB | PASS (`< 6 MB` / `< 128 MB`) |
 | `labyrinth` (Stage 10) | 2.49 MB | 0.34 MB | **2.83 MB** | 68.1 MB | PASS (`< 6 MB` / `< 128 MB`) |
 | **All 10 Stages + Shell CDN Total** | **8.69 MB** (68 WebPs) | — | — | **Worst 2-stage LRU pair (`bertie+bessie`): 105.9 MB** | **22.1 MB RGBA headroom** |
+
+---
+
+## 4. Real-Time 3D Cinematic Fatalities (2026-12-16)
+
+- **Renderer & Dependency:** Real-time WebGL 3D fatality director (`web/game/render/fatalityDirector.ts`) and Three.js renderer (`web/game/render/fatality3d.ts`) powered by `three@0.187.0` (**MIT License**; see `web/public/game/LICENSES.md`).
+- **Disk Footprint:** **0 bytes** of new raster, `.glb`, or video files added under `web/public/game/`. All 8 canon boss 3D rigs (Bertie bear bartender, Charlie crab + mouse chef duo, Desi rooster landlord, Tippi cabaret raven, Bessie sleek black cat DJ, Harry spotted bulldog mechanic, Ivy spotted great-horned owl socialite, Kewpie pig bowling kingpin), Sonny's 3D rig + 8 boss-specific weapons, arterial ribbons, bone/viscera/blood `InstancedMesh` pools, procedural dark-studio PMREM environment map, and 2.39:1 letterbox/lens-blood/`FATALITY` stamp overlays are built 100% procedurally in TypeScript.
+- **Asset Reuse:** Reuses existing shipped boss arena backdrops (`level1..9-bg-boss.*.webp`) projected onto a curved stage cyclorama when available, with a pure-procedural dark velvet/noir backdrop fallback.
+- **WebGL Fallback:** Automatically falls back to a synchronized 6-shot 2D Canvas cinematic (`web/game/render/fatalities.ts`) driven by the same deterministic `evalFatalityTimeline()` timeline when WebGL is disabled or context is lost.
+

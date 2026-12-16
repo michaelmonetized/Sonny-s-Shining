@@ -134,8 +134,8 @@ describe("Stale-Tab Version Check & Safe Auto-Reload Policy", () => {
     expect(autoReloadDelayMs({ gate: false, scene: "boss", paused: true, panel: null })).toBe(2500);
     expect(autoReloadDelayMs({ gate: false, scene: "boss", paused: true, panel: "settings" })).toBeNull();
 
-    // Active unpaused gameplay: NEVER show banner mid-fight and NEVER auto-reload!
-    for (const scene of ["room", "boss", "chase", "labyrinth"] as const) {
+    // Active unpaused gameplay & finisher cinematic: NEVER show banner mid-fight/cutscene and NEVER auto-reload!
+    for (const scene of ["room", "boss", "chase", "labyrinth", "finisher"] as const) {
       expect(shouldShowUpdateBanner({ gate: false, scene, paused: false, panel: null })).toBe(false);
       expect(autoReloadDelayMs({ gate: false, scene, paused: false, panel: null })).toBeNull();
     }

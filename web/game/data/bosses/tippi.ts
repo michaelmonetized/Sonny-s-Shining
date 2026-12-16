@@ -51,7 +51,7 @@ export const TIPPI_BOSS: BossDef = {
   flipA: true,
   flipB: false,
   finisher: ["F", "F", BTN.HEAVY],
-  finisherWindow: 210,
+  finisherWindow: 330,
   finisherName: "LAST DANCE",
   koNote: "Curtain call at the fourth floor.",
 };

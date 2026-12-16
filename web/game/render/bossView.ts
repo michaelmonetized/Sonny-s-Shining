@@ -3,7 +3,7 @@ import { getBoss } from "../data/bosses";
 import type { BossId } from "../data/types";
 import type { AssetId, Assets } from "../engine/assets";
 import type { OverhaulImages } from "../engine/overhaulAssets";
-import type { BossState } from "../logic/boss";
+import { isBossOnRight, type BossState } from "../logic/boss";
 import type { GameState } from "../logic/game";
 import { activeBeat } from "../logic/patterns";
 import { BOSS_FLOOR_Y, drawBossStageBackdrop } from "./backdrops";
@@ -13,7 +13,7 @@ import { drawCharlieBoss } from "./charlie";
 import { drawDesiBoss } from "./desi";
 import { drawFx, type Fx } from "./fx";
 import { drawHarryBoss } from "./harry";
-import { bossVersusHud, finisherStepLabel, panel, text, type Fonts, type LetterId } from "./hud";
+import { bossVersusHud, finisherStepLabel, text, type Fonts, type LetterId } from "./hud";
 import { contactShadow, ellipsePath, inked, line, type Ctx } from "./ink";
 import { drawIvyBoss } from "./ivy";
 import { drawKewpieBoss } from "./kewpie";
@@ -172,7 +172,7 @@ export function drawBoss(
       });
     }
   }
-  if (tele && b.pattern !== "taunt") {
+  if (s.phase === "fight" && tele && b.pattern !== "taunt") {
     const cue = b.pattern === "charge" ? "JUMP! !" : b.pattern === "swoop" || b.pattern === "hook" ? "DUCK! !" : "!";
     text(ctx, cue, b.x - 40, bossFeetY - bossH - 14, cue.length > 2 ? 56 : 90, F.display, {
       align: "center",
@@ -180,7 +180,7 @@ export function drawBoss(
       outline: 10,
     });
   }
-  if (b.pattern === "taunt" && b.phase === "active") {
+  if (s.phase === "fight" && b.pattern === "taunt" && b.phase === "active") {
     text(ctx, "OPEN! HIT NOW!", b.x, bossFeetY - bossH - 20, 46, F.display, { align: "center", color: "#86e4e0", outline: 8 });
   }
 
@@ -215,8 +215,13 @@ export function drawBoss(
     else if (Math.floor(animTick / 12) % 2 === 0) ctx.globalAlpha = 0.45;
   }
   const resolvedAction: SonnyAction | "jump" | "crouch" = p.crouching ? "crouch" : !p.onGround && p.state === "jump" ? "jump" : action;
+  const finishDir: 1 | -1 = isBossOnRight(s) ? 1 : -1;
   const dir: 1 | -1 =
-    resolvedAction === "dodge" || (resolvedAction === "walk" && fx.track.landSquash === 0) ? p.moveDir : 1;
+    s.phase === "finish"
+      ? finishDir
+      : resolvedAction === "dodge" || (resolvedAction === "walk" && fx.track.landSquash === 0)
+        ? p.moveDir
+        : 1;
   const resolvedPose = fx.track.loco.active && fx.track.loco.playRef === s ? fx.track.loco.displayed : null;
   const sonnyH = Math.round(SONNY_H * 1.18);
   const sonnyFeetY = FLOOR_Y - p.y;
@@ -319,27 +324,77 @@ export function drawBoss(
     overhaul,
   );
 
-  // Device-aware FINISH HIM! sequence prompt (handles →, ←, J, K, L, E cleanly across keyboard/pad/touch!)
+  // High-contrast device-aware FINISH HIM! sequence prompt (strictly within x=520..1400, zero KNOCKOUT! overlap!)
   if (s.phase === "finish" && s.matcher) {
     const m = s.matcher;
-    panel(ctx, 520, 130, 880, 175);
-    text(ctx, "FINISH HIM!", 960, 198, 72, F.display, { align: "center", color: "#b8323a", outline: 8 });
-    const stepW = m.steps.length > 3 ? 115 : 130;
+    const bossOnRight = isBossOnRight(s);
+    const popFrac = Math.max(0, Math.min(1, (m.popTicks ?? 0) / 12));
+    // Dark crimson/obsidian theatrical frame inside x=520..1400
+    ctx.save();
+    ctx.fillStyle = "rgba(20, 8, 10, 0.92)";
+    ctx.strokeStyle = "#d6a13f";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.roundRect(520, 126, 880, 206, 16);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = "#b8202c";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(530, 136, 860, 186, 11);
+    ctx.stroke();
+
+    text(ctx, "FINISH HIM!", 960, 188, 66, F.display, { align: "center", color: "#e62432", outline: 9 });
+    text(ctx, `FATALITY · ${def.finisherName}`, 960, 218, 24, F.hand, {
+      align: "center",
+      color: "#f2c14e",
+      outline: 5,
+    });
+
+    const stepW = m.steps.length > 3 ? 132 : 156;
+    const pulse = reduced ? 1 : 1 + Math.sin(animTick * 0.24) * 0.06;
     m.steps.forEach((st, i) => {
-      const x = 960 + (i - (m.steps.length - 1) / 2) * stepW;
+      const cx = 960 + (i - (m.steps.length - 1) / 2) * stepW;
+      const cy = 266;
       const done = i < m.index;
-      ctx.fillStyle = done ? "#5fa04e" : "#f3e6c8";
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 4;
+      const isCurrent = i === m.index;
+      const justLanded = i === m.index - 1 && popFrac > 0;
+      const tileScale = isCurrent ? 1.12 * pulse : justLanded ? 1 + popFrac * 0.16 : 1;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(tileScale, tileScale);
+
+      ctx.fillStyle = done ? "#2f8f46" : isCurrent ? "#f2c14e" : "#efe1c0";
+      ctx.strokeStyle = done ? "#c8f5cf" : isCurrent ? "#d91c28" : INK;
+      ctx.lineWidth = isCurrent ? 6 : 4;
       ctx.beginPath();
-      ctx.roundRect(x - 46, 218, 92, 58, 10);
+      ctx.roundRect(-54, -30, 108, 60, 12);
       ctx.fill();
       ctx.stroke();
-      const lb = finisherStepLabel(st, true);
-      text(ctx, lb, x, 260, lb.length > 2 ? 24 : 42, F.hand, { align: "center" });
+
+      const lb = finisherStepLabel(st, bossOnRight);
+      const displayText = done ? `✓ ${lb}` : lb;
+      text(ctx, displayText, 0, 14, displayText.length > 3 ? 22 : displayText.length > 2 ? 26 : 38, F.hand, {
+        align: "center",
+        color: done ? "#f7fff7" : INK,
+        maxWidth: 96,
+      });
+      ctx.restore();
     });
-    const left = Math.max(0, 1 - m.frames / m.window);
-    ctx.fillStyle = "#b8323a";
-    ctx.fillRect(570, 288, 780 * left, 8);
+
+    // Smooth draining crimson timer bar
+    const left = Math.max(0, Math.min(1, 1 - m.frames / Math.max(1, m.window)));
+    ctx.fillStyle = "#2b1618";
+    ctx.beginPath();
+    ctx.roundRect(560, 308, 800, 12, 6);
+    ctx.fill();
+    if (left > 0) {
+      ctx.fillStyle = left < 0.25 ? "#ff3b30" : "#d6a13f";
+      ctx.beginPath();
+      ctx.roundRect(562, 310, Math.max(8, 796 * left), 8, 4);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 }

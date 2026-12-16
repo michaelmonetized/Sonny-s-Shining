@@ -114,6 +114,8 @@ export interface BossState {
   projectiles: BossProj[];
   hitstop: number;
   matcher: SeqMatcher | null;
+  /** Locked boss side captured when entering the finish phase (prevents direction flip mid-sequence). */
+  finishBossOnRight?: boolean;
   result: "fatal" | "lesser" | null;
   dead: boolean;
   nextId: number;
@@ -131,6 +133,11 @@ export interface BossCtx {
 
 export const INTRO_FRAMES = 80;
 export const TRANSFORM_FRAMES = 75;
+
+/** True when the boss stands on Sonny's right (locked on entering `finish` so arrows never invert mid-sequence). */
+export function isBossOnRight(s: BossState): boolean {
+  return s.finishBossOnRight ?? s.matcher?.bossOnRight ?? s.boss.x >= s.player.x;
+}
 
 /** Sonny's boss-mode health pool: exact parity with the boss's max HP. */
 export function createBossHealth(def: BossDef): Health {
@@ -310,14 +317,22 @@ function hitBoss(ctx: BossCtx, s: BossState, amount: number, power: number, x: n
     }
   }
   if (isDead(b.hp)) {
+    const bossOnRight = b.x >= s.player.x;
     s.phase = "finish";
     s.phaseFrames = 0;
+    s.finishBossOnRight = bossOnRight;
     s.projectiles = [];
     b.yOffset = 0;
     b.hookActive = false;
     b.rainTargets = [];
     b.pose = "dazed";
-    s.matcher = createMatcher(ctx.def.finisher, ctx.def.finisherWindow);
+    // Stop Sonny's slide/dodge momentum immediately so he never slides past the boss mid-sequence
+    s.player.vx = 0;
+    if (s.player.state === "dodge" || s.player.state === "hurt") {
+      s.player.state = s.player.onGround ? "idle" : "jump";
+      s.player.sf = 0;
+    }
+    s.matcher = createMatcher(ctx.def.finisher, ctx.def.finisherWindow, bossOnRight);
     emit(ctx, { t: "announce", text: "FINISH NOW!" });
   }
 }
@@ -541,12 +556,13 @@ function stepPlayer(ctx: BossCtx, s: BossState, input: InputFrame) {
   };
   let exitedAction = false;
   if (p.state === "dodge") {
+    if (!fighting) p.vx = approach(p.vx, 0, 1.6);
     if (p.sf >= P.dodgeFrames) {
       p.state = p.onGround ? resolveBossGround(true) : "jump";
       exitedAction = true;
     }
   } else if (p.state === "hurt") {
-    p.vx *= 0.85;
+    p.vx = fighting ? p.vx * 0.85 : approach(p.vx, 0, 1.6);
     if (p.sf >= 16) {
       p.state = p.onGround ? resolveBossGround(false) : "jump";
       exitedAction = true;
@@ -597,10 +613,10 @@ function stepPlayer(ctx: BossCtx, s: BossState, input: InputFrame) {
   }
 
   // Boss body collision:
-  // During active `charge` or `swoop`, disable the 1D playerWall and check exact 2D AABB overlap so
-  // Sonny cleanly jumps over low charges and crouches under elevated swoops!
+  // During active `charge`/`swoop` or non-fighting phases (`finish`), skip the 1D playerWall so
+  // Sonny cleanly jumps/crouches and NEVER teleports across a left-side boss during `finish`!
   const bypassWall =
-    s.boss.phase === "active" && (s.boss.pattern === "charge" || s.boss.pattern === "swoop");
+    !fighting || (s.boss.phase === "active" && (s.boss.pattern === "charge" || s.boss.pattern === "swoop"));
   if (bypassWall) {
     const atk = bossAttackBox(def, s.boss);
     if (fighting && atk && boxesOverlap(playerBox(p), atk)) {
@@ -751,7 +767,12 @@ export function stepBoss(ctx: BossCtx, s: BossState, input: InputFrame) {
   }
   if (s.phase === "finish") {
     stepPlayer(ctx, s, input);
-    const r = s.matcher ? stepMatcher(s.matcher, input.pressed, true) : "timeout";
+    const bossOnRight = isBossOnRight(s);
+    const prevIdx = s.matcher?.index ?? 0;
+    const r = s.matcher ? stepMatcher(s.matcher, input.pressed, bossOnRight, input.pressEvents) : "timeout";
+    if (s.matcher && s.matcher.index > prevIdx && r !== "success") {
+      emit(ctx, { t: "finisherStep", index: s.matcher.index, total: s.matcher.steps.length });
+    }
     if (r) {
       s.result = r === "success" ? "fatal" : "lesser";
       s.phase = "done";

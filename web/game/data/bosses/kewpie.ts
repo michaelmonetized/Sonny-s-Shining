@@ -76,7 +76,7 @@ export const KEWPIE_BOSS: BossDef = {
     },
   ],
   finisher: ["F", "B", "F", BTN.LIGHT],
-  finisherWindow: 240,
+  finisherWindow: 360,
   finisherName: "PERFECT 300",
   koNote: "Kewpie collapses beside the boiler.",
 };

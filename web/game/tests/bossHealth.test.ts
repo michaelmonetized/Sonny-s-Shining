@@ -20,7 +20,7 @@ import { PROJECTILES } from "../data/projectiles";
 import type { OverhaulImages } from "../engine/overhaulAssets";
 import { bossAttackBox, createBoss, createBossHealth, stepBoss, TRANSFORM_FRAMES, type BossCtx } from "../logic/boss";
 import { createChase } from "../logic/chase";
-import { createGame, startBoss, startChase, startRoom, stepGame, type GameState } from "../logic/game";
+import { createGame, FATAL_FRAMES, startBoss, startChase, startRoom, stepGame, type GameState } from "../logic/game";
 import { createHealth, damage, heal } from "../logic/health";
 import { createRoom } from "../logic/room";
 import { parseSave } from "../logic/save";
@@ -174,13 +174,12 @@ describe("room <-> boss health transitions, retries, continues & loaded saves", 
     expect(boss.player.hp).toEqual({ hp: 240, max: 240 });
     expect(boss.boss.hp).toEqual({ hp: 240, max: 240 });
 
-    // Beat boss -> finisher -> results -> map -> intro -> Charlie's room restores 18 / 18
+    // Beat boss -> finisher (1st viewing plays full cinematic, non-skippable) -> results -> map -> intro -> Charlie's room restores 18 / 18
     boss.phase = "done";
     boss.result = "fatal";
     stepGame(g, EMPTY_INPUT);
     expect(g.scene).toBe("finisher");
-    for (let i = 0; i < 95; i++) stepGame(g, EMPTY_INPUT);
-    stepGame(g, input({ pressed: BTN.CONFIRM }));
+    for (let i = 0; i < FATAL_FRAMES + 2; i++) stepGame(g, EMPTY_INPUT);
     expect(g.scene).toBe("results");
     for (let i = 0; i < 45; i++) stepGame(g, EMPTY_INPUT);
     stepGame(g, input({ pressed: BTN.CONFIRM }));

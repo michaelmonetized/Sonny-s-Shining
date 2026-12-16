@@ -6,7 +6,7 @@ import type { GameEvent } from "../core/events";
 import { emit } from "../core/events";
 import { BTN, has, type InputFrame } from "../core/input";
 import { getBoss } from "../data/bosses";
-import { CAMPAIGN, getStage } from "../data/campaign";
+import { BOSS_IDS, CAMPAIGN, getStage } from "../data/campaign";
 import { START_LIVES } from "../data/difficulty";
 import { getLevel } from "../data/levels";
 import type { BossId, StageId } from "../data/types";
@@ -49,6 +49,8 @@ export interface GameOptions {
   initialStage?: StageId | null;
   /** Runtime-only ?boss=1 jump straight into side-view boss fight (never persisted to save) */
   initialBoss?: boolean;
+  /** Runtime-only ?fatality=1[&boss=<id>] jump directly into the 3D cinematic fatality preview */
+  initialFatality?: BossId | null;
   /** Runtime-only ?unlock=all flag (never persisted to save) */
   unlockAll?: boolean;
 }
@@ -76,6 +78,9 @@ export interface GameState {
   justUnlockedLauncher: boolean;
   runtimeUnlockAll: boolean;
   runtimeLevelJump: boolean;
+  runtimeFatalityPreview: boolean;
+  runtimeSeenFatalities: BossId[];
+  previewFinished: boolean;
   save: SaveData;
   saveDirty: boolean;
   events: GameEvent[];
@@ -86,10 +91,11 @@ export interface GameState {
 
 export const INTRO_FRAMES = 260;
 export const BOSS_CARD_FRAMES = 170;
-export const FATAL_FRAMES = 420;
+export const FATAL_FRAMES = 390;
 export const LESSER_FRAMES = 220;
 export const DOWN_FRAMES = 110;
 export const ENDING_FRAMES = 720;
+export const FATAL_SKIP_GUARD_FRAMES = 24;
 
 /** Single source of truth for scenes that count as active gameplay (pausable, auto-pause on blur). */
 export function isPlayScene(scene: Scene): boolean {
@@ -127,6 +133,9 @@ export function createGame(seed: number, save: SaveData = defaultSave(), opts: G
     justUnlockedLauncher: false,
     runtimeUnlockAll: opts.unlockAll === true,
     runtimeLevelJump: false,
+    runtimeFatalityPreview: false,
+    runtimeSeenFatalities: [],
+    previewFinished: false,
     save,
     saveDirty: false,
     events: [],
@@ -135,6 +144,19 @@ export function createGame(seed: number, save: SaveData = defaultSave(), opts: G
     quit: false,
   };
   g.score.best = save.bestScore;
+  if (opts.initialFatality) {
+    const bossId: BossId = BOSS_IDS.includes(opts.initialFatality) ? opts.initialFatality : "bertie";
+    const entry = getStage(bossId);
+    g.runtimeFatalityPreview = true;
+    g.stageIndex = entry.index;
+    g.stageId = entry.id;
+    g.lastBossId = bossId;
+    g.result = "fatal";
+    g.previewFinished = false;
+    if (entry.index >= 4) g.launcher.unlocked = true;
+    go(g, "finisher");
+    return g;
+  }
   const requestedStage = opts.initialStage ?? (opts.initialBoss ? "bertie" : null);
   if (requestedStage) {
     const entry = getStage(requestedStage);
@@ -221,7 +243,71 @@ function setStage(g: GameState, index: number) {
 }
 
 function canPersistProgress(g: GameState): boolean {
-  return !g.runtimeLevelJump && !g.runtimeUnlockAll;
+  return !g.runtimeLevelJump && !g.runtimeUnlockAll && !g.runtimeFatalityPreview;
+}
+
+export function hasSeenFatality(g: GameState, bossId: BossId): boolean {
+  return g.save.seenFatalities.includes(bossId) || g.runtimeSeenFatalities.includes(bossId);
+}
+
+export function canSkipFinisher(g: GameState): boolean {
+  if (g.scene !== "finisher") return false;
+  if (g.result !== "fatal") return g.sf > 90;
+  if (g.previewFinished) return false;
+  const bossId: BossId = g.lastBossId ?? (g.stageId as BossId);
+  return g.sf >= FATAL_SKIP_GUARD_FRAMES && hasSeenFatality(g, bossId);
+}
+
+/**
+ * Record that a boss's 3D cinematic fatality has been watched once.
+ * - Normal play & pure `?fatality=1` preview persist `seenFatalities` (never mutating campaign progress on preview!).
+ * - `?unlock=all` and `?level=` keep seen state runtime-only so persisted saves remain 100% untouched.
+ */
+export function markFatalitySeen(g: GameState, bossId: BossId) {
+  if (!g.runtimeSeenFatalities.includes(bossId)) {
+    g.runtimeSeenFatalities.push(bossId);
+  }
+  if (!g.runtimeUnlockAll && !g.runtimeLevelJump) {
+    if (!g.save.seenFatalities.includes(bossId)) {
+      const next = new Set<BossId>(g.save.seenFatalities);
+      next.add(bossId);
+      g.save.seenFatalities = BOSS_IDS.filter((id) => next.has(id));
+      g.saveDirty = true;
+    }
+  }
+}
+
+export function skipFinisher(g: GameState): boolean {
+  if (!canSkipFinisher(g)) return false;
+  if (g.runtimeFatalityPreview && g.result === "fatal") {
+    g.sf = FATAL_FRAMES;
+    g.previewFinished = true;
+    return true;
+  }
+  go(g, "results");
+  return true;
+}
+
+export function replayFatality(g: GameState) {
+  if (!g.runtimeFatalityPreview) return;
+  g.result = "fatal";
+  g.previewFinished = false;
+  go(g, "finisher");
+}
+
+export function nextFatalityBoss(g: GameState) {
+  if (!g.runtimeFatalityPreview) return;
+  const cur: BossId = g.lastBossId ?? (g.stageId as BossId);
+  const idx = BOSS_IDS.indexOf(cur);
+  const nextBoss = BOSS_IDS[(idx + 1 + BOSS_IDS.length) % BOSS_IDS.length];
+  const entry = getStage(nextBoss);
+  g.stageIndex = entry.index;
+  g.stageId = entry.id;
+  g.lastBossId = nextBoss;
+  g.result = "fatal";
+  g.previewFinished = false;
+  if (entry.index >= 4) g.launcher.unlocked = true;
+  go(g, "finisher");
 }
 
 function snapshotCheckpoint(g: GameState, kind: CheckpointKind) {
@@ -567,8 +653,30 @@ export function stepGame(g: GameState, input: InputFrame) {
     }
 
     case "finisher": {
-      const len = g.result === "fatal" ? FATAL_FRAMES : LESSER_FRAMES;
-      if (g.sf >= len || (g.sf > 90 && has(input.pressed, BTN.CONFIRM))) go(g, "results");
+      const skipPressed = has(input.pressed, BTN.CONFIRM) || has(input.pressed, BTN.DODGE);
+      if (g.result === "fatal") {
+        const bossId: BossId = g.lastBossId ?? (g.stageId as BossId);
+        if (g.runtimeFatalityPreview) {
+          if (g.previewFinished) {
+            g.sf = FATAL_FRAMES;
+          } else if (g.sf >= FATAL_FRAMES) {
+            markFatalitySeen(g, bossId);
+            g.previewFinished = true;
+            g.sf = FATAL_FRAMES;
+          } else if (canSkipFinisher(g) && skipPressed) {
+            skipFinisher(g);
+          }
+        } else {
+          if (g.sf >= FATAL_FRAMES) {
+            markFatalitySeen(g, bossId);
+            go(g, "results");
+          } else if (canSkipFinisher(g) && skipPressed) {
+            go(g, "results");
+          }
+        }
+      } else {
+        if (g.sf >= LESSER_FRAMES || (g.sf > 90 && skipPressed)) go(g, "results");
+      }
       break;
     }
 

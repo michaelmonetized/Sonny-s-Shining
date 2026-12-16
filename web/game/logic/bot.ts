@@ -7,7 +7,7 @@ import { getBoss } from "../data/bosses";
 import { CHASE, TOWEL } from "../data/difficulty";
 import { getLevel } from "../data/levels";
 import type { StageId } from "../data/types";
-import { bossAttackBox, bossBox, playerBox, type BossState } from "./boss";
+import { bossAttackBox, bossBox, isBossOnRight, playerBox, type BossState } from "./boss";
 import { laneX, nearestLane, type ChaseState } from "./chase";
 import { resolveStep } from "./fatality";
 import type { GameState, Scene } from "./game";
@@ -156,9 +156,9 @@ function bossInput(bot: Bot, g: GameState, s: BossState): InputFrame {
   if (bot.attackCd > 0) bot.attackCd--;
 
   if (s.phase === "finish" && s.matcher) {
-    // Dynamically input this boss's exact finisher sequence!
+    // Dynamically input this boss's exact finisher sequence relative to boss side!
     const step = s.matcher.steps[s.matcher.index];
-    const press = step !== undefined && bot.seqStep % 3 === 0 ? resolveStep(step, true) : 0;
+    const press = step !== undefined && bot.seqStep % 3 === 0 ? resolveStep(step, isBossOnRight(s)) : 0;
     bot.seqStep++;
     return frame(0, 0, 0, press);
   }

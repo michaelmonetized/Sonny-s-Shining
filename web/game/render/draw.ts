@@ -79,7 +79,8 @@ export function drawGame(
   if (g.scene !== "intro" && introCache) introCache = null;
 
   ctx.save();
-  if (!g.paused && fx.shake > 0 && g.save.settings.shake > 0) {
+  // Single-source shake: finisher scene owns its own 3D/cinematic camera shake inside fatalityDirector.ts
+  if (!g.paused && g.scene !== "finisher" && fx.shake > 0 && g.save.settings.shake > 0) {
     ctx.translate(fx.shakeX, fx.shakeY);
   }
 

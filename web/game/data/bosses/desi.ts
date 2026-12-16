@@ -41,7 +41,7 @@ export const DESI_BOSS: BossDef = {
   flipA: false,
   flipB: false,
   finisher: ["F", "B", BTN.LIGHT],
-  finisherWindow: 210,
+  finisherWindow: 330,
   finisherName: "LINE DRY",
   koNote: "Evicted from his own roof.",
 };

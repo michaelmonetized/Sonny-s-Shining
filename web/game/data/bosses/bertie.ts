@@ -51,7 +51,7 @@ export const BERTIE_BOSS: BossDef = {
   flipA: true,
   flipB: false,
   finisher: ["F", "F", BTN.LIGHT],
-  finisherWindow: 210,
+  finisherWindow: 330,
   finisherName: "LAST CALL",
   koNote: "Out cold behind the bar.",
 };

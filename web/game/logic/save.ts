@@ -1,5 +1,5 @@
-import { CAMPAIGN, getStage, isValidStageId } from "../data/campaign";
-import type { StageId, StageKind } from "../data/types";
+import { BOSS_IDS, CAMPAIGN, getStage, isValidStageId } from "../data/campaign";
+import type { BossId, StageId, StageKind } from "../data/types";
 
 export const SAVE_KEY = "sonnys-shining/save/v1";
 
@@ -39,6 +39,8 @@ export interface SaveData {
   completedCampaign: boolean;
   /** Phase 2: best score per stage ID */
   stageBest: Partial<Record<StageId, number>>;
+  /** Boss IDs whose 3D cinematic fatality has been watched at least once (enables SKIP on repeat viewings) */
+  seenFatalities: BossId[];
   settings: Settings;
   /** Forward-compatibility bag preserving any unknown top-level keys from newer builds */
   extra?: Record<string, unknown>;
@@ -61,6 +63,7 @@ const KNOWN_KEYS = new Set([
   "unlockedLauncher",
   "completedCampaign",
   "stageBest",
+  "seenFatalities",
   "settings",
 ]);
 
@@ -88,6 +91,7 @@ export function defaultSave(opts: SaveDefaultsOpts = {}): SaveData {
     unlockedLauncher: false,
     completedCampaign: false,
     stageBest: {},
+    seenFatalities: [],
     settings: { volume: 0.8, muted: false, shake: reduced ? 0 : 1, reducedFlashing: reduced, filmGrain: true },
   };
 }
@@ -166,6 +170,16 @@ export function parseSave(raw: string | null | undefined, opts: SaveDefaultsOpts
 
   const unlockedLauncher = r.unlockedLauncher === true || clearedSet.has("tippi");
 
+  const seenSet = new Set<BossId>();
+  if (Array.isArray(r.seenFatalities)) {
+    for (const item of r.seenFatalities) {
+      if (typeof item === "string" && BOSS_IDS.includes(item as BossId)) {
+        seenSet.add(item as BossId);
+      }
+    }
+  }
+  const seenFatalities = BOSS_IDS.filter((id) => seenSet.has(id));
+
   // Preserve unknown top-level keys for forward compatibility
   let extra: Record<string, unknown> | undefined;
   for (const [k, v] of Object.entries(r)) {
@@ -206,6 +220,7 @@ export function parseSave(raw: string | null | undefined, opts: SaveDefaultsOpts
     unlockedLauncher,
     completedCampaign,
     stageBest,
+    seenFatalities,
     settings,
   };
   if (extra) out.extra = extra;

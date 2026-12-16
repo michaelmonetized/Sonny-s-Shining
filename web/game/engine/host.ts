@@ -6,14 +6,29 @@
 import { BUNDLED_BUILD_SHA } from "../core/buildVersion";
 import { BTN, EMPTY_INPUT, type InputFrame } from "../core/input";
 import { FixedLoop } from "../core/loop";
+import { getBoss } from "../data/bosses";
 import { CAMPAIGN, getStage } from "../data/campaign";
-import type { StageId } from "../data/types";
+import type { BossId, StageId } from "../data/types";
+import { isBossOnRight } from "../logic/boss";
 import { botInput, createBot } from "../logic/bot";
-import { createGame, isPlayScene, stepGame, type GameState, type Panel, type Scene } from "../logic/game";
+import { resolveStep } from "../logic/fatality";
+import {
+  canSkipFinisher,
+  createGame,
+  isPlayScene,
+  nextFatalityBoss,
+  replayFatality,
+  skipFinisher,
+  stepGame,
+  type GameState,
+  type Panel,
+  type Scene,
+} from "../logic/game";
 import { defaultSave, loadSave, writeSave } from "../logic/save";
 import { SHARED_OVERHAUL_KEYS, STAGE_OVERHAUL_KEYS } from "../render/atlasData";
 import { clearBackdropCache, clearRenderCaches } from "../render/cache";
 import { drawGame } from "../render/draw";
+import type { Fatality3DRenderer } from "../render/fatality3d";
 import { clearFx, createFx, fxEvent, stepFx, syncFxFromState, type FxSpace } from "../render/fx";
 import {
   createGalleryState,
@@ -35,6 +50,29 @@ import { createOverhaulLoader } from "./overhaulAssets";
 export const VIEW_W = 1920;
 export const VIEW_H = 1080;
 
+export interface BossFinishStepUi {
+  label: string;
+  btn: number;
+  kind: "left" | "right" | "light" | "heavy";
+}
+
+export interface BossFinishUi {
+  bossId: BossId;
+  bossOnRight: boolean;
+  index: number;
+  finisherName: string;
+  steps: BossFinishStepUi[];
+}
+
+export interface FinisherUi {
+  bossId: BossId;
+  fatal: boolean;
+  canSkip: boolean;
+  isPreview: boolean;
+  previewFinished: boolean;
+  finisherName: string;
+}
+
 export interface TouchUiState {
   gate: boolean;
   scene: Scene;
@@ -42,6 +80,9 @@ export interface TouchUiState {
   panel: Panel;
   launcherUnlocked: boolean;
   launcherReady: boolean;
+  reducedFlashing: boolean;
+  bossFinish: BossFinishUi | null;
+  finisherUi: FinisherUi | null;
 }
 
 export interface HostOptions {
@@ -49,9 +90,13 @@ export interface HostOptions {
   autoplay: boolean;
   debug: string[];
   seed?: number;
+  /** Stacked WebGL canvas inside .play-stage for real-time 3D fatalities (optional). */
+  glCanvas?: HTMLCanvasElement | null;
   initialStage?: StageId | null;
   /** Runtime-only ?boss=1 jump straight into side-view boss fight (never saved) */
   initialBoss?: boolean;
+  /** Runtime-only ?fatality=1[&boss=<id>] direct preview jump into 3D cinematic fatality */
+  initialFatality?: BossId | null;
   unlockAll?: boolean;
   /** Runtime-only /play?gallery=1 debug viewer (never reads or writes localStorage/save!) */
   gallery?: boolean;
@@ -65,6 +110,9 @@ export interface HostHandle {
   press(b: number): void;
   release(b: number): void;
   setAxis(x: number, y: number): void;
+  skipFinisher(): void;
+  replayFatality(): void;
+  nextFatalityBoss(): void;
   dispose(): void;
 }
 
@@ -85,8 +133,19 @@ function needsStageAssets(scene: Scene): boolean {
 export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHandle {
   const ctx = canvas.getContext("2d", { alpha: false });
   if (!ctx) {
-    return { press: () => undefined, release: () => undefined, setAxis: () => undefined, dispose: () => undefined };
+    return {
+      press: () => undefined,
+      release: () => undefined,
+      setAxis: () => undefined,
+      skipFinisher: () => undefined,
+      replayFatality: () => undefined,
+      nextFatalityBoss: () => undefined,
+      dispose: () => undefined,
+    };
   }
+
+  const glCanvas = opts.glCanvas ?? null;
+  if (glCanvas) glCanvas.style.display = "none";
 
   const devices = attachDevices(canvas);
   const audio = new Audio();
@@ -119,7 +178,12 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
   const g: GameState = createGame(
     opts.seed ?? (Date.now() & 0x7fffffff),
     isGallery ? defaultSave({ prefersReducedMotion }) : loadSave(storage, { prefersReducedMotion }),
-    { initialStage: opts.initialStage, initialBoss: opts.initialBoss, unlockAll: opts.unlockAll },
+    {
+      initialStage: opts.initialStage,
+      initialBoss: opts.initialBoss,
+      initialFatality: opts.initialFatality,
+      unlockAll: opts.unlockAll,
+    },
   );
   const bot = opts.autoplay && !isGallery ? createBot() : null;
   const galleryState = isGallery
@@ -140,9 +204,60 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
   let time = 0;
   let disposed = false;
   let scale = 1;
+  let glRenderW = 960;
+  let glRenderH = 540;
   let lastScene = g.scene;
   let lastStageId = g.stageId;
   let lastPaused = g.paused;
+  let lastBossPhase: string | null = g.play?.kind === "boss" ? g.play.state.phase : null;
+
+  // Lazy Three.js 3D fatality renderer state machine (0 KB on initial boot / title / room!)
+  type Fatality3dState = "idle" | "loading" | "ready" | "failed";
+  let fatality3dState: Fatality3dState = glCanvas && !isGallery ? "idle" : "failed";
+  let fatality3d: Fatality3DRenderer | null = null;
+  let fatality3dCompiledBoss: BossId | null = null;
+  let activeFinisherMode: "webgl" | "2d-fallback" | null = null;
+  let fatalityWaitDeadline = 0;
+
+  const setFinisherMode = (mode: "webgl" | "2d-fallback" | null) => {
+    activeFinisherMode = mode;
+    if (mode) canvas.dataset.fatalityMode = mode;
+    else delete canvas.dataset.fatalityMode;
+    if (glCanvas) {
+      glCanvas.style.display = mode === "webgl" ? "block" : "none";
+    }
+  };
+
+  const ensureFatality3d = () => {
+    if (disposed || isGallery || !glCanvas) return;
+    if (fatality3dState !== "idle") return;
+    fatality3dState = "loading";
+    void import("../render/fatality3d")
+      .then((mod) => {
+        if (disposed) return;
+        const renderer = mod.createFatality3DRenderer(glCanvas, () => {
+          // WebGL context lost mid-cutscene -> instant seamless 2D fallback!
+          if (!disposed && g.scene === "finisher" && g.result === "fatal") {
+            setFinisherMode("2d-fallback");
+          }
+        });
+        if (!renderer) {
+          fatality3dState = "failed";
+          return;
+        }
+        fatality3d = renderer;
+        fatality3dState = "ready";
+      })
+      .catch(() => {
+        // Stale deploy chunk 404 or offline -> silent 2D cinematic fallback!
+        if (!disposed) fatality3dState = "failed";
+      });
+  };
+
+  // Preload Three.js immediately before gate dismiss ONLY for direct ?fatality=1 preview (0 KB impact on normal boot!)
+  if (opts.initialFatality && !isGallery) {
+    ensureFatality3d();
+  }
 
   // Stage lazy-loading state
   let stageLoading = false;
@@ -155,6 +270,42 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
   let lastUi: TouchUiState | null = null;
   const emitUi = () => {
     if (!opts.onUiState) return;
+    let bossFinish: BossFinishUi | null = null;
+    if (!gate && !g.paused && g.panel === null && g.scene === "boss" && g.play?.kind === "boss") {
+      const bs = g.play.state;
+      if (bs.phase === "finish" && bs.matcher) {
+        const def = getBoss(bs.bossId);
+        const bossOnRight = isBossOnRight(bs);
+        bossFinish = {
+          bossId: bs.bossId,
+          bossOnRight,
+          index: bs.matcher.index,
+          finisherName: def.finisherName,
+          steps: bs.matcher.steps.map((st) => {
+            const b = resolveStep(st, bossOnRight);
+            if (b === BTN.LEFT) return { label: "◄", btn: BTN.LEFT, kind: "left" };
+            if (b === BTN.RIGHT) return { label: "►", btn: BTN.RIGHT, kind: "right" };
+            if (b === BTN.HEAVY) return { label: "SWING", btn: BTN.HEAVY, kind: "heavy" };
+            return { label: "PUNCH", btn: BTN.LIGHT, kind: "light" };
+          }),
+        };
+      }
+    }
+
+    let finisherUi: FinisherUi | null = null;
+    if (!gate && g.scene === "finisher") {
+      const bossId: BossId = g.lastBossId ?? (g.stageId as BossId);
+      const def = getBoss(bossId);
+      finisherUi = {
+        bossId,
+        fatal: g.result === "fatal",
+        canSkip: canSkipFinisher(g),
+        isPreview: g.runtimeFatalityPreview,
+        previewFinished: g.previewFinished,
+        finisherName: def.finisherName,
+      };
+    }
+
     const next: TouchUiState = {
       gate,
       scene: g.scene,
@@ -162,7 +313,11 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
       panel: g.panel,
       launcherUnlocked: g.launcher.unlocked,
       launcherReady: g.launcher.unlocked && g.launcher.shots > 0,
+      reducedFlashing: g.save.settings.reducedFlashing,
+      bossFinish,
+      finisherUi,
     };
+    // Primitive scalar diffing: 0 redundant React re-renders at 60/120 Hz!
     if (
       lastUi &&
       lastUi.gate === next.gate &&
@@ -170,7 +325,16 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
       lastUi.paused === next.paused &&
       lastUi.panel === next.panel &&
       lastUi.launcherUnlocked === next.launcherUnlocked &&
-      lastUi.launcherReady === next.launcherReady
+      lastUi.launcherReady === next.launcherReady &&
+      lastUi.reducedFlashing === next.reducedFlashing &&
+      lastUi.bossFinish?.bossId === next.bossFinish?.bossId &&
+      lastUi.bossFinish?.bossOnRight === next.bossFinish?.bossOnRight &&
+      lastUi.bossFinish?.index === next.bossFinish?.index &&
+      lastUi.finisherUi?.bossId === next.finisherUi?.bossId &&
+      lastUi.finisherUi?.fatal === next.finisherUi?.fatal &&
+      lastUi.finisherUi?.canSkip === next.finisherUi?.canSkip &&
+      lastUi.finisherUi?.isPreview === next.finisherUi?.isPreview &&
+      lastUi.finisherUi?.previewFinished === next.finisherUi?.previewFinished
     ) {
       return;
     }
@@ -180,25 +344,42 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
   emitUi();
 
   const resize = () => {
-    const parent = canvas.parentElement;
-    if (!parent) return;
-    const pw = parent.clientWidth;
-    const ph = parent.clientHeight;
+    const stageEl = canvas.parentElement;
+    if (!stageEl) return;
+    const isStageWrapper = stageEl.classList.contains("play-stage");
+    const container = isStageWrapper ? stageEl.parentElement ?? stageEl : stageEl;
+    const pw = container.clientWidth;
+    const ph = container.clientHeight;
     if (pw <= 0 || ph <= 0) {
       scale = 0;
       return;
     }
     const w = Math.min(pw, (ph * VIEW_W) / VIEW_H);
     const h = (w * VIEW_H) / VIEW_W;
+    const cssW = Math.round(w);
+    const cssH = Math.round(h);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.style.width = `${Math.round(w)}px`;
-    canvas.style.height = `${Math.round(h)}px`;
+    if (isStageWrapper) {
+      stageEl.style.width = `${cssW}px`;
+      stageEl.style.height = `${cssH}px`;
+    } else {
+      canvas.style.width = `${cssW}px`;
+      canvas.style.height = `${cssH}px`;
+    }
     canvas.width = Math.max(1, Math.round(w * dpr));
     canvas.height = Math.max(1, Math.round(h * dpr));
     scale = canvas.width / VIEW_W;
+
+    const coarse = window.matchMedia?.("(pointer: coarse)")?.matches ?? false;
+    const maxGlW = coarse ? 960 : 1280;
+    glRenderW = Math.max(320, Math.min(maxGlW, Math.round(w * Math.min(window.devicePixelRatio || 1, 1.5))));
+    glRenderH = Math.max(180, Math.round((glRenderW * VIEW_H) / VIEW_W));
   };
   const ro = new ResizeObserver(resize);
-  if (canvas.parentElement) ro.observe(canvas.parentElement);
+  const stageParent = canvas.parentElement?.classList.contains("play-stage")
+    ? canvas.parentElement.parentElement ?? canvas.parentElement
+    : canvas.parentElement;
+  if (stageParent) ro.observe(stageParent);
   resize();
 
   if (isGallery) {
@@ -369,6 +550,13 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
       } else {
         maybePrefetch();
       }
+      if (g.scene === "bossCard" || g.scene === "boss" || (g.scene === "finisher" && g.result === "fatal")) {
+        ensureFatality3d();
+      }
+      if (g.scene === "finisher" && g.result === "fatal") {
+        fatalityWaitDeadline = performance.now() + (g.runtimeFatalityPreview ? 6000 : 1500);
+        setFinisherMode(null);
+      }
     }
     emitUi();
     syncAudioScene();
@@ -472,6 +660,14 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
       paused: g.paused,
       gate,
       ready: !gate && !stageLoading,
+      finisherSf: g.scene === "finisher" ? g.sf : -1,
+      finisherResult: g.scene === "finisher" ? g.result : null,
+      fatalityRenderer: activeFinisherMode,
+      fatality3dState,
+      canSkip: canSkipFinisher(g),
+      previewFinished: g.previewFinished,
+      bossPhase: g.play?.kind === "boss" ? g.play.state.phase : null,
+      bossFinishIndex: g.play?.kind === "boss" && g.play.state.matcher ? g.play.state.matcher.index : -1,
       rafIndex,
       rafSteps: steps,
       rafNow: now,
@@ -548,19 +744,61 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
       return;
     }
 
+    // Preload Three.js lazily when approaching or inside boss encounters (0 KB on Title/Room!)
+    if (g.scene === "bossCard" || g.scene === "boss" || (g.scene === "finisher" && g.result === "fatal")) {
+      ensureFatality3d();
+    }
+    // Warm-compile shaders cleanly during bossCard (never mid-fight!)
+    if (g.scene === "bossCard" && fatality3dState === "ready" && fatality3d && !stageLoading) {
+      const bId = g.stageId as BossId;
+      if (fatality3dCompiledBoss !== bId) {
+        fatality3dCompiledBoss = bId;
+        fatality3d.warmCompile(bId, opts.fonts, overhaul.images);
+      }
+    }
+
     // Gate simulation when entering a stage whose lazy bundle is still downloading
     if (needsStageAssets(g.scene) && !isStageBundleReady(g.stageId)) {
       beginStageLoad(g.stageId);
     }
-    if (stageLoading) {
+    // Also gate fatal finisher entry at sf=0 while Three.js chunk finishes downloading (bounded timeout, zero mid-cutscene pop!)
+    const waitingFatality3d =
+      g.scene === "finisher" &&
+      g.result === "fatal" &&
+      activeFinisherMode === null &&
+      fatality3dState === "loading" &&
+      performance.now() < fatalityWaitDeadline;
+
+    if (stageLoading || waitingFatality3d) {
       // Discard any inputs pressed while loading so nothing fires on resume
       devices.latch.consume();
       loop.reset();
       syncAudioScene();
+      setFinisherMode(null);
       drawStageLoading(ctx, opts.fonts, getStage(g.stageId).title, stageDone, stageTotal);
       if (sonnyDebug) sonnyDebug.sample = null;
       publishSonnyRect(now, 0);
       return;
+    }
+
+    // Lock playback mode ONCE per fatal fatality (no 2D -> 3D hot-swap mid-cutscene!)
+    if (g.scene === "finisher" && g.result === "fatal") {
+      if (activeFinisherMode === null) {
+        const useWebgl = fatality3dState === "ready" && fatality3d !== null && !fatality3d.isContextLost();
+        if (useWebgl && fatality3d) {
+          const bId: BossId = g.lastBossId ?? (g.stageId as BossId);
+          if (fatality3dCompiledBoss !== bId) {
+            fatality3dCompiledBoss = bId;
+            fatality3d.warmCompile(bId, opts.fonts, overhaul.images);
+          }
+          loop.reset();
+          setFinisherMode("webgl");
+        } else {
+          setFinisherMode("2d-fallback");
+        }
+      }
+    } else if (activeFinisherMode !== null) {
+      setFinisherMode(null);
     }
 
     const steps = loop.tick(now);
@@ -581,11 +819,16 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
       stepGame(g, input);
       time++;
 
-      // Edge-triggered fatality comic-panel audio accents inside the fixed-step loop (never in rAF!)
-      if (!g.paused && g.scene === "finisher" && g.result === "fatal" && g.sf !== prevSf) {
-        if (g.sf === 120) audio.cueFinisherPanel(1);
-        else if (g.sf === 250) audio.cueFinisherPanel(2);
-        else if (g.sf === 330) audio.cueFinisherPanel(3);
+      // Flush held combat/stick/gamepad bits on the exact fixed step boss.phase enters "finish"!
+      const curBossPhase = g.scene === "boss" && g.play?.kind === "boss" ? g.play.state.phase : null;
+      if (curBossPhase === "finish" && lastBossPhase !== "finish") {
+        devices.releaseAll();
+      }
+      lastBossPhase = curBossPhase;
+
+      // Edge-triggered 6-shot gore audio choreography strictly inside the fixed-60 Hz loop (never in rAF!)
+      if (!g.paused && g.scene === "finisher" && g.result === "fatal" && !g.previewFinished && g.sf !== prevSf) {
+        audio.cueFinisherBeat(g.lastBossId ?? (g.stageId as BossId), g.sf);
       }
 
       const space: FxSpace =
@@ -604,15 +847,35 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
         lastStageId = g.stageId;
         overhaul.pinStage(g.stageId);
         if (isOverhauledStage(g.stageId)) clearBackdropCache();
+        if (g.scene === "finisher") {
+          clearFx(fx);
+          audio.stopFinisherCues();
+          setFinisherMode(null);
+          if (!isStageBundleReady(g.stageId)) {
+            beginStageLoad(g.stageId);
+            break;
+          }
+        }
       }
       if (g.paused !== lastPaused) {
         lastPaused = g.paused;
         devices.releaseAll();
       }
       if (g.scene !== lastScene) {
+        if (lastScene === "finisher") {
+          audio.stopFinisherCues();
+          setFinisherMode(null);
+        }
         clearFx(fx);
         devices.releaseAll();
         lastScene = g.scene;
+        if (g.scene === "bossCard" || g.scene === "boss" || (g.scene === "finisher" && g.result === "fatal")) {
+          ensureFatality3d();
+        }
+        if (g.scene === "finisher" && g.result === "fatal") {
+          fatalityWaitDeadline = performance.now() + (g.runtimeFatalityPreview ? 6000 : 1500);
+          setFinisherMode(null);
+        }
         if (needsStageAssets(g.scene)) {
           overhaul.pinStage(g.stageId);
           if (isOverhauledStage(g.stageId)) clearBackdropCache();
@@ -638,7 +901,27 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
     audio.tickMusic();
 
     if (stageLoading) {
+      setFinisherMode(null);
       drawStageLoading(ctx, opts.fonts, getStage(g.stageId).title, stageDone, stageTotal);
+      if (sonnyDebug) sonnyDebug.sample = null;
+      publishSonnyRect(now, steps);
+    } else if (g.scene === "finisher" && g.result === "fatal" && activeFinisherMode === "webgl" && fatality3d) {
+      const ok = fatality3d.render({
+        bossId: g.lastBossId ?? (g.stageId as BossId),
+        sf: g.sf,
+        reducedFlashing: g.save.settings.reducedFlashing,
+        shakeScale: g.save.settings.shake,
+        filmGrain: g.save.settings.filmGrain,
+        fonts: opts.fonts,
+        overhaul: overhaul.images,
+        renderW: glRenderW,
+        renderH: glRenderH,
+      });
+      if (!ok) {
+        // Immediate 2D cinematic takeover on WebGL error/context loss!
+        setFinisherMode("2d-fallback");
+        drawGame(ctx, g, loader.assets, fx, opts.fonts, time, debug, overhaul.images, versionSha, sonnyDebug);
+      }
       if (sonnyDebug) sonnyDebug.sample = null;
       publishSonnyRect(now, steps);
     } else {
@@ -649,6 +932,13 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
   };
 
   raf = requestAnimationFrame(frame);
+
+  const flushSaveIfDirty = () => {
+    if (g.saveDirty && !isGallery) {
+      writeSave(storage, g.save);
+      g.saveDirty = false;
+    }
+  };
 
   return {
     press: (b) => {
@@ -665,10 +955,59 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
       devices.latch.axisX = x;
       devices.latch.axisY = y;
     },
+    skipFinisher: () => {
+      if (gate || g.scene !== "finisher") return;
+      if (skipFinisher(g)) {
+        audio.stopFinisherCues();
+        devices.releaseAll();
+        if (g.scene !== "finisher") {
+          setFinisherMode(null);
+          clearFx(fx);
+          lastScene = g.scene;
+          maybePrefetch();
+        }
+        flushSaveIfDirty();
+        emitUi();
+        syncAudioScene();
+      }
+    },
+    replayFatality: () => {
+      if (gate || !g.runtimeFatalityPreview) return;
+      audio.stopFinisherCues();
+      devices.releaseAll();
+      replayFatality(g);
+      clearFx(fx);
+      fatalityWaitDeadline = performance.now() + 6000;
+      setFinisherMode(null);
+      loop.reset();
+      emitUi();
+      syncAudioScene();
+    },
+    nextFatalityBoss: () => {
+      if (gate || !g.runtimeFatalityPreview) return;
+      audio.stopFinisherCues();
+      devices.releaseAll();
+      nextFatalityBoss(g);
+      lastStageId = g.stageId;
+      clearFx(fx);
+      overhaul.pinStage(g.stageId);
+      if (isOverhauledStage(g.stageId)) clearBackdropCache();
+      fatalityWaitDeadline = performance.now() + 6000;
+      setFinisherMode(null);
+      if (!isStageBundleReady(g.stageId)) {
+        beginStageLoad(g.stageId);
+      }
+      loop.reset();
+      emitUi();
+      syncAudioScene();
+    },
     dispose() {
       disposed = true;
       cancelAnimationFrame(raf);
       ro.disconnect();
+      fatality3d?.dispose();
+      fatality3d = null;
+      setFinisherMode(null);
       devices.dispose();
       loader.dispose();
       overhaul.dispose();

@@ -12,7 +12,7 @@
  * - Firefox-safe linear gain ramps, iOS "interrupted"/deferred-unlock reconciliation via onstatechange
  */
 import type { GameEvent } from "../core/events";
-import type { StageId } from "../data/types";
+import type { BossId, StageId } from "../data/types";
 import type { Scene } from "../logic/game";
 import {
   AUDIO_BASE,
@@ -372,6 +372,8 @@ export class Audio {
   private activeStingerNode: AudioBufferSourceNode | null = null;
   private activeStingerGain: GainNode | null = null;
   private activeSfxNodes = new Set<AudioBufferSourceNode>();
+  private activeFinisherNodes = new Set<AudioScheduledSourceNode>();
+  private cachedNoiseBuf: AudioBuffer | null = null;
   private lastSfxTime = new Map<string, number>();
 
   // Synth fallback state
@@ -476,6 +478,8 @@ export class Audio {
     this.desiredStinger = null;
     this.stopMusicNode(0);
     this.stopStingerNode();
+    this.stopFinisherCues();
+    this.cachedNoiseBuf = null;
     for (const n of this.activeSfxNodes) {
       try {
         n.onended = null;
@@ -585,6 +589,11 @@ export class Audio {
       this.desiredGroove = target.groove;
       this.step = 0;
       this.nextNote = 0;
+    }
+
+    // Stop any active fatality cues as soon as we leave finisher, pause, or hide the tab
+    if (scene !== "finisher" || flags.hidden || flags.paused) {
+      this.stopFinisherCues();
     }
 
     // Stop any active or in-flight boss stinger as soon as we leave bossCard or hide the tab
@@ -1071,17 +1080,220 @@ export class Audio {
     }
   }
 
-  /** Synchronized comic panel-reveal accent during Boss Fatalities (called from fixed-step loop in host.ts). */
+  /** Immediately silence all active cinematic fatality DSP / foley tails (called on skip, replay, pause, hide, scene exit). */
+  stopFinisherCues() {
+    for (const n of this.activeFinisherNodes) {
+      try {
+        n.onended = null;
+        n.stop();
+        n.disconnect();
+      } catch {
+        /* ignore */
+      }
+    }
+    this.activeFinisherNodes.clear();
+  }
+
+  private getNoiseBuffer(): AudioBuffer | null {
+    const c = this.ctx;
+    if (!c) return null;
+    if (this.cachedNoiseBuf && this.cachedNoiseBuf.sampleRate === c.sampleRate) {
+      return this.cachedNoiseBuf;
+    }
+    const len = Math.max(1, Math.floor(c.sampleRate * 0.65));
+    const buf = c.createBuffer(1, len, c.sampleRate);
+    const d = buf.getChannelData(0);
+    let seed = 19351935;
+    for (let i = 0; i < len; i++) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      d[i] = (seed / 2147483648 - 1) * (1 - (i / len) * 0.45);
+    }
+    this.cachedNoiseBuf = buf;
+    return buf;
+  }
+
+  private trackFinisherTone(
+    freq: number,
+    dur: number,
+    type: OscillatorType,
+    vol: number,
+    slide = 0,
+    when = 0,
+  ) {
+    const c = this.ctx;
+    if (!c || c.state !== "running" || !this.master) return;
+    const t = c.currentTime + when;
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(22, freq * slide), t + dur);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.linearRampToValueAtTime(0.0001, t + dur);
+    o.connect(g);
+    g.connect(this.sfxGain ?? this.master);
+    this.activeFinisherNodes.add(o);
+    o.onended = () => {
+      this.activeFinisherNodes.delete(o);
+      try {
+        o.disconnect();
+        g.disconnect();
+      } catch {
+        /* ignore */
+      }
+    };
+    o.start(t);
+    o.stop(t + dur + 0.02);
+  }
+
+  private trackFinisherNoise(
+    dur: number,
+    vol: number,
+    freqStart: number,
+    freqEnd: number,
+    q = 1.4,
+    when = 0,
+  ) {
+    const c = this.ctx;
+    if (!c || c.state !== "running" || !this.master) return;
+    const buf = this.getNoiseBuffer();
+    if (!buf) return;
+    const t = c.currentTime + when;
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    const f = c.createBiquadFilter();
+    f.type = "bandpass";
+    f.frequency.setValueAtTime(Math.max(80, freqStart), t);
+    if (freqEnd !== freqStart) {
+      f.frequency.exponentialRampToValueAtTime(Math.max(80, freqEnd), t + dur);
+    }
+    f.Q.value = q;
+    const g = c.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.linearRampToValueAtTime(0.0001, t + dur);
+    src.connect(f);
+    f.connect(g);
+    g.connect(this.sfxGain ?? this.master);
+    this.activeFinisherNodes.add(src);
+    src.onended = () => {
+      this.activeFinisherNodes.delete(src);
+      try {
+        src.disconnect();
+        f.disconnect();
+        g.disconnect();
+      } catch {
+        /* ignore */
+      }
+    };
+    src.start(t, 0, Math.min(dur, buf.duration));
+  }
+
+  /** Legacy compatibility helper (retained for phase3.test.ts). */
   cueFinisherPanel(panel: 1 | 2 | 3) {
     if (!this.running()) return;
-    if (panel === 1) {
-      if (!this.playOneShot("sfx-towel-snap.mp3", 0.72, false)) this.noise(0.14, 0.22, 1800, 1.6);
-    } else if (panel === 2) {
-      if (!this.playOneShot("sfx-boss-hit.mp3", 0.85, false)) this.tone(95, 0.24, "square", 0.3, 0.5);
-    } else {
-      if (!this.playOneShot("sfx-finisher.mp3", 0.88, false)) {
-        [392, 523, 659, 784].forEach((f, i) => this.tone(f, 0.28, "square", 0.14, 0, i * 0.09));
+    if (panel === 1) this.cueFinisherBeat("bertie", 42);
+    else if (panel === 2) this.cueFinisherBeat("bertie", 106);
+    else this.cueFinisherBeat("bertie", 312);
+  }
+
+  /**
+   * Synchronized 6-shot cinematic gore & impact audio choreography.
+   * Called strictly on fixed-60 Hz frame edges (`g.sf !== prevSf`) inside host.ts (never in rAF!).
+   */
+  cueFinisherBeat(bossId: BossId, sf: number) {
+    if (!this.running()) return;
+    const bossFoley = () => {
+      if (bossId === "bertie" || bossId === "bessie" || bossId === "ivy") {
+        this.playOneShot("sfx-glass-shatter.mp3", 0.78, true);
+      } else if (bossId === "charlie") {
+        this.playOneShot("sfx-steam.mp3", 0.82, false);
+      } else if (bossId === "desi") {
+        this.playOneShot("sfx-towel-snap.mp3", 0.8, true);
+      } else if (bossId === "kewpie") {
+        this.playOneShot("sfx-bowling-fire.mp3", 0.88, false);
+      } else {
+        this.playOneShot("sfx-crash.mp3", 0.82, true);
       }
+    };
+
+    switch (sf) {
+      case 1:
+        // Shot 1: Ominous sub-bass dread boom
+        this.trackFinisherTone(68, 0.72, "sine", 0.42, 0.38);
+        this.trackFinisherTone(104, 0.48, "triangle", 0.2, 0.45);
+        this.trackFinisherNoise(0.28, 0.16, 260, 120, 0.9);
+        break;
+      case 42:
+        // Shot 2A: Hard cut whip-whoosh into Sonny's snarl close-up
+        this.trackFinisherNoise(0.18, 0.28, 1900, 480, 1.8);
+        this.trackFinisherTone(140, 0.14, "triangle", 0.16, 0.55);
+        break;
+      case 56:
+        // Shot 2B: Weapon macro lock-in metallic glint
+        this.trackFinisherTone(1560, 0.16, "triangle", 0.12, 1.15);
+        this.trackFinisherTone(2340, 0.12, "sine", 0.08, 0.92, 0.02);
+        this.trackFinisherNoise(0.08, 0.24, 3400, 1600, 2.4);
+        break;
+      case 72:
+        // Shot 3: 180° Boss terror close-up dissonant 1930s horror tritone sting
+        this.trackFinisherTone(466.16, 0.36, "sawtooth", 0.075, 1.04);
+        this.trackFinisherTone(493.88, 0.36, "triangle", 0.08, 1.02, 0.02);
+        this.trackFinisherTone(659.25, 0.32, "sine", 0.065, 0.98, 0.04);
+        break;
+      case 106:
+        // Shot 4: MASSIVE IMPACT CRUNCH + 3 STAGGERED BONE SNAPS + WET ARTERIAL BURST + SLOW-MO DIVE!
+        this.playOneShot("sfx-boss-hit.mp3", 0.92, false);
+        bossFoley();
+        this.trackFinisherTone(118, 0.48, "sine", 0.48, 0.24);
+        this.trackFinisherTone(86, 0.65, "sawtooth", 0.22, 0.42, 0.04);
+        // 3 staggered crisp bone-snap transient cracks (0, 18, 42 ms)
+        this.trackFinisherNoise(0.045, 0.52, 4200, 1400, 3.2, 0.0);
+        this.trackFinisherNoise(0.04, 0.44, 3600, 1100, 3.0, 0.018);
+        this.trackFinisherNoise(0.05, 0.48, 4600, 1300, 3.4, 0.042);
+        // Wet swept arterial squelch spray
+        this.trackFinisherNoise(0.42, 0.38, 2200, 360, 1.8, 0.03);
+        break;
+      case 124:
+        // Thick wet camera-lens blood splat pop
+        this.trackFinisherNoise(0.16, 0.34, 1500, 320, 2.2);
+        this.trackFinisherTone(190, 0.09, "sine", 0.22, 0.35);
+        break;
+      case 196:
+      case 228:
+      case 258:
+        // Shot 5 quick-cut whip transitions
+        this.trackFinisherNoise(0.11, 0.22, 2200, 620, 1.6);
+        break;
+      case 203:
+      case 235:
+      case 265: {
+        // Shot 5A / 5B / 5C rapid boss-flavored carnage crunches & arterial rips
+        const climax = sf === 265;
+        bossFoley();
+        this.trackFinisherTone(climax ? 105 : 130, climax ? 0.42 : 0.24, "sine", climax ? 0.46 : 0.34, 0.28);
+        this.trackFinisherNoise(0.05, 0.48, 3900, 1200, 2.8);
+        this.trackFinisherNoise(climax ? 0.38 : 0.24, climax ? 0.4 : 0.3, 1950, 340, 1.9, 0.02);
+        if (climax) {
+          this.playOneShot("sfx-crash.mp3", 0.9, false);
+        }
+        break;
+      }
+      case 296:
+        // Shot 6: Heavy wet body collapse thud
+        this.trackFinisherTone(76, 0.38, "sine", 0.38, 0.36);
+        this.trackFinisherNoise(0.22, 0.26, 900, 240, 1.4, 0.02);
+        break;
+      case 312:
+        // Shot 6: Dark ominous FATALITY brass/organ stamp chord + slow lens drip pings
+        this.playOneShot("sfx-finisher.mp3", 0.72, false);
+        this.trackFinisherTone(65.41, 0.95, "sawtooth", 0.16, 0.98);
+        this.trackFinisherTone(98.0, 0.9, "triangle", 0.14, 0.99, 0.02);
+        this.trackFinisherTone(155.56, 0.85, "sawtooth", 0.1, 0.97, 0.04);
+        this.trackFinisherTone(880, 0.05, "sine", 0.07, 0.55, 0.48);
+        this.trackFinisherTone(740, 0.05, "sine", 0.06, 0.52, 0.84);
+        break;
+      default:
+        break;
     }
   }
 
@@ -1214,10 +1426,22 @@ export class Audio {
       case "announce":
         [392, 494, 587].forEach((f) => this.tone(f, 0.28, "triangle", 0.09));
         break;
+      case "finisherStep": {
+        const pitch = 520 + e.index * 165;
+        this.tone(pitch, 0.11, "triangle", 0.22, 1.08);
+        this.noise(0.04, 0.18, 2600, 2.2);
+        break;
+      }
       case "finisher":
-        playOr("sfx-finisher.mp3", 0.85, false, () => {
-          [392, 523, 659, 784].forEach((f, i) => this.tone(f, 0.3, "square", 0.12, 0, i * 0.12));
-        });
+        if (e.fatal) {
+          // Dark execution-lock bass hit (avoid playing upbeat sfx-finisher fanfare over Shot 1!)
+          this.trackFinisherTone(112, 0.32, "sine", 0.42, 0.35);
+          this.trackFinisherNoise(0.1, 0.3, 1800, 500, 2.0);
+        } else {
+          playOr("sfx-ko.mp3", 0.82, false, () => {
+            this.tone(420, 0.42, "sine", 0.24, 0.3);
+          });
+        }
         break;
       case "launcher":
         playOr("sfx-bowling-fire.mp3", 0.86, false, () => {
