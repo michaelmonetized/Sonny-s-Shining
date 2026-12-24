@@ -1,10 +1,10 @@
 /**
  * Boss Finisher 2D Renderer:
  * - Lesser K.O. (missed fatality window): painted boss stage + dazed collapse + KNOCKOUT! card.
- * - Fatal Cinematic 2D Fallback (used cleanly when WebGL is disabled/unavailable, on context loss,
+ * - Fatal Cinematic 2D Fallback (used cleanly when video decoding is unavailable, blocked, or stalls,
  *   or in headless Bun @napi-rs/canvas tests): driven by the exact same 6-shot `evalFatalityTimeline`
- *   director as `fatality3d.ts` (dramatic close-ups, quick cuts, slow-mo blood spray, bone shards,
- *   camera shake, lens drips, 2.39:1 letterbox bars, embossed FATALITY stamp — never the old comic strip!).
+ *   director as the pre-rendered Blender cinematics (dramatic close-ups, quick cuts, slow-mo blood spray,
+ *   bone shards, camera shake, lens drips, 2.39:1 letterbox bars, embossed FATALITY stamp).
  */
 import { getBoss } from "../data/bosses";
 import type { BossId } from "../data/types";
@@ -36,7 +36,7 @@ import { drawLevel5BossBackdrop } from "./level5Layer";
 import { drawLevel7BossBackdrop } from "./level7Layer";
 import { drawLevel8BossBackdrop } from "./level8Layer";
 import { drawLevel9BossBackdrop } from "./level9Layer";
-import { drawTitleCard } from "./postfx";
+import { drawPostLayer, drawTitleCard } from "./postfx";
 import { drawBossCutout } from "./roomView";
 import { drawSonnyOverhaul } from "./sonnySprite";
 import { drawTippiFatality } from "./tippi";
@@ -320,7 +320,29 @@ export function drawFinisher(
   }
 
   // Camera-lens organic arterial splatter bursts & slim wavy gravity rivulets
-  for (const sp of st.lensSplats) {
+  drawLensSplats(ctx, st.lensSplats);
+
+  // Crimson cinema vignette
+  const vig = ctx.createRadialGradient(960, 540, 380, 960, 540, 1120);
+  vig.addColorStop(0, "rgba(0,0,0,0)");
+  vig.addColorStop(1, `rgba(18, 2, 4, ${Math.min(0.9, st.crimsonVignette + 0.25).toFixed(3)})`);
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, 1920, 1080);
+
+  // 2.39:1 Widescreen Cinema Letterbox Bars
+  ctx.fillStyle = "#050203";
+  ctx.fillRect(0, 0, 1920, 108);
+  ctx.fillRect(0, 970, 1920, 112);
+
+  // Embossed FATALITY · <FINISHER NAME> stamp (sf >= 312)
+  if (st.stampAlpha > 0.01) {
+    drawFatalityStamp(ctx, def.finisherName, st.stampAlpha, st.stampScale, F);
+  }
+  ctx.restore();
+}
+
+function drawLensSplats(ctx: Ctx, splats: ReturnType<typeof evalFatalityTimeline>["lensSplats"]) {
+  for (const sp of splats) {
     const cx = (sp.ndcX * 0.5 + 0.5) * 1920;
     const cy = (0.5 - sp.ndcY * 0.5) * 1080;
     const rad = sp.radius * 460;
@@ -368,35 +390,74 @@ export function drawFinisher(
     }
     ctx.restore();
   }
+}
 
-  // Crimson cinema vignette
-  const vig = ctx.createRadialGradient(960, 540, 380, 960, 540, 1120);
+function drawFatalityStamp(ctx: Ctx, finisherName: string, alpha: number, scale: number, F: Fonts) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  // Positioned at y=740 (bottom edge y=844 = 22% from bottom -> cleanly clears phone landscape SKIP & REPLAY/NEXT BOSS!)
+  ctx.translate(960, 740);
+  ctx.scale(scale, scale);
+  ctx.fillStyle = "rgba(18, 3, 5, 0.90)";
+  ctx.strokeStyle = "#d6a13f";
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.roundRect(-680, -104, 1360, 208, 14);
+  ctx.fill();
+  ctx.stroke();
+  text(ctx, "FATALITY", 0, 4, 114, F.display, { align: "center", color: "#d61824", outline: 16 });
+  text(ctx, `·  ${finisherName.toUpperCase()}  ·`, 0, 72, 42, F.hand, { align: "center", color: "#f2c14e", outline: 8 });
+  ctx.restore();
+}
+
+/**
+ * Transparent cinema overlay composited cleanly over the pre-rendered Blender `<video>`:
+ * - Camera-lens arterial splatters & gravity drips
+ * - 2.39:1 widescreen letterbox bars & crimson vignette
+ * - Crisp non-compressed 1930s Art-Deco FATALITY stamp (above bottom HUD safe zone)
+ * - Live film grain respecting `settings.filmGrain` & `settings.reducedFlashing` (0 Hz static)
+ */
+export function drawFinisherVideoOverlay(
+  ctx: Ctx,
+  g: GameState,
+  F: Fonts,
+  overhaul?: OverhaulImages,
+) {
+  const bossId: BossId = g.lastBossId ?? (g.stageId as BossId);
+  const def = getBoss(bossId);
+  const reduced = g.save.settings.reducedFlashing;
+  const st = evalFatalityTimeline(g.sf, bossId, reduced, g.save.settings.shake);
+
+  ctx.save();
+  ctx.clearRect(0, 0, 1920, 1080);
+
+  // Subtle non-strobing crimson punch on hitstop ONLY when reducedFlashing is OFF
+  if (!reduced && st.flashAlpha > 0.01) {
+    ctx.fillStyle = `rgba(210, 32, 42, ${(st.flashAlpha * 0.32).toFixed(3)})`;
+    ctx.fillRect(0, 0, 1920, 1080);
+  }
+
+  // Camera-lens blood splatters & slow gravity drips
+  drawLensSplats(ctx, st.lensSplats);
+
+  // Subtle dark crimson theater vignette
+  const vig = ctx.createRadialGradient(960, 540, 460, 960, 540, 1140);
   vig.addColorStop(0, "rgba(0,0,0,0)");
-  vig.addColorStop(1, `rgba(18, 2, 4, ${Math.min(0.9, st.crimsonVignette + 0.25).toFixed(3)})`);
+  vig.addColorStop(1, `rgba(14, 2, 4, ${Math.min(0.76, st.crimsonVignette + 0.14).toFixed(3)})`);
   ctx.fillStyle = vig;
   ctx.fillRect(0, 0, 1920, 1080);
 
-  // 2.39:1 Widescreen Cinema Letterbox Bars
+  // 2.39:1 Widescreen Cinema Letterbox Bars (112px bottom bleed prevents 1px DPR sliver)
   ctx.fillStyle = "#050203";
-  ctx.fillRect(0, 0, 1920, 118);
-  ctx.fillRect(0, 962, 1920, 118);
+  ctx.fillRect(0, 0, 1920, 108);
+  ctx.fillRect(0, 970, 1920, 112);
 
-  // Embossed FATALITY · <FINISHER NAME> stamp (sf >= 312)
+  // Embossed FATALITY stamp (sf >= 312)
   if (st.stampAlpha > 0.01) {
-    ctx.save();
-    ctx.globalAlpha = st.stampAlpha;
-    ctx.translate(960, 820);
-    ctx.scale(st.stampScale, st.stampScale);
-    ctx.fillStyle = "rgba(22, 4, 6, 0.92)";
-    ctx.strokeStyle = "#d6a13f";
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.roundRect(-720, -110, 1440, 220, 14);
-    ctx.fill();
-    ctx.stroke();
-    text(ctx, "FATALITY", 0, 4, 116, F.display, { align: "center", color: "#d61824", outline: 16 });
-    text(ctx, `·  ${def.finisherName.toUpperCase()}  ·`, 0, 74, 44, F.hand, { align: "center", color: "#f2c14e", outline: 8 });
-    ctx.restore();
+    drawFatalityStamp(ctx, def.finisherName, st.stampAlpha, st.stampScale, F);
   }
+
+  // Respect user's FILM GRAIN & REDUCED FLASHING settings cleanly!
+  drawPostLayer(ctx, overhaul, Math.floor(g.sf), g.save.settings.filmGrain, reduced);
   ctx.restore();
 }

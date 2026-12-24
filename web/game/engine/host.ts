@@ -28,7 +28,8 @@ import { defaultSave, loadSave, writeSave } from "../logic/save";
 import { SHARED_OVERHAUL_KEYS, STAGE_OVERHAUL_KEYS } from "../render/atlasData";
 import { clearBackdropCache, clearRenderCaches } from "../render/cache";
 import { drawGame } from "../render/draw";
-import type { Fatality3DRenderer } from "../render/fatality3d";
+import { drawFinisherVideoOverlay } from "../render/fatalities";
+import { evalFatalityTimeline } from "../render/fatalityDirector";
 import { clearFx, createFx, fxEvent, stepFx, syncFxFromState, type FxSpace } from "../render/fx";
 import {
   createGalleryState,
@@ -45,6 +46,7 @@ import type { SonnyDebugCollector } from "../render/sonnySprite";
 import { CORE_ASSETS, STAGE_ASSETS, createAssetLoader } from "./assets";
 import { Audio } from "./audio";
 import { attachDevices } from "./devices";
+import { FATALITY_VIDEO_MANIFEST, FatalityVideoController, versionedFatalityUrl } from "./fatalityVideo";
 import { createOverhaulLoader } from "./overhaulAssets";
 
 export const VIEW_W = 1920;
@@ -90,8 +92,12 @@ export interface HostOptions {
   autoplay: boolean;
   debug: string[];
   seed?: number;
-  /** Stacked WebGL canvas inside .play-stage for real-time 3D fatalities (optional). */
-  glCanvas?: HTMLCanvasElement | null;
+  /** Persistent `<video>` element inside `.play-stage` for pre-rendered Blender fatalities. */
+  fatalityVideo?: HTMLVideoElement | null;
+  /** Poster `<img>` element displayed beneath `<video>` while buffering (zero black flash). */
+  fatalityPoster?: HTMLImageElement | null;
+  /** Transparent overlay `<canvas>` compositing lens drips, crisp FATALITY stamp & film grain over `<video>`. */
+  overlayCanvas?: HTMLCanvasElement | null;
   initialStage?: StageId | null;
   /** Runtime-only ?boss=1 jump straight into side-view boss fight (never saved) */
   initialBoss?: boolean;
@@ -144,8 +150,13 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
     };
   }
 
-  const glCanvas = opts.glCanvas ?? null;
-  if (glCanvas) glCanvas.style.display = "none";
+  const fatalityVideoEl = opts.fatalityVideo ?? null;
+  const fatalityPosterEl = opts.fatalityPoster ?? null;
+  const overlayCanvas = opts.overlayCanvas ?? null;
+  const overlayCtx = overlayCanvas ? overlayCanvas.getContext("2d", { alpha: true }) : null;
+  if (fatalityVideoEl) fatalityVideoEl.style.display = "none";
+  if (fatalityPosterEl) fatalityPosterEl.style.display = "none";
+  if (overlayCanvas) overlayCanvas.style.display = "none";
 
   const devices = attachDevices(canvas);
   const audio = new Audio();
@@ -204,59 +215,74 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
   let time = 0;
   let disposed = false;
   let scale = 1;
-  let glRenderW = 960;
-  let glRenderH = 540;
   let lastScene = g.scene;
   let lastStageId = g.stageId;
   let lastPaused = g.paused;
   let lastBossPhase: string | null = g.play?.kind === "boss" ? g.play.state.phase : null;
 
-  // Lazy Three.js 3D fatality renderer state machine (0 KB on initial boot / title / room!)
-  type Fatality3dState = "idle" | "loading" | "ready" | "failed";
-  let fatality3dState: Fatality3dState = glCanvas && !isGallery ? "idle" : "failed";
-  let fatality3d: Fatality3DRenderer | null = null;
-  let fatality3dCompiledBoss: BossId | null = null;
-  let activeFinisherMode: "webgl" | "2d-fallback" | null = null;
-  let fatalityWaitDeadline = 0;
+  // Pre-rendered Blender fatality video controller (0 KB on Title/Map/Room; Blob-prefetched on Boss!)
+  const fatalityVideo = new FatalityVideoController(isGallery ? null : fatalityVideoEl);
+  let activeFinisherMode: "video" | "2d-fallback" | null = null;
+  let activeVideoStarted = false;
+  let posterLoadedBoss: BossId | null = null;
+  let posterRequestedBoss: BossId | null = null;
 
-  const setFinisherMode = (mode: "webgl" | "2d-fallback" | null) => {
+  const setFinisherMode = (mode: "video" | "2d-fallback" | null) => {
     activeFinisherMode = mode;
     if (mode) canvas.dataset.fatalityMode = mode;
     else delete canvas.dataset.fatalityMode;
-    if (glCanvas) {
-      glCanvas.style.display = mode === "webgl" ? "block" : "none";
+    if (mode !== "video") {
+      if (fatalityVideoEl) {
+        fatalityVideoEl.style.display = "none";
+        fatalityVideoEl.style.opacity = "0";
+        fatalityVideoEl.style.transform = "";
+      }
+      if (fatalityPosterEl) {
+        fatalityPosterEl.style.display = "none";
+        fatalityPosterEl.style.opacity = "0";
+      }
+      if (overlayCanvas) overlayCanvas.style.display = "none";
     }
   };
 
-  const ensureFatality3d = () => {
-    if (disposed || isGallery || !glCanvas) return;
-    if (fatality3dState !== "idle") return;
-    fatality3dState = "loading";
-    void import("../render/fatality3d")
-      .then((mod) => {
-        if (disposed) return;
-        const renderer = mod.createFatality3DRenderer(glCanvas, () => {
-          // WebGL context lost mid-cutscene -> instant seamless 2D fallback!
-          if (!disposed && g.scene === "finisher" && g.result === "fatal") {
-            setFinisherMode("2d-fallback");
+  const beginFatalityPlayback = () => {
+    const bossId: BossId = g.lastBossId ?? (g.stageId as BossId);
+    activeVideoStarted = true;
+    setFinisherMode(null);
+    // Keep `<video>` rendered (`display: block; opacity: 0`) during buffering so iOS Safari decodes frame 0!
+    if (fatalityVideoEl) {
+      fatalityVideoEl.style.display = "block";
+      fatalityVideoEl.style.opacity = "0";
+      fatalityVideoEl.style.transform = "";
+    }
+    if (fatalityPosterEl) {
+      const targetSrc = versionedFatalityUrl(FATALITY_VIDEO_MANIFEST[bossId].poster);
+      if (posterRequestedBoss !== bossId) {
+        posterRequestedBoss = bossId;
+        posterLoadedBoss = null;
+        fatalityPosterEl.style.opacity = "0";
+        fatalityPosterEl.onload = () => {
+          if (!disposed && posterRequestedBoss === bossId) {
+            posterLoadedBoss = bossId;
           }
-        });
-        if (!renderer) {
-          fatality3dState = "failed";
-          return;
-        }
-        fatality3d = renderer;
-        fatality3dState = "ready";
-      })
-      .catch(() => {
-        // Stale deploy chunk 404 or offline -> silent 2D cinematic fallback!
-        if (!disposed) fatality3dState = "failed";
-      });
+        };
+        fatalityPosterEl.onerror = () => {
+          if (!disposed && posterRequestedBoss === bossId) {
+            posterLoadedBoss = null;
+          }
+        };
+        fatalityPosterEl.src = targetSrc;
+      }
+      if (fatalityPosterEl.complete && fatalityPosterEl.naturalWidth > 0 && posterRequestedBoss === bossId) {
+        posterLoadedBoss = bossId;
+      }
+    }
+    fatalityVideo.startPlayback(bossId, g.runtimeFatalityPreview);
   };
 
-  // Preload Three.js immediately before gate dismiss ONLY for direct ?fatality=1 preview (0 KB impact on normal boot!)
+  // Prefetch active boss MP4 immediately for direct ?fatality=1 preview (0 KB on normal boot!)
   if (opts.initialFatality && !isGallery) {
-    ensureFatality3d();
+    fatalityVideo.prefetch(opts.initialFatality);
   }
 
   // Stage lazy-loading state
@@ -368,12 +394,11 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
     }
     canvas.width = Math.max(1, Math.round(w * dpr));
     canvas.height = Math.max(1, Math.round(h * dpr));
+    if (overlayCanvas) {
+      overlayCanvas.width = canvas.width;
+      overlayCanvas.height = canvas.height;
+    }
     scale = canvas.width / VIEW_W;
-
-    const coarse = window.matchMedia?.("(pointer: coarse)")?.matches ?? false;
-    const maxGlW = coarse ? 960 : 1280;
-    glRenderW = Math.max(320, Math.min(maxGlW, Math.round(w * Math.min(window.devicePixelRatio || 1, 1.5))));
-    glRenderH = Math.max(180, Math.round((glRenderW * VIEW_H) / VIEW_W));
   };
   const ro = new ResizeObserver(resize);
   const stageParent = canvas.parentElement?.classList.contains("play-stage")
@@ -538,6 +563,8 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
     audio.muted = g.save.settings.muted;
     audio.apply();
     canvas.focus();
+    // Unlock persistent `<video>` inside user gesture so iOS Safari allows rAF-triggered finisher playback!
+    if (!isGallery) fatalityVideo.unlockFromGesture();
     if (isGallery && galleryState) {
       beginGalleryPageLoad(galleryState.page);
     } else {
@@ -550,12 +577,11 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
       } else {
         maybePrefetch();
       }
-      if (g.scene === "bossCard" || g.scene === "boss" || (g.scene === "finisher" && g.result === "fatal")) {
-        ensureFatality3d();
+      if (g.scene === "bossCard" || g.scene === "boss") {
+        fatalityVideo.prefetch(g.stageId as BossId);
       }
-      if (g.scene === "finisher" && g.result === "fatal") {
-        fatalityWaitDeadline = performance.now() + (g.runtimeFatalityPreview ? 6000 : 1500);
-        setFinisherMode(null);
+      if (g.scene === "finisher" && g.result === "fatal" && !stageLoading) {
+        beginFatalityPlayback();
       }
     }
     emitUi();
@@ -606,9 +632,10 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
   canvas.addEventListener("pointerdown", onGate);
   window.addEventListener("keydown", onGate);
 
-  // iOS/WebKit only unlocks audio on touchend/click; resume is idempotent
+  // iOS/WebKit only unlocks audio & `<video>` on touchend/click/pointerup; idempotent
   const unlock = () => {
     if (!gate) audio.resume();
+    if (!isGallery) fatalityVideo.unlockFromGesture();
   };
   const onKeyHint = () => {
     inputHint.kind = "keys";
@@ -628,16 +655,28 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
   };
   const onVisibility = () => {
     if (document.hidden) {
+      fatalityVideo.setHidden(true);
+      if (g.scene === "finisher") audio.stopFinisherCues();
       pauseIfPlaying();
       syncAudioScene(true);
     } else {
       unlock();
+      fatalityVideo.setHidden(false);
       if (!gate) syncAudioScene(false);
     }
   };
   const onPageHide = () => {
+    fatalityVideo.setHidden(true);
+    if (g.scene === "finisher") audio.stopFinisherCues();
     pauseIfPlaying();
     syncAudioScene(true);
+  };
+  const onPageShow = (e: PageTransitionEvent) => {
+    if (e.persisted) {
+      unlock();
+      fatalityVideo.setHidden(false);
+      if (!gate) syncAudioScene(false);
+    }
   };
 
   window.addEventListener("pointerup", unlock);
@@ -647,6 +686,7 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
   window.addEventListener("pointerdown", onTouchHint);
   window.addEventListener("blur", pauseIfPlaying);
   window.addEventListener("pagehide", onPageHide);
+  window.addEventListener("pageshow", onPageShow);
   document.addEventListener("visibilitychange", onVisibility);
 
   const publishSonnyRect = (now: number, steps: number) => {
@@ -663,7 +703,8 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
       finisherSf: g.scene === "finisher" ? g.sf : -1,
       finisherResult: g.scene === "finisher" ? g.result : null,
       fatalityRenderer: activeFinisherMode,
-      fatality3dState,
+      fatalityVideoState: fatalityVideo.getStatus(),
+      fatality3dState: fatalityVideo.getStatus(),
       canSkip: canSkipFinisher(g),
       previewFinished: g.previewFinished,
       bossPhase: g.play?.kind === "boss" ? g.play.state.phase : null,
@@ -744,36 +785,25 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
       return;
     }
 
-    // Preload Three.js lazily when approaching or inside boss encounters (0 KB on Title/Room!)
-    if (g.scene === "bossCard" || g.scene === "boss" || (g.scene === "finisher" && g.result === "fatal")) {
-      ensureFatality3d();
-    }
-    // Warm-compile shaders cleanly during bossCard (never mid-fight!)
-    if (g.scene === "bossCard" && fatality3dState === "ready" && fatality3d && !stageLoading) {
-      const bId = g.stageId as BossId;
-      if (fatality3dCompiledBoss !== bId) {
-        fatality3dCompiledBoss = bId;
-        fatality3d.warmCompile(bId, opts.fonts, overhaul.images);
-      }
+    // Prefetch boss fatality MP4 into Blob cache during bossCard/boss (0 KB on Title/Map/Room!)
+    if (g.scene === "bossCard" || g.scene === "boss") {
+      fatalityVideo.prefetch(g.stageId as BossId);
     }
 
     // Gate simulation when entering a stage whose lazy bundle is still downloading
     if (needsStageAssets(g.scene) && !isStageBundleReady(g.stageId)) {
       beginStageLoad(g.stageId);
     }
-    // Also gate fatal finisher entry at sf=0 while Three.js chunk finishes downloading (bounded timeout, zero mid-cutscene pop!)
-    const waitingFatality3d =
-      g.scene === "finisher" &&
-      g.result === "fatal" &&
-      activeFinisherMode === null &&
-      fatality3dState === "loading" &&
-      performance.now() < fatalityWaitDeadline;
 
-    if (stageLoading || waitingFatality3d) {
+    if (stageLoading) {
       // Discard any inputs pressed while loading so nothing fires on resume
       devices.latch.consume();
       loop.reset();
       syncAudioScene();
+      if (activeVideoStarted) {
+        fatalityVideo.stop();
+        activeVideoStarted = false;
+      }
       setFinisherMode(null);
       drawStageLoading(ctx, opts.fonts, getStage(g.stageId).title, stageDone, stageTotal);
       if (sonnyDebug) sonnyDebug.sample = null;
@@ -781,40 +811,34 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
       return;
     }
 
-    // Lock playback mode ONCE per fatal fatality (no 2D -> 3D hot-swap mid-cutscene!)
+    // Lock playback mode & sample master video clock during fatal finisher
+    let videoSync: ReturnType<FatalityVideoController["sampleSync"]> | null = null;
     if (g.scene === "finisher" && g.result === "fatal") {
-      if (activeFinisherMode === null) {
-        const useWebgl = fatality3dState === "ready" && fatality3d !== null && !fatality3d.isContextLost();
-        if (useWebgl && fatality3d) {
-          const bId: BossId = g.lastBossId ?? (g.stageId as BossId);
-          if (fatality3dCompiledBoss !== bId) {
-            fatality3dCompiledBoss = bId;
-            fatality3d.warmCompile(bId, opts.fonts, overhaul.images);
-          }
-          loop.reset();
-          setFinisherMode("webgl");
-        } else {
+      if (!activeVideoStarted) {
+        beginFatalityPlayback();
+      }
+      if (activeFinisherMode !== "2d-fallback") {
+        videoSync = fatalityVideo.sampleSync();
+        if (videoSync.status === "fallback") {
           setFinisherMode("2d-fallback");
+          loop.reset();
+        } else if (videoSync.status === "playing" || videoSync.status === "ended" || videoSync.status === "paused") {
+          if (activeFinisherMode !== "video") {
+            setFinisherMode("video");
+            loop.reset();
+          }
         }
       }
-    } else if (activeFinisherMode !== null) {
+    } else if (activeFinisherMode !== null || activeVideoStarted) {
+      activeVideoStarted = false;
+      fatalityVideo.stop();
       setFinisherMode(null);
     }
 
     const steps = loop.tick(now);
-    for (let i = 0; i < steps; i++) {
-      let input: InputFrame;
-      if (bot) {
-        devices.latch.consume();
-        input = botInput(bot, g);
-      } else if (swallowFrames > 0) {
-        devices.latch.consume();
-        swallowFrames--;
-        input = EMPTY_INPUT;
-      } else {
-        input = devices.latch.consume();
-      }
 
+    // Helper: advance one fixed 60 Hz sim tick & fire exact audio cues/events/transitions
+    const runSingleSimStep = (input: InputFrame): boolean => {
       const prevSf = g.sf;
       stepGame(g, input);
       time++;
@@ -826,7 +850,7 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
       }
       lastBossPhase = curBossPhase;
 
-      // Edge-triggered 6-shot gore audio choreography strictly inside the fixed-60 Hz loop (never in rAF!)
+      // Edge-triggered 6-shot gore audio choreography strictly inside the fixed-60 Hz loop!
       if (!g.paused && g.scene === "finisher" && g.result === "fatal" && !g.previewFinished && g.sf !== prevSf) {
         audio.cueFinisherBeat(g.lastBossId ?? (g.stageId as BossId), g.sf);
       }
@@ -850,10 +874,12 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
         if (g.scene === "finisher") {
           clearFx(fx);
           audio.stopFinisherCues();
+          fatalityVideo.stop();
+          activeVideoStarted = false;
           setFinisherMode(null);
           if (!isStageBundleReady(g.stageId)) {
             beginStageLoad(g.stageId);
-            break;
+            return false;
           }
         }
       }
@@ -864,17 +890,15 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
       if (g.scene !== lastScene) {
         if (lastScene === "finisher") {
           audio.stopFinisherCues();
+          fatalityVideo.stop();
+          activeVideoStarted = false;
           setFinisherMode(null);
         }
         clearFx(fx);
         devices.releaseAll();
         lastScene = g.scene;
-        if (g.scene === "bossCard" || g.scene === "boss" || (g.scene === "finisher" && g.result === "fatal")) {
-          ensureFatality3d();
-        }
-        if (g.scene === "finisher" && g.result === "fatal") {
-          fatalityWaitDeadline = performance.now() + (g.runtimeFatalityPreview ? 6000 : 1500);
-          setFinisherMode(null);
+        if (g.scene === "bossCard" || g.scene === "boss") {
+          fatalityVideo.prefetch(g.stageId as BossId);
         }
         if (needsStageAssets(g.scene)) {
           overhaul.pinStage(g.stageId);
@@ -883,7 +907,17 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
         maybePrefetch();
         if (needsStageAssets(g.scene) && !isStageBundleReady(g.stageId)) {
           beginStageLoad(g.stageId);
-          break;
+          return false;
+        }
+        if (g.scene === "finisher" && g.result === "fatal") {
+          // Immediately hand ownership of rendering & `g.sf` to the video clock on the transition frame!
+          beginFatalityPlayback();
+          videoSync = fatalityVideo.sampleSync();
+          if (videoSync.status === "fallback") {
+            setFinisherMode("2d-fallback");
+          }
+          loop.reset();
+          return false;
         }
       }
 
@@ -893,6 +927,61 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
         audio.volume = g.save.settings.volume;
         audio.muted = g.save.settings.muted;
         audio.apply();
+      }
+      return true;
+    };
+
+    const readStepInput = (): InputFrame => {
+      if (bot) {
+        devices.latch.consume();
+        return botInput(bot, g);
+      }
+      if (swallowFrames > 0) {
+        devices.latch.consume();
+        swallowFrames--;
+        return EMPTY_INPUT;
+      }
+      return devices.latch.consume();
+    };
+
+    // Video clock is master when fatal finisher is waiting on or playing `<video>`!
+    if (g.scene === "finisher" && g.result === "fatal" && activeFinisherMode !== "2d-fallback" && videoSync) {
+      const input = readStepInput();
+      const skipPressed = ((input.pressed & (BTN.CONFIRM | BTN.DODGE)) !== 0);
+      if (skipPressed && canSkipFinisher(g)) {
+        // Keep skip inputs responsive even if video is currently buffering/waiting!
+        if (skipFinisher(g)) {
+          audio.stopFinisherCues();
+          devices.releaseAll();
+          if (g.scene === "finisher" && g.previewFinished) {
+            fatalityVideo.skipToEndFrame();
+          } else {
+            fatalityVideo.stop();
+            activeVideoStarted = false;
+            setFinisherMode(null);
+            clearFx(fx);
+            lastScene = g.scene;
+            maybePrefetch();
+          }
+          flushSaveIfDirty();
+        }
+      } else if (videoSync.status === "playing" || videoSync.status === "ended") {
+        // Advance `g.sf` step-by-step up to master mediaTime `targetSf`, preserving EVERY audio cue edge!
+        const delta = Math.max(0, videoSync.targetSf - g.sf);
+        const catchup = videoSync.status === "ended" ? delta + 1 : Math.min(delta, 12);
+        for (let k = 0; k < catchup; k++) {
+          if (g.scene !== "finisher" || g.previewFinished) break;
+          if (!runSingleSimStep(EMPTY_INPUT)) break;
+        }
+        // Trigger cue for sf=1 on very first video frame if targetSf started at 0
+        if (g.scene === "finisher" && !g.previewFinished && g.sf === 0 && videoSync.status === "playing") {
+          runSingleSimStep(EMPTY_INPUT);
+        }
+      }
+    } else {
+      for (let i = 0; i < steps; i++) {
+        const input = readStepInput();
+        if (!runSingleSimStep(input)) break;
       }
     }
 
@@ -905,23 +994,41 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
       drawStageLoading(ctx, opts.fonts, getStage(g.stageId).title, stageDone, stageTotal);
       if (sonnyDebug) sonnyDebug.sample = null;
       publishSonnyRect(now, steps);
-    } else if (g.scene === "finisher" && g.result === "fatal" && activeFinisherMode === "webgl" && fatality3d) {
-      const ok = fatality3d.render({
-        bossId: g.lastBossId ?? (g.stageId as BossId),
-        sf: g.sf,
-        reducedFlashing: g.save.settings.reducedFlashing,
-        shakeScale: g.save.settings.shake,
-        filmGrain: g.save.settings.filmGrain,
-        fonts: opts.fonts,
-        overhaul: overhaul.images,
-        renderW: glRenderW,
-        renderH: glRenderH,
-      });
-      if (!ok) {
-        // Immediate 2D cinematic takeover on WebGL error/context loss!
-        setFinisherMode("2d-fallback");
-        drawGame(ctx, g, loader.assets, fx, opts.fonts, time, debug, overhaul.images, versionSha, sonnyDebug);
+    } else if (g.scene === "finisher" && g.result === "fatal" && activeFinisherMode !== "2d-fallback" && videoSync) {
+      const bossId: BossId = g.lastBossId ?? (g.stageId as BossId);
+      const showVideo = videoSync.videoVisible && activeFinisherMode === "video";
+      if (fatalityPosterEl) {
+        const posterReady = posterLoadedBoss === bossId;
+        fatalityPosterEl.style.display = showVideo ? "none" : "block";
+        fatalityPosterEl.style.opacity = !showVideo && posterReady ? "1" : "0";
       }
+      if (fatalityVideoEl) {
+        // Keep `display: block` while waiting so iOS Safari decodes frame 0; fade in via opacity!
+        fatalityVideoEl.style.display = "block";
+        fatalityVideoEl.style.opacity = showVideo ? "1" : "0";
+        if (showVideo) {
+          // Constant scale(1.035) whenever shake > 0 avoids 3.5% zoom-pop; % offsets scale identically on phone & desktop
+          if (g.save.settings.shake > 0) {
+            const st = evalFatalityTimeline(g.sf, bossId, g.save.settings.reducedFlashing, g.save.settings.shake);
+            const txPct = (st.shakeOffset[0] * 1.4).toFixed(3);
+            const tyPct = (st.shakeOffset[1] * 1.4).toFixed(3);
+            fatalityVideoEl.style.transform = `scale(1.035) translate3d(${txPct}%, ${tyPct}%, 0)`;
+          } else {
+            fatalityVideoEl.style.transform = "";
+          }
+        }
+      }
+      // Composite crisp FATALITY stamp, lens blood drips, 2.39:1 letterbox & film grain on transparent overlay!
+      if (overlayCanvas && overlayCtx) {
+        overlayCanvas.style.display = "block";
+        overlayCtx.setTransform(1, 0, 0, 1, 0, 0);
+        overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+        overlayCtx.setTransform(scale, 0, 0, scale, 0, 0);
+        drawFinisherVideoOverlay(overlayCtx, g, opts.fonts, overhaul.images);
+      }
+      // Keep main canvas black behind poster/video so zero old gameplay frame bleeds through
+      ctx.fillStyle = "#080305";
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
       if (sonnyDebug) sonnyDebug.sample = null;
       publishSonnyRect(now, steps);
     } else {
@@ -956,11 +1063,15 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
       devices.latch.axisY = y;
     },
     skipFinisher: () => {
-      if (gate || g.scene !== "finisher") return;
+      if (gate || stageLoading || g.scene !== "finisher") return;
       if (skipFinisher(g)) {
         audio.stopFinisherCues();
         devices.releaseAll();
-        if (g.scene !== "finisher") {
+        if (g.scene === "finisher" && g.previewFinished) {
+          fatalityVideo.skipToEndFrame();
+        } else {
+          fatalityVideo.stop();
+          activeVideoStarted = false;
           setFinisherMode(null);
           clearFx(fx);
           lastScene = g.scene;
@@ -972,13 +1083,12 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
       }
     },
     replayFatality: () => {
-      if (gate || !g.runtimeFatalityPreview) return;
+      if (gate || stageLoading || !g.runtimeFatalityPreview) return;
       audio.stopFinisherCues();
       devices.releaseAll();
       replayFatality(g);
       clearFx(fx);
-      fatalityWaitDeadline = performance.now() + 6000;
-      setFinisherMode(null);
+      beginFatalityPlayback();
       loop.reset();
       emitUi();
       syncAudioScene();
@@ -992,10 +1102,14 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
       clearFx(fx);
       overhaul.pinStage(g.stageId);
       if (isOverhauledStage(g.stageId)) clearBackdropCache();
-      fatalityWaitDeadline = performance.now() + 6000;
+      fatalityVideo.stop();
+      activeVideoStarted = false;
       setFinisherMode(null);
       if (!isStageBundleReady(g.stageId)) {
+        fatalityVideo.prefetch(g.stageId as BossId);
         beginStageLoad(g.stageId);
+      } else {
+        beginFatalityPlayback();
       }
       loop.reset();
       emitUi();
@@ -1005,8 +1119,8 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
       disposed = true;
       cancelAnimationFrame(raf);
       ro.disconnect();
-      fatality3d?.dispose();
-      fatality3d = null;
+      fatalityVideo.dispose();
+      activeVideoStarted = false;
       setFinisherMode(null);
       devices.dispose();
       loader.dispose();
@@ -1025,6 +1139,7 @@ export function startGame(canvas: HTMLCanvasElement, opts: HostOptions): HostHan
       window.removeEventListener("pointerdown", onTouchHint);
       window.removeEventListener("blur", pauseIfPlaying);
       window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("pageshow", onPageShow);
       document.removeEventListener("visibilitychange", onVisibility);
       if (trackSonnyRect) {
         const w = window as unknown as Record<string, unknown>;

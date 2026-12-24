@@ -69,7 +69,9 @@ function getSafeSessionStorage(): Storage | null {
 
 export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: string; fontHand: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const glCanvasRef = useRef<HTMLCanvasElement>(null);
+  const fatalityVideoRef = useRef<HTMLVideoElement>(null);
+  const fatalityPosterRef = useRef<HTMLImageElement>(null);
+  const overlayCanvasRef = useRef<HTMLCanvasElement>(null);
   const hostRef = useRef<HostHandle | null>(null);
   const knobRef = useRef<HTMLDivElement>(null);
   const touchCtrlRef = useRef<TouchController | null>(null);
@@ -288,7 +290,9 @@ export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: str
         if (disposed) return;
         hostRef.current = startGame(canvas, {
           fonts: { display: fontDisplay, hand: fontHand },
-          glCanvas: glCanvasRef.current,
+          fatalityVideo: fatalityVideoRef.current,
+          fatalityPoster: fatalityPosterRef.current,
+          overlayCanvas: overlayCanvasRef.current,
           autoplay: params.has("autoplay"),
           debug: (params.get("debug") ?? "").split(",").filter(Boolean),
           seed,
@@ -418,6 +422,7 @@ export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: str
   useEffect(() => {
     if (!ui.finisherUi?.isPreview || !ui.finisherUi.previewFinished) return;
     const onPreviewKey = (e: KeyboardEvent) => {
+      if (e.repeat) return;
       if (e.code === "KeyR" || e.code === "Enter") {
         e.preventDefault();
         hostRef.current?.replayFatality();
@@ -577,7 +582,19 @@ export default function PlayClient({ fontDisplay, fontHand }: { fontDisplay: str
     <main className={`play-root${showUpdateBanner ? " has-update-banner" : ""}`}>
       <div className="play-stage">
         <canvas ref={canvasRef} className="play-canvas" tabIndex={0} aria-label="Sonny's Shining game" />
-        <canvas ref={glCanvasRef} className="play-canvas-3d" aria-hidden="true" />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img ref={fatalityPosterRef} className="play-poster-fatality" alt="" aria-hidden="true" />
+        <video
+          ref={fatalityVideoRef}
+          className="play-video-fatality"
+          muted
+          playsInline
+          preload="none"
+          disablePictureInPicture
+          disableRemotePlayback
+          aria-hidden="true"
+        />
+        <canvas ref={overlayCanvasRef} className="play-canvas-overlay" aria-hidden="true" />
       </div>
       {showUpdateBanner && updateInfo && (
         <button

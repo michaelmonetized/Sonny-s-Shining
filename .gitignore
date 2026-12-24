@@ -52,3 +52,13 @@ _overhaul-raw/
 _capture/
 web/public/game/version.json
 
+# Blender fatality intermediate builds, scratch renders & backups (scripts ARE tracked)
+art/blender/**/_build/
+art/blender/**/_out/
+art/blender/**/*.blend
+art/blender/**/*.blend1
+_render_frames/
+*.tmp.mp4
+*.tmp.webp
+
+

@@ -22,7 +22,9 @@
 }
 
 .play-canvas,
-.play-canvas-3d {
+.play-poster-fatality,
+.play-video-fatality,
+.play-canvas-overlay {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -32,9 +34,28 @@
   image-rendering: auto;
 }
 
-.play-canvas-3d {
+.play-poster-fatality,
+.play-video-fatality {
+  display: none;
+  opacity: 0;
+  object-fit: cover;
   pointer-events: none;
+  background: #0b0406;
+}
+
+.play-poster-fatality {
   z-index: 2;
+}
+
+.play-video-fatality {
+  z-index: 3;
+  will-change: transform;
+}
+
+.play-canvas-overlay {
+  display: none;
+  pointer-events: none;
+  z-index: 4;
 }
 
 .pad {
@@ -393,6 +414,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  white-space: nowrap;
 }
 
 .cinema-btn:active {

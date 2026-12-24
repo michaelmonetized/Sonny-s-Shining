@@ -1,3 +1,5 @@
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { resolve } from "node:path";
 import { createCanvas } from "@napi-rs/canvas";
 import { describe, expect, test } from "bun:test";
 import { BTN, EMPTY_INPUT, InputLatch, type InputFrame } from "../core/input";
@@ -5,6 +7,12 @@ import { FixedLoop } from "../core/loop";
 import { getBoss } from "../data/bosses";
 import { BOSS_IDS } from "../data/campaign";
 import { Audio } from "../engine/audio";
+import {
+  FATALITY_VIDEO_MANIFEST,
+  FatalityVideoController,
+  type VideoElementLike,
+  type VideoFrameCallbackMeta,
+} from "../engine/fatalityVideo";
 import { TouchController } from "../engine/touchController";
 import { createBoss, isBossOnRight, stepBoss, type BossCtx } from "../logic/boss";
 import { botInput, createBot } from "../logic/bot";
@@ -30,7 +38,7 @@ import {
 } from "../logic/game";
 import { defaultSave, parseSave, type SaveData } from "../logic/save";
 import { createScore } from "../logic/score";
-import { drawFinisher } from "../render/fatalities";
+import { drawFinisher, drawFinisherVideoOverlay } from "../render/fatalities";
 import {
   BOSS_FATALITY_THEMES,
   evalFatalityTimeline,
@@ -518,5 +526,353 @@ describe("3D Director determinism, 60/120 Hz parity, reducedFlashing, 2D fallbac
       }
     }
     expect(() => audio.stopFinisherCues()).not.toThrow();
+  });
+});
+
+class FakeVideoElement implements VideoElementLike {
+  src = "";
+  muted = false;
+  defaultMuted = false;
+  playsInline = false;
+  preload = "none";
+  currentTime = 0;
+  duration = 6.533;
+  readyState = 0;
+  paused = true;
+  ended = false;
+  seeking = false;
+  attrs = new Map<string, string>();
+  listeners = new Map<string, Set<() => void>>();
+  rvfcCbs = new Map<number, (now: number, meta: VideoFrameCallbackMeta) => void>();
+  nextRvfcId = 1;
+  playShouldReject = false;
+  loadCalls = 0;
+  playCalls = 0;
+  pauseCalls = 0;
+
+  setAttribute(name: string, value: string) {
+    this.attrs.set(name, value);
+  }
+  removeAttribute(name: string) {
+    this.attrs.delete(name);
+    if (name === "src") this.src = "";
+  }
+  load() {
+    this.loadCalls++;
+  }
+  play(): Promise<void> {
+    this.playCalls++;
+    if (this.playShouldReject) {
+      return Promise.reject(new Error("NotAllowedError: Low Power Mode"));
+    }
+    this.paused = false;
+    return Promise.resolve();
+  }
+  pause() {
+    this.pauseCalls++;
+    this.paused = true;
+  }
+  addEventListener(type: string, listener: () => void) {
+    if (!this.listeners.has(type)) this.listeners.set(type, new Set());
+    this.listeners.get(type)!.add(listener);
+  }
+  removeEventListener(type: string, listener: () => void) {
+    this.listeners.get(type)?.delete(listener);
+  }
+  emit(type: string) {
+    for (const fn of Array.from(this.listeners.get(type) ?? [])) fn();
+  }
+  requestVideoFrameCallback(cb: (now: number, meta: VideoFrameCallbackMeta) => void): number {
+    const id = this.nextRvfcId++;
+    this.rvfcCbs.set(id, cb);
+    return id;
+  }
+  cancelVideoFrameCallback(handle: number) {
+    this.rvfcCbs.delete(handle);
+  }
+  fireRvfc(mediaTime: number) {
+    this.currentTime = mediaTime;
+    const cbs = Array.from(this.rvfcCbs.values());
+    this.rvfcCbs.clear();
+    for (const cb of cbs) cb(0, { mediaTime });
+  }
+}
+
+describe("Pre-rendered Blender FatalityVideoController, Sync, Fallback & Asset Manifest", () => {
+  test("unlocks from gesture, prefetches Blob once, drives sf from mediaTime, flushes 6.499s ended to FATAL_FRAMES, and pauses on hidden", async () => {
+    const fake = new FakeVideoElement();
+    const now = 1000;
+    const fetchedUrls: string[] = [];
+    const revokedUrls: string[] = [];
+    const ctrl = new FatalityVideoController(fake, {
+      nowMs: () => now,
+      buildSha: "dev",
+      fetchFn: async (u) => {
+        fetchedUrls.push(u);
+        return { ok: true, blob: async () => new Blob(["mp4"]) };
+      },
+      createObjectURL: () => "blob:sonny-bertie",
+      revokeObjectURL: (u) => revokedUrls.push(u),
+      isSaveData: () => false,
+    });
+
+    // Zero fetches on boot/idle
+    expect(fetchedUrls).toEqual([]);
+    expect(fake.attrs.get("playsinline")).toBe("");
+    expect(fake.muted).toBe(true);
+
+    // Gesture unlock primes the single persistent <video>
+    ctrl.unlockFromGesture();
+    expect(fake.playCalls).toBe(1);
+
+    // Prefetch during bossCard caches Blob URL
+    ctrl.prefetch("bertie");
+    await new Promise((r) => setTimeout(r, 0));
+    expect(fetchedUrls).toEqual(["/game/fatalities/bertie.mp4"]);
+
+    // Start playback uses cached Blob URL and waits cleanly until first frame
+    ctrl.startPlayback("bertie", false);
+    expect(fake.src).toBe("blob:sonny-bertie");
+    expect(ctrl.sampleSync().status).toBe("waiting");
+    expect(ctrl.sampleSync().videoVisible).toBe(false);
+
+    // Playing + rVFC advances sf smoothly without losing odd/even audio cues
+    fake.readyState = 4;
+    fake.emit("playing");
+    fake.fireRvfc(1.77); // sf = floor(1.77 * 60) = 106 (Shot 4 primary impact!)
+    const s1 = ctrl.sampleSync();
+    expect(s1.status).toBe("playing");
+    expect(s1.videoVisible).toBe(true);
+    expect(s1.targetSf).toBe(106);
+
+    // Hidden tab pauses video cleanly; returning resumes without losing sync
+    ctrl.setHidden(true);
+    expect(fake.paused).toBe(true);
+    expect(ctrl.sampleSync().status).toBe("paused");
+    ctrl.setHidden(false);
+    expect(fake.paused).toBe(false);
+    expect(ctrl.sampleSync().status).toBe("playing");
+
+    // H.264 container duration slightly below 6.500s (e.g. 6.49s) still flushes cleanly to FATAL_FRAMES (390) on ended!
+    fake.duration = 6.49;
+    fake.currentTime = 6.49;
+    fake.ended = true;
+    fake.emit("ended");
+    const sEnd = ctrl.sampleSync();
+    expect(sEnd.status).toBe("ended");
+    expect(sEnd.targetSf).toBe(FATAL_FRAMES);
+
+    // Dispose frees decoder & revokes Blob ObjectURL
+    ctrl.dispose();
+    expect(fake.src).toBe("");
+    expect(revokedUrls).toEqual(["blob:sonny-bertie"]);
+  });
+
+  test("falls back seamlessly to 2d-fallback on play() rejection (iOS Low Power Mode), video error, startup timeout, and mid-play stall", async () => {
+    // 1. Play rejection -> instant fallback
+    const vReject = new FakeVideoElement();
+    vReject.playShouldReject = true;
+    const cReject = new FatalityVideoController(vReject, { isSaveData: () => true });
+    cReject.startPlayback("kewpie", false);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(cReject.sampleSync().status).toBe("fallback");
+    cReject.dispose();
+
+    // 2. Startup timeout -> fallback
+    let t = 0;
+    const vSlow = new FakeVideoElement();
+    const cSlow = new FatalityVideoController(vSlow, {
+      nowMs: () => t,
+      startupTimeoutMs: 2000,
+      isSaveData: () => true,
+    });
+    cSlow.startPlayback("bertie", false);
+    t = 1500;
+    expect(cSlow.sampleSync().status).toBe("waiting");
+    t = 2100;
+    expect(cSlow.sampleSync().status).toBe("fallback");
+    cSlow.dispose();
+
+    // 3. Mid-playback stall timeout -> fallback (never soft-locks 1st view!)
+    let t2 = 0;
+    const vStall = new FakeVideoElement();
+    const cStall = new FatalityVideoController(vStall, {
+      nowMs: () => t2,
+      stallTimeoutMs: 1200,
+      isSaveData: () => true,
+    });
+    cStall.startPlayback("desi", false);
+    vStall.readyState = 4;
+    vStall.currentTime = 1.0;
+    vStall.emit("playing");
+    expect(cStall.sampleSync().status).toBe("playing");
+    t2 = 1300; // currentTime never advanced for 1.3s
+    expect(cStall.sampleSync().status).toBe("fallback");
+    cStall.dispose();
+  });
+
+  test("preview skipToEndFrame seeks to final frame and stale error events from prior boss are ignored via epoch token", () => {
+    const v = new FakeVideoElement();
+    const ctrl = new FatalityVideoController(v, { isSaveData: () => true });
+    ctrl.startPlayback("bertie", true);
+    v.readyState = 4;
+    v.emit("playing");
+    ctrl.skipToEndFrame();
+    expect(v.paused).toBe(true);
+    expect(v.currentTime).toBeGreaterThan(6.4);
+    expect(ctrl.sampleSync().status).toBe("ended");
+
+    // Switching to Kewpie invalidates Bertie's listeners; stale error cannot drop Kewpie into fallback
+    ctrl.startPlayback("kewpie", true);
+    v.readyState = 4;
+    v.emit("playing");
+    expect(ctrl.getActiveBoss()).toBe("kewpie");
+    expect(ctrl.sampleSync().status).toBe("playing");
+    ctrl.dispose();
+  });
+
+  test("regression: Replay ignores stale ended/seeked, hidden while waiting preserves waiting, duplicate playing does not double-arm rVFC, and stop releases decoder", async () => {
+    // 1. Replay after natural ended = true stays "waiting" until seeked lands near 0 (ignoring stale seeked at 6.49s!)
+    const v = new FakeVideoElement();
+    const t = 0;
+    const ctrl = new FatalityVideoController(v, { nowMs: () => t, isSaveData: () => true, buildSha: "abc1234" });
+    ctrl.startPlayback("bertie", true);
+    expect(v.src).toBe("/game/fatalities/bertie.mp4?v=abc1234");
+    v.readyState = 4;
+    v.emit("playing");
+    v.currentTime = 6.49;
+    v.ended = true;
+    v.emit("ended");
+    expect(ctrl.sampleSync().status).toBe("ended");
+
+    // Start Replay while v.ended is still true!
+    ctrl.startPlayback("bertie", true);
+    expect(v.paused).toBe(true);
+    expect(ctrl.sampleSync().status).toBe("waiting");
+    // Stale seeked from skipToEndFrame at 6.49s must be ignored
+    v.currentTime = 6.49;
+    v.emit("seeked");
+    expect(ctrl.sampleSync().status).toBe("waiting");
+    // Real seeked to 0 triggers play cleanly
+    v.currentTime = 0;
+    v.ended = false;
+    v.emit("seeked");
+    expect(v.paused).toBe(false);
+    v.emit("playing");
+    // Duplicate playing must NOT double-arm rVFC
+    expect(v.rvfcCbs.size).toBe(1);
+    v.emit("playing");
+    expect(v.rvfcCbs.size).toBe(1);
+
+    // 2. Hide -> unhide during "waiting" preserves "waiting" (never jumps to "playing" before first frame!)
+    const v2 = new FakeVideoElement();
+    let t2 = 1000;
+    const c2 = new FatalityVideoController(v2, { nowMs: () => t2, startupTimeoutMs: 2000, isSaveData: () => true });
+    c2.startPlayback("charlie", false);
+    expect(c2.sampleSync().status).toBe("waiting");
+    c2.setHidden(true);
+    expect(c2.sampleSync().status).toBe("paused");
+    t2 = 6000; // 5s hidden must extend startupDeadlineMs, not time out!
+    c2.setHidden(false);
+    expect(c2.sampleSync().status).toBe("waiting");
+    expect(c2.sampleSync().videoVisible).toBe(false);
+
+    // 3. startPlayback while already hidden plays cleanly once unhidden
+    const v3 = new FakeVideoElement();
+    const c3 = new FatalityVideoController(v3, { isSaveData: () => true });
+    c3.setHidden(true);
+    c3.startPlayback("desi", true);
+    expect(v3.playCalls).toBe(0);
+    expect(c3.sampleSync().status).toBe("paused");
+    c3.setHidden(false);
+    expect(v3.playCalls).toBe(1);
+    expect(c3.sampleSync().status).toBe("waiting");
+
+    // 4. skipToEndFrame while readyState === 0 keeps videoVisible false (poster stays visible)
+    c3.skipToEndFrame();
+    expect(c3.sampleSync().status).toBe("ended");
+    expect(c3.sampleSync().videoVisible).toBe(false);
+
+    // 5. stop() clears src to release iOS hardware decoder
+    ctrl.stop();
+    expect(v.src).toBe("");
+
+    // 6. Failed prefetch backs off (max 2 attempts, 10s cooldown) instead of spamming 60 req/s!
+    const vFail = new FakeVideoElement();
+    let tFail = 1000;
+    let failCalls = 0;
+    const cFail = new FatalityVideoController(vFail, {
+      nowMs: () => tFail,
+      isSaveData: () => false,
+      fetchFn: async () => {
+        failCalls++;
+        return { ok: false, blob: async () => new Blob([]) };
+      },
+      createObjectURL: () => "blob:never",
+    });
+    for (let i = 0; i < 60; i++) {
+      cFail.prefetch("harry");
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    expect(failCalls).toBe(1);
+    tFail += 10_500;
+    cFail.prefetch("harry");
+    await new Promise((r) => setTimeout(r, 0));
+    expect(failCalls).toBe(2);
+    tFail += 60_000;
+    cFail.prefetch("harry");
+    await new Promise((r) => setTimeout(r, 0));
+    expect(failCalls).toBe(2); // Capped at 2 attempts!
+
+    ctrl.dispose();
+    c2.dispose();
+    c3.dispose();
+    cFail.dispose();
+  });
+
+  test("drawFinisherVideoOverlay renders crisp FATALITY stamp & letterbox cleanly without throwing", () => {
+    const fonts: Fonts = { display: "Georgia, serif", hand: "Georgia, serif" };
+    const canvas = createCanvas(960, 540);
+    const ctx = canvas.getContext("2d") as unknown as CanvasRenderingContext2D;
+    const g = createGame(1935, defaultSave(), { initialFatality: "bertie" });
+    g.sf = 340;
+    ctx.save();
+    ctx.scale(0.5, 0.5);
+    expect(() => drawFinisherVideoOverlay(ctx, g, fonts)).not.toThrow();
+    ctx.restore();
+  });
+
+  test("timeline.json matches TypeScript FATAL_FRAMES & FATALITY_AUDIO_CUE_FRAMES, and all 8 boss MP4s + posters exist under budget", () => {
+    const repoRoot = resolve(import.meta.dir, "..", "..", "..");
+    const timelinePath = resolve(repoRoot, "art", "blender", "fatalities", "timeline.json");
+    expect(existsSync(timelinePath)).toBe(true);
+    const tl = JSON.parse(readFileSync(timelinePath, "utf8")) as {
+      fps: number;
+      fatalFrames: number;
+      renderFrames: number;
+      audioCueFrames60Hz: number[];
+      bosses: Array<{ id: string }>;
+    };
+    expect(tl.fatalFrames).toBe(FATAL_FRAMES);
+    expect(tl.audioCueFrames60Hz).toEqual([...FATALITY_AUDIO_CUE_FRAMES]);
+    expect(tl.bosses.map((b) => b.id)).toEqual([...BOSS_IDS]);
+
+    // Verify all 8 pre-rendered MP4s and WebP posters exist and stay compact (< 9 MB total)
+    const pubRoot = resolve(repoRoot, "web", "public");
+    let totalBytes = 0;
+    for (const id of BOSS_IDS) {
+      const asset = FATALITY_VIDEO_MANIFEST[id];
+      const mp4Path = resolve(pubRoot, asset.mp4.replace(/^\//, ""));
+      const posterPath = resolve(pubRoot, asset.poster.replace(/^\//, ""));
+      expect(existsSync(mp4Path)).toBe(true);
+      expect(existsSync(posterPath)).toBe(true);
+      const mp4Sz = statSync(mp4Path).size;
+      const posterSz = statSync(posterPath).size;
+      expect(mp4Sz).toBeGreaterThan(50_000);
+      expect(posterSz).toBeGreaterThan(4_000);
+      totalBytes += mp4Sz + posterSz;
+    }
+    expect(totalBytes).toBeLessThan(9_500_000);
   });
 });

@@ -1,0 +1,198 @@
+{
+  "fps": 30,
+  "simFps": 60,
+  "fatalFrames": 390,
+  "renderFrames": 196,
+  "durationSec": 6.5,
+  "audioCueFrames60Hz": [
+    1,
+    42,
+    56,
+    72,
+    106,
+    124,
+    196,
+    203,
+    228,
+    235,
+    258,
+    265,
+    296,
+    312
+  ],
+  "shots": [
+    {
+      "id": "shot1_pushin",
+      "startSf": 0,
+      "endSf": 42
+    },
+    {
+      "id": "shot2a_sonny_snarl",
+      "startSf": 42,
+      "endSf": 56
+    },
+    {
+      "id": "shot2b_weapon_glint",
+      "startSf": 56,
+      "endSf": 72
+    },
+    {
+      "id": "shot3_boss_terror",
+      "startSf": 72,
+      "endSf": 106
+    },
+    {
+      "id": "shot4_impact_slowmo",
+      "startSf": 106,
+      "endSf": 196,
+      "hitstopEndSf": 110
+    },
+    {
+      "id": "shot5a_low_dutch",
+      "startSf": 196,
+      "endSf": 228,
+      "hitstopSf": 203
+    },
+    {
+      "id": "shot5b_crane",
+      "startSf": 228,
+      "endSf": 258,
+      "hitstopSf": 235
+    },
+    {
+      "id": "shot5c_climax_ecu",
+      "startSf": 258,
+      "endSf": 292,
+      "hitstopSf": 265
+    },
+    {
+      "id": "shot6_pullback_finale",
+      "startSf": 292,
+      "endSf": 390,
+      "collapseSf": 296,
+      "stampSf": 312
+    }
+  ],
+  "bosses": [
+    {
+      "id": "bertie",
+      "name": "BERTIE",
+      "finisherName": "LAST CALL",
+      "cutLine": "LAST CALL",
+      "killKind": "bottle_barrel",
+      "backdropPath": "web/public/game/overhaul/level1-bg-boss.3d7b5f97.webp",
+      "bodyHex": "#5c3c28",
+      "outfitHex": "#1b1a20",
+      "accentHex": "#efe7d6",
+      "debrisHex": "#3b8f48",
+      "rimHex": "#e6202c",
+      "fogHex": "#120608",
+      "weaponHex": "#2c7838"
+    },
+    {
+      "id": "charlie",
+      "name": "CHARLIE",
+      "finisherName": "SPECIAL OF THE DAY",
+      "cutLine": "SPECIAL OF THE DAY",
+      "killKind": "cleaver_pot",
+      "backdropPath": "web/public/game/overhaul/level2-bg-boss.e2f613e6.webp",
+      "bodyHex": "#c92c1c",
+      "outfitHex": "#f0d072",
+      "accentHex": "#8e8c88",
+      "debrisHex": "#e86c24",
+      "rimHex": "#f03824",
+      "fogHex": "#130806",
+      "weaponHex": "#c8cfd6"
+    },
+    {
+      "id": "desi",
+      "name": "DESI",
+      "finisherName": "LINE DRY",
+      "cutLine": "LINE DRY",
+      "killKind": "cable_roof",
+      "backdropPath": "web/public/game/overhaul/level3-bg-boss.8882f70a.webp",
+      "bodyHex": "#172924",
+      "outfitHex": "#166d7a",
+      "accentHex": "#d62424",
+      "debrisHex": "#d88824",
+      "rimHex": "#d62034",
+      "fogHex": "#090b16",
+      "weaponHex": "#b8c2cc"
+    },
+    {
+      "id": "tippi",
+      "name": "TIPPI",
+      "finisherName": "LAST DANCE",
+      "cutLine": "LAST DANCE",
+      "killKind": "pole_impale",
+      "backdropPath": "web/public/game/overhaul/level4-bg-boss.3dd7b5b2.webp",
+      "bodyHex": "#1a1728",
+      "outfitHex": "#121016",
+      "accentHex": "#e8b638",
+      "debrisHex": "#2b2140",
+      "rimHex": "#e61c42",
+      "fogHex": "#14060e",
+      "weaponHex": "#d4dce2"
+    },
+    {
+      "id": "bessie",
+      "name": "BESSIE",
+      "finisherName": "FINAL SPIN",
+      "cutLine": "FINAL SPIN",
+      "killKind": "vinyl_doors",
+      "backdropPath": "web/public/game/overhaul/level5-bg-boss.c3bb174b.webp",
+      "bodyHex": "#16141c",
+      "outfitHex": "#6c328c",
+      "accentHex": "#f0be36",
+      "debrisHex": "#b8e4ea",
+      "rimHex": "#d62868",
+      "fogHex": "#100816",
+      "weaponHex": "#1a1a20"
+    },
+    {
+      "id": "harry",
+      "name": "HARRY",
+      "finisherName": "CHOP SHOP CHOP",
+      "cutLine": "CHOP SHOP CHOP",
+      "killKind": "hook_winch",
+      "backdropPath": "web/public/game/overhaul/level7-bg-boss.38c3e22d.webp",
+      "bodyHex": "#c28e54",
+      "outfitHex": "#243452",
+      "accentHex": "#7c2428",
+      "debrisHex": "#a4acb4",
+      "rimHex": "#e83820",
+      "fogHex": "#120a07",
+      "weaponHex": "#9aa4ae"
+    },
+    {
+      "id": "ivy",
+      "name": "IVY",
+      "finisherName": "LIGHTS OUT",
+      "cutLine": "LIGHTS OUT",
+      "killKind": "lamp_voltage",
+      "backdropPath": "web/public/game/overhaul/level8-bg-boss.30dc8c2e.webp",
+      "bodyHex": "#7a5c3c",
+      "outfitHex": "#94949a",
+      "accentHex": "#f0c238",
+      "debrisHex": "#42b4a8",
+      "rimHex": "#dc422c",
+      "fogHex": "#090d14",
+      "weaponHex": "#d6a03a"
+    },
+    {
+      "id": "kewpie",
+      "name": "KEWPIE",
+      "finisherName": "PERFECT 300",
+      "cutLine": "PERFECT 300",
+      "killKind": "launcher_rupture",
+      "backdropPath": "web/public/game/overhaul/level9-bg-boss.55f67fef.webp",
+      "bodyHex": "#f0b2b8",
+      "outfitHex": "#d8a62c",
+      "accentHex": "#f4eee0",
+      "debrisHex": "#e8e0d0",
+      "rimHex": "#ff1c28",
+      "fogHex": "#160507",
+      "weaponHex": "#2d323a"
+    }
+  ]
+}
