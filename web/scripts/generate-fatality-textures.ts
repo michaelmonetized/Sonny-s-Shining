@@ -1,6 +1,6 @@
 /**
- * Generates crisp 1024x1024 hand-inked 1930s UV textures for the Blender fatality pipeline
- * (Sonny's bowling shirt, all 8 boss costumes/patterns, floors, and blood splatters).
+ * Generates crisp 1024x1024 hand-inked 1930s Cuphead-Noir UV textures for the Blender AAA fatality pipeline
+ * (Sonny's bowling shirt, all 8 boss costumes/patterns, hero venue props, floors, and stained glass).
  * Outputs into art/blender/fatalities/_build/textures/ (gitignored build cache).
  *
  * Run from web/: bun scripts/generate-fatality-textures.ts
@@ -18,7 +18,6 @@ function savePng(name: string, canvas: Canvas) {
   writeFileSync(join(outDir, name), buf);
 }
 
-// Deterministic PRNG for brushstroke/speckle texture
 function mkRng(seed: number) {
   let s = seed >>> 0;
   return () => {
@@ -27,482 +26,553 @@ function mkRng(seed: number) {
   };
 }
 
-function addPaperBrushNoise(
+function addGouacheTexture(
   ctx: SKRSContext2D,
   w: number,
   h: number,
   seed: number,
-  alpha = 0.055,
+  alpha = 0.045,
 ) {
   const rng = mkRng(seed);
-  for (let i = 0; i < 900; i++) {
+  for (let i = 0; i < 800; i++) {
     const x = rng() * w;
     const y = rng() * h;
-    const rw = 12 + rng() * 64;
-    const rh = 2 + rng() * 6;
-    ctx.fillStyle = rng() > 0.5 ? `rgba(255,248,230,${alpha})` : `rgba(20,12,8,${alpha})`;
+    const rw = 16 + rng() * 72;
+    const rh = 3 + rng() * 7;
+    ctx.fillStyle = rng() > 0.5 ? `rgba(255,248,228,${alpha})` : `rgba(24,14,12,${alpha})`;
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate((rng() - 0.5) * 0.6);
+    ctx.rotate((rng() - 0.5) * 0.5);
     ctx.fillRect(-rw / 2, -rh / 2, rw, rh);
     ctx.restore();
   }
 }
 
-// 1. Sonny's cream bowling shirt with burgundy piping, placket, buttons, pocket & "Sonny" script
+// Note on create_loft_mesh UVs (fixed left-to-right front mapping):
+// Front (-Y) maps to u=0.5 (x=512). Viewer-left (character's right) is u<0.5 (x<512),
+// Viewer-right (character's left chest pocket) is u>0.5 (x>512).
+// v=0 (bottom of ring stack) maps to y=1024 in Canvas, v=1 (top/collar) maps to y=0 in Canvas!
+
+// 1. Sonny's cream bowling shirt with burgundy collar, placket, pocket, suspenders & "Sonny" script
 {
   const c = createCanvas(1024, 1024);
   const ctx = c.getContext("2d");
-  ctx.fillStyle = "#f2e7ce";
+  ctx.fillStyle = "#f2e5c6";
   ctx.fillRect(0, 0, 1024, 1024);
-  addPaperBrushNoise(ctx, 1024, 1024, 101, 0.045);
+  addGouacheTexture(ctx, 1024, 1024, 101, 0.04);
 
-  // Subtle hand-inked vertical fold lines
-  ctx.strokeStyle = "rgba(45, 28, 22, 0.28)";
-  ctx.lineWidth = 4;
-  for (const x of [180, 340, 680, 840]) {
-    ctx.beginPath();
-    ctx.moveTo(x, 120);
-    ctx.quadraticCurveTo(x + 12, 520, x - 6, 940);
-    ctx.stroke();
-  }
-
-  // Front center placket & buttons (front of cylinder maps around u=0.5, x=512)
-  ctx.strokeStyle = "#140e0b";
+  // Subtle hand-inked fabric drapery lines
+  ctx.strokeStyle = "rgba(38, 22, 18, 0.34)";
   ctx.lineWidth = 6;
-  ctx.beginPath();
-  ctx.moveTo(494, 180);
-  ctx.lineTo(494, 980);
-  ctx.moveTo(530, 180);
-  ctx.lineTo(530, 980);
-  ctx.stroke();
-
-  // Burgundy collar V trim at top
-  ctx.fillStyle = "#6c1f2c";
-  ctx.fillRect(0, 0, 1024, 150);
-  ctx.strokeStyle = "#140e0b";
-  ctx.lineWidth = 10;
-  ctx.beginPath();
-  ctx.moveTo(0, 150);
-  ctx.lineTo(430, 150);
-  ctx.lineTo(512, 260);
-  ctx.lineTo(594, 150);
-  ctx.lineTo(1024, 150);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(430, 150);
-  ctx.lineTo(512, 260);
-  ctx.lineTo(594, 150);
-  ctx.closePath();
-  ctx.fillStyle = "#6c1f2c";
-  ctx.fill();
-  ctx.stroke();
-
-  // Buttons along placket
-  for (const by of [320, 450, 580, 710, 840]) {
+  ctx.lineCap = "round";
+  for (const x of [170, 310, 710, 850]) {
     ctx.beginPath();
-    ctx.arc(512, by, 13, 0, Math.PI * 2);
-    ctx.fillStyle = "#e4d2b4";
-    ctx.fill();
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = "#140e0b";
+    ctx.moveTo(x, 160);
+    ctx.quadraticCurveTo(x + 14, 540, x - 8, 940);
     ctx.stroke();
   }
 
-  // Left chest pocket + "Sonny" vintage script (viewer's right side of Sonny's chest -> x=585..720)
-  ctx.fillStyle = "#efe2c4";
-  ctx.strokeStyle = "#140e0b";
+  // Front center placket & buttons (x=512)
+  ctx.strokeStyle = "#160e0b";
   ctx.lineWidth = 7;
   ctx.beginPath();
-  ctx.moveTo(575, 360);
-  ctx.lineTo(710, 360);
-  ctx.lineTo(710, 470);
-  ctx.quadraticCurveTo(642, 500, 575, 470);
+  ctx.moveTo(492, 175);
+  ctx.lineTo(492, 990);
+  ctx.moveTo(532, 175);
+  ctx.lineTo(532, 990);
+  ctx.stroke();
+
+  // Burgundy bowling collar & V lapel
+  ctx.fillStyle = "#6e1c2b";
+  ctx.fillRect(0, 0, 1024, 145);
+  ctx.beginPath();
+  ctx.moveTo(395, 145);
+  ctx.lineTo(512, 285);
+  ctx.lineTo(629, 145);
+  ctx.closePath();
+  ctx.fillStyle = "#6e1c2b";
+  ctx.fill();
+  ctx.strokeStyle = "#140c09";
+  ctx.lineWidth = 10;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(0, 145);
+  ctx.lineTo(395, 145);
+  ctx.moveTo(629, 145);
+  ctx.lineTo(1024, 145);
+  ctx.stroke();
+
+  // Cream buttons
+  for (const by of [330, 465, 600, 735, 870]) {
+    ctx.beginPath();
+    ctx.arc(512, by, 14, 0, Math.PI * 2);
+    ctx.fillStyle = "#e6d4b2";
+    ctx.fill();
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = "#140c09";
+    ctx.stroke();
+  }
+
+  // Left chest pocket (character's left = viewer's right = x=575..715)
+  ctx.fillStyle = "#efe0be";
+  ctx.strokeStyle = "#140c09";
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.moveTo(572, 390);
+  ctx.lineTo(718, 390);
+  ctx.lineTo(718, 515);
+  ctx.quadraticCurveTo(645, 550, 572, 515);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
   // Burgundy pocket piping
-  ctx.fillStyle = "#6c1f2c";
-  ctx.fillRect(577, 362, 131, 22);
-  ctx.strokeRect(577, 362, 131, 22);
+  ctx.fillStyle = "#6e1c2b";
+  ctx.fillRect(574, 392, 142, 24);
+  ctx.strokeRect(574, 392, 142, 24);
 
-  // "Sonny" script above pocket
-  ctx.fillStyle = "#2b161a";
-  ctx.font = "italic bold 52px Georgia, serif";
+  // "Sonny" vintage script above pocket (reads left-to-right cleanly!)
+  ctx.fillStyle = "#241014";
+  ctx.font = "italic bold 56px Georgia, serif";
   ctx.textAlign = "center";
-  ctx.fillText("Sonny", 642, 342);
+  ctx.fillText("Sonny", 645, 368);
 
-  // Burgundy suspenders running down front & back
-  for (const sx of [380, 644, 120, 904]) {
-    ctx.fillStyle = "#6e1c2a";
-    ctx.fillRect(sx - 18, 120, 36, 904);
-    ctx.strokeStyle = "#140e0b";
-    ctx.lineWidth = 6;
-    ctx.strokeRect(sx - 18, 120, 36, 904);
-    // Brass buckle
-    ctx.fillStyle = "#d9a944";
-    ctx.fillRect(sx - 22, 680, 44, 28);
-    ctx.strokeRect(sx - 22, 680, 44, 28);
+  // Charcoal-burgundy suspenders front & back
+  for (const sx of [388, 638, 125, 899]) {
+    ctx.fillStyle = "#521926";
+    ctx.fillRect(sx - 18, 110, 36, 914);
+    ctx.strokeStyle = "#120a08";
+    ctx.lineWidth = 7;
+    ctx.strokeRect(sx - 18, 110, 36, 914);
+    ctx.fillStyle = "#dfa942";
+    ctx.fillRect(sx - 23, 700, 46, 30);
+    ctx.strokeRect(sx - 23, 700, 46, 30);
   }
-
   savePng("sonny_shirt.png", c);
 }
 
-// 2. Bertie's pinstripe bartender vest + white shirt V + bowtie + cream apron bottom
+// 2. Bertie's pinstripe bartender vest + white shirt V + brass buttons
 {
   const c = createCanvas(1024, 1024);
   const ctx = c.getContext("2d");
-  ctx.fillStyle = "#1b1a22";
+  ctx.fillStyle = "#1c1a24";
   ctx.fillRect(0, 0, 1024, 1024);
-  addPaperBrushNoise(ctx, 1024, 1024, 202, 0.04);
+  addGouacheTexture(ctx, 1024, 1024, 202, 0.035);
 
   // Crisp ivory vertical pinstripes
-  ctx.strokeStyle = "#dcd3be";
-  ctx.lineWidth = 5;
-  for (let x = 24; x < 1024; x += 36) {
+  ctx.strokeStyle = "#e0d5be";
+  ctx.lineWidth = 6;
+  for (let x = 22; x < 1024; x += 38) {
     ctx.beginPath();
     ctx.moveTo(x, 0);
-    ctx.lineTo(x, 780);
+    ctx.lineTo(x, 1024);
     ctx.stroke();
   }
 
-  // White dress shirt V at front collar (u=0.5 -> x=512)
-  ctx.fillStyle = "#f4ebd7";
+  // White dress shirt V at front collar
+  ctx.fillStyle = "#f4ebd6";
   ctx.beginPath();
-  ctx.moveTo(410, 0);
-  ctx.lineTo(614, 0);
-  ctx.lineTo(512, 310);
+  ctx.moveTo(395, 0);
+  ctx.lineTo(629, 0);
+  ctx.lineTo(512, 340);
   ctx.closePath();
   ctx.fill();
-  ctx.lineWidth = 10;
-  ctx.strokeStyle = "#0e0a08";
+  ctx.lineWidth = 11;
+  ctx.strokeStyle = "#0e0a09";
   ctx.stroke();
 
-  // Vest center seam + brass buttons
+  // Vest lapels & center seam
   ctx.beginPath();
-  ctx.moveTo(512, 310);
-  ctx.lineTo(512, 760);
+  ctx.moveTo(512, 340);
+  ctx.lineTo(512, 1024);
   ctx.stroke();
-  for (const by of [380, 480, 580, 680]) {
+
+  // Brass vest buttons + pocket watch chain
+  for (const by of [420, 540, 660, 780, 900]) {
     ctx.beginPath();
-    ctx.arc(512, by, 14, 0, Math.PI * 2);
-    ctx.fillStyle = "#d9a944";
+    ctx.arc(512, by, 16, 0, Math.PI * 2);
+    ctx.fillStyle = "#e2b042";
     ctx.fill();
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = "#0e0a08";
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = "#0e0a09";
     ctx.stroke();
   }
-
-  // Cream bartender apron lower section (y=740..1024)
-  ctx.fillStyle = "#f0e6d0";
-  ctx.fillRect(0, 740, 1024, 284);
-  ctx.fillStyle = "#dfd2b7";
-  ctx.fillRect(0, 740, 1024, 34);
-  ctx.strokeStyle = "#0e0a08";
-  ctx.lineWidth = 10;
+  ctx.strokeStyle = "#e2b042";
+  ctx.lineWidth = 9;
   ctx.beginPath();
-  ctx.moveTo(0, 740);
-  ctx.lineTo(1024, 740);
-  ctx.moveTo(0, 774);
-  ctx.lineTo(1024, 774);
+  ctx.moveTo(512, 660);
+  ctx.quadraticCurveTo(600, 740, 680, 650);
   ctx.stroke();
-  addPaperBrushNoise(ctx, 1024, 284, 203, 0.04);
   savePng("bertie_vest.png", c);
 }
 
-// 3. Charlie's crimson crab shell texture
+// 3. Charlie's crimson crab carapace (rich red shell top + warm cream underbelly)
 {
   const c = createCanvas(1024, 1024);
   const ctx = c.getContext("2d");
   const grad = ctx.createLinearGradient(0, 0, 0, 1024);
-  grad.addColorStop(0, "#d82e1e");
-  grad.addColorStop(0.68, "#b82014");
-  grad.addColorStop(0.74, "#f4e1b8");
-  grad.addColorStop(1, "#e8cfa0");
+  grad.addColorStop(0, "#df3622");
+  grad.addColorStop(0.58, "#c22416");
+  grad.addColorStop(0.65, "#f5e4bc");
+  grad.addColorStop(1, "#e7cd9c");
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 1024, 1024);
+
+  // Hand-inked carapace division line
+  ctx.strokeStyle = "#160a08";
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.moveTo(0, 650);
+  ctx.lineTo(1024, 650);
+  ctx.stroke();
+
   const rng = mkRng(303);
-  for (let i = 0; i < 220; i++) {
+  for (let i = 0; i < 160; i++) {
     ctx.beginPath();
-    ctx.arc(rng() * 1024, rng() * 700, 4 + rng() * 14, 0, Math.PI * 2);
-    ctx.fillStyle = rng() > 0.5 ? "rgba(255,140,60,0.22)" : "rgba(70,8,6,0.2)";
+    ctx.arc(rng() * 1024, rng() * 610, 6 + rng() * 16, 0, Math.PI * 2);
+    ctx.fillStyle = rng() > 0.5 ? "rgba(255,152,72,0.22)" : "rgba(85,10,8,0.18)";
     ctx.fill();
   }
-  addPaperBrushNoise(ctx, 1024, 1024, 304, 0.04);
+  addGouacheTexture(ctx, 1024, 1024, 304, 0.035);
   savePng("charlie_shell.png", c);
 }
 
-// 4. Desi's teal silk smoking robe with gold trim & "DDD." monogram
+// 4. Desi's teal silk smoking robe with gold shawl lapels, sash & "DDD." monogram
 {
   const c = createCanvas(1024, 1024);
   const ctx = c.getContext("2d");
-  ctx.fillStyle = "#166d7a";
+  ctx.fillStyle = "#187684";
   ctx.fillRect(0, 0, 1024, 1024);
-  addPaperBrushNoise(ctx, 1024, 1024, 404, 0.05);
+  addGouacheTexture(ctx, 1024, 1024, 404, 0.045);
 
-  // Gold robe lapel & wrap diagonal
-  ctx.strokeStyle = "#e8b434";
-  ctx.lineWidth = 42;
+  // Dark feathered V-neck chest opening at top front
+  ctx.fillStyle = "#162d26";
   ctx.beginPath();
   ctx.moveTo(410, 0);
-  ctx.lineTo(540, 560);
-  ctx.lineTo(490, 1024);
-  ctx.stroke();
-  ctx.strokeStyle = "#0e0a08";
-  ctx.lineWidth = 8;
-  ctx.stroke();
+  ctx.lineTo(614, 0);
+  ctx.lineTo(512, 340);
+  ctx.closePath();
+  ctx.fill();
 
-  // Gold sash belt around waist (y=580..650)
-  ctx.fillStyle = "#e8b434";
-  ctx.fillRect(0, 580, 1024, 68);
-  ctx.strokeStyle = "#0e0a08";
+  // Bold gold shawl lapel border wrapping around V-neck & down front
+  ctx.strokeStyle = "#eab636";
+  ctx.lineWidth = 46;
+  ctx.beginPath();
+  ctx.moveTo(405, 0);
+  ctx.lineTo(518, 340);
+  ctx.lineTo(492, 1024);
+  ctx.moveTo(619, 0);
+  ctx.lineTo(512, 340);
+  ctx.stroke();
+  ctx.strokeStyle = "#100a08";
   ctx.lineWidth = 9;
-  ctx.strokeRect(0, 580, 1024, 68);
+  ctx.beginPath();
+  ctx.moveTo(382, 0);
+  ctx.lineTo(495, 340);
+  ctx.lineTo(468, 1024);
+  ctx.moveTo(428, 0);
+  ctx.lineTo(518, 300);
+  ctx.lineTo(596, 0);
+  ctx.moveTo(642, 0);
+  ctx.lineTo(538, 340);
+  ctx.lineTo(516, 1024);
+  ctx.stroke();
 
-  // "DDD." gold monogram on chest
-  ctx.fillStyle = "#f2c64b";
-  ctx.strokeStyle = "#0e0a08";
-  ctx.lineWidth = 6;
-  ctx.font = "bold 76px Georgia, serif";
+  // Gold tied waist sash
+  ctx.fillStyle = "#eab636";
+  ctx.fillRect(0, 610, 1024, 72);
+  ctx.strokeStyle = "#100a08";
+  ctx.lineWidth = 10;
+  ctx.strokeRect(0, 610, 1024, 72);
+
+  // Crisp gold "DDD." monogram on viewer-right chest (character's left)
+  ctx.fillStyle = "#f4cb54";
+  ctx.strokeStyle = "#100a08";
+  ctx.lineWidth = 8;
+  ctx.font = "bold 82px Georgia, serif";
   ctx.textAlign = "center";
-  ctx.strokeText("DDD.", 665, 420);
-  ctx.fillText("DDD.", 665, 420);
+  ctx.strokeText("DDD.", 668, 468);
+  ctx.fillText("DDD.", 668, 468);
   savePng("desi_robe.png", c);
 }
 
-// 5. Tippi's buckled cabaret leather corset
+// 5. Tippi's buckled cabaret corset (lifted plum-black so it NEVER crushes to void!)
 {
   const c = createCanvas(1024, 1024);
   const ctx = c.getContext("2d");
-  ctx.fillStyle = "#16121e";
+  ctx.fillStyle = "#261c38";
   ctx.fillRect(0, 0, 1024, 1024);
-  // Subtle midnight-violet glossy boning ribs
-  ctx.strokeStyle = "#3a2d54";
-  ctx.lineWidth = 8;
-  for (let x = 80; x < 1024; x += 96) {
+
+  // Upper plum-violet chest plumage above sweetheart neckline
+  ctx.fillStyle = "#483a68";
+  ctx.fillRect(0, 0, 1024, 210);
+  ctx.fillStyle = "#1c1528";
+  ctx.beginPath();
+  ctx.moveTo(0, 210);
+  ctx.lineTo(360, 210);
+  ctx.quadraticCurveTo(440, 145, 512, 235);
+  ctx.quadraticCurveTo(584, 145, 664, 210);
+  ctx.lineTo(1024, 210);
+  ctx.lineTo(1024, 1024);
+  ctx.lineTo(0, 1024);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "#0b0810";
+  ctx.lineWidth = 10;
+  ctx.stroke();
+
+  // Highlighted violet corset boning
+  ctx.strokeStyle = "#5a4682";
+  ctx.lineWidth = 9;
+  for (let x = 96; x < 1024; x += 104) {
     ctx.beginPath();
-    ctx.moveTo(x, 80);
-    ctx.lineTo(x, 940);
+    ctx.moveTo(x, 220);
+    ctx.lineTo(x, 960);
     ctx.stroke();
   }
-  // 4 silver leather straps & buckles across front (x=512)
-  for (const by of [280, 440, 600, 760]) {
-    ctx.fillStyle = "#0b090e";
-    ctx.fillRect(360, by - 24, 304, 48);
-    ctx.strokeStyle = "#524666";
-    ctx.lineWidth = 5;
-    ctx.strokeRect(360, by - 24, 304, 48);
-    // Chrome buckle
-    ctx.strokeStyle = "#d8e0e8";
-    ctx.lineWidth = 10;
-    ctx.strokeRect(482, by - 26, 60, 52);
+
+  // 4 gleaming chrome straps & buckles down center front
+  for (const by of [320, 480, 640, 800]) {
+    ctx.fillStyle = "#130f1a";
+    ctx.fillRect(350, by - 26, 324, 52);
+    ctx.strokeStyle = "#6e5c94";
+    ctx.lineWidth = 6;
+    ctx.strokeRect(350, by - 26, 324, 52);
+    ctx.strokeStyle = "#e6eef6";
+    ctx.lineWidth = 12;
+    ctx.strokeRect(476, by - 30, 72, 60);
     ctx.beginPath();
-    ctx.moveTo(512, by - 26);
-    ctx.lineTo(512, by + 26);
+    ctx.moveTo(512, by - 30);
+    ctx.lineTo(512, by + 30);
     ctx.stroke();
   }
   savePng("tippi_corset.png", c);
 }
 
-// 6. Bessie's shimmering purple sequined cocktail dress + white heart chest tuft
+// 6. Bessie's shimmering purple sequined mini-dress (large graphic sequins, zero moiré + white heart tuft!)
 {
   const c = createCanvas(1024, 1024);
   const ctx = c.getContext("2d");
-  ctx.fillStyle = "#5b2478";
+  ctx.fillStyle = "#622886";
   ctx.fillRect(0, 0, 1024, 1024);
   const rng = mkRng(606);
-  for (let y = 160; y < 1010; y += 26) {
-    for (let x = (y % 52 === 0 ? 12 : 24); x < 1024; x += 26) {
+  // Larger bold 1930s graphic sequins (step=44 instead of 26 -> crisp, zero aliasing!)
+  for (let y = 210; y < 1005; y += 44) {
+    for (let x = (Math.floor(y / 44) % 2 === 0 ? 22 : 44); x < 1024; x += 44) {
       const bright = rng();
       ctx.beginPath();
-      ctx.arc(x, y, 10, 0, Math.PI * 2);
+      ctx.arc(x, y, 16, 0, Math.PI * 2);
       ctx.fillStyle =
-        bright > 0.82 ? "#e4b6ff" : bright > 0.45 ? "#8b3fb4" : "#3f1458";
+        bright > 0.80 ? "#e8bcff" : bright > 0.42 ? "#8f42bd" : "#431660";
       ctx.fill();
-      ctx.strokeStyle = "#1b0826";
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#1c0929";
+      ctx.lineWidth = 4;
       ctx.stroke();
     }
   }
-  // Black cat upper chest + iconic white heart tuft at top front
-  ctx.fillStyle = "#14121a";
-  ctx.fillRect(0, 0, 1024, 210);
-  ctx.fillStyle = "#f7f3eb";
-  ctx.strokeStyle = "#0d090a";
-  ctx.lineWidth = 7;
+  // Sleek charcoal-plum cat upper chest + iconic bold white heart tuft
+  ctx.fillStyle = "#221e2e";
+  ctx.fillRect(0, 0, 1024, 215);
+  // Purple spaghetti straps
+  ctx.fillStyle = "#7a34a6";
+  ctx.fillRect(390, 0, 28, 225);
+  ctx.fillRect(606, 0, 28, 225);
+  // White heart tuft
+  ctx.fillStyle = "#faf6ee";
+  ctx.strokeStyle = "#100c12";
+  ctx.lineWidth = 9;
   ctx.beginPath();
-  ctx.moveTo(512, 235);
-  ctx.bezierCurveTo(445, 185, 445, 115, 512, 152);
-  ctx.bezierCurveTo(579, 115, 579, 185, 512, 235);
+  ctx.moveTo(512, 275);
+  ctx.bezierCurveTo(428, 205, 428, 118, 512, 168);
+  ctx.bezierCurveTo(596, 118, 596, 205, 512, 275);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
   savePng("bessie_dress.png", c);
 }
 
-// 7. Harry's stained navy mechanic coveralls with "HARRY" name patch + grease splatters
+// 7. Harry's stained navy mechanic coveralls ("HARRY" reads cleanly left-to-right!)
 {
   const c = createCanvas(1024, 1024);
   const ctx = c.getContext("2d");
-  ctx.fillStyle = "#263858";
+  ctx.fillStyle = "#2b4166";
   ctx.fillRect(0, 0, 1024, 1024);
-  addPaperBrushNoise(ctx, 1024, 1024, 707, 0.05);
+  addGouacheTexture(ctx, 1024, 1024, 707, 0.045);
 
-  // Center zipper & stitched seams
-  ctx.strokeStyle = "#101622";
-  ctx.lineWidth = 9;
+  // Cream undershirt V at collar
+  ctx.fillStyle = "#efe3c8";
   ctx.beginPath();
-  ctx.moveTo(512, 120);
-  ctx.lineTo(512, 1024);
+  ctx.moveTo(435, 0);
+  ctx.lineTo(589, 0);
+  ctx.lineTo(512, 175);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "#101622";
+  ctx.lineWidth = 10;
   ctx.stroke();
 
-  // "HARRY" white rectangular mechanic name tape on chest
-  ctx.fillStyle = "#f4ebd7";
-  ctx.strokeStyle = "#110d0b";
-  ctx.lineWidth = 8;
-  ctx.fillRect(566, 300, 178, 72);
-  ctx.strokeRect(566, 300, 178, 72);
-  ctx.fillStyle = "#141010";
-  ctx.font = "bold 44px monospace";
-  ctx.textAlign = "center";
-  ctx.fillText("HARRY", 655, 352);
-
-  // Leather tool belt across waist (y=680..750)
-  ctx.fillStyle = "#5a3d28";
-  ctx.fillRect(0, 680, 1024, 74);
-  ctx.strokeStyle = "#0e0a08";
-  ctx.lineWidth = 9;
-  ctx.strokeRect(0, 680, 1024, 74);
-  // Steel buckle
-  ctx.fillStyle = "#b8c0c8";
-  ctx.fillRect(474, 672, 76, 90);
-  ctx.strokeRect(474, 672, 76, 90);
-
-  // Dark grease oil stains
-  const rng = mkRng(708);
-  for (let i = 0; i < 45; i++) {
+  // Center button placket
+  ctx.beginPath();
+  ctx.moveTo(512, 175);
+  ctx.lineTo(512, 1024);
+  ctx.stroke();
+  for (const by of [280, 410, 540]) {
     ctx.beginPath();
-    ctx.ellipse(rng() * 1024, 180 + rng() * 800, 12 + rng() * 34, 8 + rng() * 22, rng() * 3, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(18, 16, 14, 0.42)";
+    ctx.arc(512, by, 12, 0, Math.PI * 2);
+    ctx.fillStyle = "#c0c8d2";
+    ctx.fill();
+    ctx.lineWidth = 5;
+    ctx.stroke();
+  }
+
+  // "HARRY" white mechanic name patch (viewer-right chest)
+  ctx.fillStyle = "#f5ecd8";
+  ctx.strokeStyle = "#110d0b";
+  ctx.lineWidth = 9;
+  ctx.fillRect(572, 270, 198, 82);
+  ctx.strokeRect(572, 270, 198, 82);
+  ctx.fillStyle = "#141010";
+  ctx.font = "bold 50px monospace";
+  ctx.textAlign = "center";
+  ctx.fillText("HARRY", 671, 329);
+
+  // Leather tool belt waist
+  ctx.fillStyle = "#624028";
+  ctx.fillRect(0, 675, 1024, 78);
+  ctx.strokeStyle = "#0e0a08";
+  ctx.lineWidth = 10;
+  ctx.strokeRect(0, 675, 1024, 78);
+  ctx.fillStyle = "#c4ccd4";
+  ctx.fillRect(470, 665, 84, 98);
+  ctx.strokeRect(470, 665, 84, 98);
+
+  // Authentic motor-oil grease smudges
+  const rng = mkRng(708);
+  for (let i = 0; i < 32; i++) {
+    ctx.beginPath();
+    ctx.ellipse(rng() * 1024, 210 + rng() * 760, 18 + rng() * 38, 12 + rng() * 24, rng() * 3, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(18, 15, 14, 0.45)";
     ctx.fill();
   }
   savePng("harry_coveralls.png", c);
 }
 
-// 8. Harry's spotted tan bulldog fur
+// 8. Harry's authentic bulldog fur (large bold patches, NOT tiny leopard dots!)
 {
   const c = createCanvas(1024, 1024);
   const ctx = c.getContext("2d");
-  ctx.fillStyle = "#c89458";
+  ctx.fillStyle = "#cf9a5a";
   ctx.fillRect(0, 0, 1024, 1024);
-  const rng = mkRng(709);
-  for (let i = 0; i < 55; i++) {
+  const patches = [
+    [220, 260, 110, 82, 0.3],
+    [760, 320, 125, 88, -0.4],
+    [480, 620, 105, 76, 0.2],
+    [180, 740, 115, 92, -0.2],
+    [820, 780, 95, 72, 0.5],
+    [540, 200, 88, 66, -0.3],
+  ];
+  ctx.fillStyle = "#5c391e";
+  ctx.strokeStyle = "#221208";
+  ctx.lineWidth = 6;
+  for (const [x, y, rx, ry, rot] of patches) {
     ctx.beginPath();
-    ctx.ellipse(rng() * 1024, rng() * 1024, 18 + rng() * 48, 14 + rng() * 36, rng() * 3, 0, Math.PI * 2);
-    ctx.fillStyle = "#5e3c22";
+    ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
     ctx.fill();
+    ctx.stroke();
   }
-  addPaperBrushNoise(ctx, 1024, 1024, 710, 0.04);
+  addGouacheTexture(ctx, 1024, 1024, 710, 0.035);
   savePng("harry_fur.png", c);
 }
 
-// 9. Ivy's spotted great-horned owl feathers + silver evening gown
+// 9. Ivy's spotted great-horned owl feathers
 {
   const c = createCanvas(1024, 1024);
   const ctx = c.getContext("2d");
-  ctx.fillStyle = "#8d6b46";
+  ctx.fillStyle = "#98744c";
   ctx.fillRect(0, 0, 1024, 1024);
-  for (let row = 0; row < 20; row++) {
-    const y = row * 54;
-    for (let col = 0; col < 16; col++) {
-      const x = col * 68 + (row % 2 ? 34 : 0);
+  for (let row = 0; row < 14; row++) {
+    const y = row * 78;
+    for (let col = 0; col < 12; col++) {
+      const x = col * 92 + (row % 2 ? 46 : 0);
       ctx.beginPath();
-      ctx.arc(x, y, 30, 0, Math.PI);
-      ctx.fillStyle = (row + col) % 3 === 0 ? "#4a321d" : "#cfb992";
+      ctx.arc(x, y, 42, 0, Math.PI);
+      ctx.fillStyle = (row + col) % 3 === 0 ? "#4d331d" : "#d8c29a";
       ctx.fill();
-      ctx.strokeStyle = "#1c120a";
-      ctx.lineWidth = 4;
+      ctx.strokeStyle = "#1b1109";
+      ctx.lineWidth = 6;
       ctx.stroke();
     }
   }
   savePng("ivy_feathers.png", c);
 }
 
-// 10. Kewpie's mustard bowling shirt with "KEWPIE" lettering, vertical stripes & ripped tuxedo lapel
+// 10. Kewpie's mustard bowling shirt ("KEWPIE" reads cleanly left-to-right!)
 {
   const c = createCanvas(1024, 1024);
   const ctx = c.getContext("2d");
-  ctx.fillStyle = "#d9a426";
+  ctx.fillStyle = "#dfa82a";
   ctx.fillRect(0, 0, 1024, 1024);
-  addPaperBrushNoise(ctx, 1024, 1024, 909, 0.045);
+  addGouacheTexture(ctx, 1024, 1024, 909, 0.04);
 
-  // Subtle darker gold bowling stripes
-  ctx.fillStyle = "rgba(150, 96, 14, 0.28)";
-  for (let x = 40; x < 1024; x += 72) {
-    ctx.fillRect(x, 0, 18, 1024);
+  // Subtle vertical bowling stripes
+  ctx.fillStyle = "rgba(154, 96, 14, 0.28)";
+  for (let x = 44; x < 1024; x += 82) {
+    ctx.fillRect(x, 0, 22, 1024);
   }
 
-  // Ripped cream tuxedo jacket flanking sides (left & right of center)
-  ctx.fillStyle = "#f2ebda";
-  ctx.fillRect(0, 0, 290, 1024);
-  ctx.fillRect(734, 0, 290, 1024);
+  // Burgundy collar V
+  ctx.fillStyle = "#6c1d28";
+  ctx.beginPath();
+  ctx.moveTo(350, 0);
+  ctx.lineTo(674, 0);
+  ctx.lineTo(512, 220);
+  ctx.closePath();
+  ctx.fill();
   ctx.strokeStyle = "#120c0a";
   ctx.lineWidth = 10;
-  ctx.beginPath();
-  ctx.moveTo(290, 0);
-  ctx.lineTo(310, 280);
-  ctx.lineTo(270, 560);
-  ctx.lineTo(320, 820);
-  ctx.lineTo(285, 1024);
-  ctx.moveTo(734, 0);
-  ctx.lineTo(714, 280);
-  ctx.lineTo(754, 560);
-  ctx.lineTo(704, 820);
-  ctx.lineTo(738, 1024);
   ctx.stroke();
 
-  // Burgundy collar & buttons
-  ctx.fillStyle = "#6c1e28";
-  ctx.fillRect(290, 0, 444, 130);
-  ctx.strokeRect(290, 0, 444, 130);
-  for (const by of [280, 430, 580, 730, 880]) {
+  // Center placket & buttons
+  ctx.beginPath();
+  ctx.moveTo(512, 220);
+  ctx.lineTo(512, 1024);
+  ctx.stroke();
+  for (const by of [310, 460, 610, 760, 910]) {
     ctx.beginPath();
-    ctx.arc(512, by, 14, 0, Math.PI * 2);
-    ctx.fillStyle = "#f6efd8";
+    ctx.arc(512, by, 15, 0, Math.PI * 2);
+    ctx.fillStyle = "#f7f0da";
     ctx.fill();
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = "#120c0a";
+    ctx.lineWidth = 6;
     ctx.stroke();
   }
 
-  // "KEWPIE" pocket lettering
-  ctx.fillStyle = "#6c1e28";
-  ctx.fillRect(560, 310, 135, 22);
-  ctx.strokeRect(560, 310, 135, 105);
+  // "KEWPIE" pocket (viewer-right chest)
+  ctx.fillStyle = "#6c1d28";
+  ctx.fillRect(576, 360, 168, 28);
+  ctx.strokeRect(576, 360, 168, 128);
   ctx.fillStyle = "#5c141c";
-  ctx.font = "bold 36px Georgia, serif";
+  ctx.font = "bold 46px Georgia, serif";
   ctx.textAlign = "center";
-  ctx.fillText("KEWPIE", 627, 296);
+  ctx.fillText("KEWPIE", 660, 342);
   savePng("kewpie_shirt.png", c);
 }
 
-// 11. Vintage 1930s speakeasy checkerboard floor (glossy tile + worn ink grout)
+// 11. Reduced-contrast vintage 1930s speakeasy checkerboard floor (zero moiré under H.264!)
 {
   const c = createCanvas(1024, 1024);
   const ctx = c.getContext("2d");
-  const cells = 8;
+  const cells = 6;
   const sz = 1024 / cells;
   for (let r = 0; r < cells; r++) {
     for (let col = 0; col < cells; col++) {
-      ctx.fillStyle = (r + col) % 2 === 0 ? "#e6d8bc" : "#181416";
+      ctx.fillStyle = (r + col) % 2 === 0 ? "#b8a68a" : "#282226";
       ctx.fillRect(col * sz, r * sz, sz, sz);
-      ctx.strokeStyle = "#0b0807";
-      ctx.lineWidth = 4;
+      ctx.strokeStyle = "#151010";
+      ctx.lineWidth = 6;
       ctx.strokeRect(col * sz, r * sz, sz, sz);
     }
   }
-  addPaperBrushNoise(ctx, 1024, 1024, 1111, 0.06);
+  addGouacheTexture(ctx, 1024, 1024, 1111, 0.075);
   savePng("floor_checker.png", c);
 }
 
@@ -511,18 +581,18 @@ function addPaperBrushNoise(
   const c = createCanvas(1024, 1024);
   const ctx = c.getContext("2d");
   const rng = mkRng(1212);
-  const planks = 10;
+  const planks = 8;
   const ph = 1024 / planks;
   for (let i = 0; i < planks; i++) {
-    const shade = 44 + Math.floor(rng() * 24);
-    ctx.fillStyle = `rgb(${shade + 20}, ${shade + 8}, ${shade - 4})`;
+    const shade = 60 + Math.floor(rng() * 28);
+    ctx.fillStyle = `rgb(${shade + 26}, ${shade + 12}, ${shade - 4})`;
     ctx.fillRect(0, i * ph, 1024, ph);
-    ctx.strokeStyle = "#140c08";
-    ctx.lineWidth = 5;
+    ctx.strokeStyle = "#180f0a";
+    ctx.lineWidth = 7;
     ctx.strokeRect(0, i * ph, 1024, ph);
-    for (let g = 0; g < 12; g++) {
-      ctx.strokeStyle = `rgba(18, 10, 6, ${0.14 + rng() * 0.14})`;
-      ctx.lineWidth = 2;
+    for (let g = 0; g < 10; g++) {
+      ctx.strokeStyle = `rgba(22, 12, 8, ${0.18 + rng() * 0.14})`;
+      ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(0, i * ph + rng() * ph);
       ctx.bezierCurveTo(320, i * ph + rng() * ph, 700, i * ph + rng() * ph, 1024, i * ph + rng() * ph);
@@ -532,36 +602,144 @@ function addPaperBrushNoise(
   savePng("floor_wood.png", c);
 }
 
-// 13. Industrial riveted steel deck floor (chop-shop / yacht engine room)
+// 13. Industrial riveted steel deck floor
 {
   const c = createCanvas(1024, 1024);
   const ctx = c.getContext("2d");
-  ctx.fillStyle = "#2b3038";
+  ctx.fillStyle = "#363c46";
   ctx.fillRect(0, 0, 1024, 1024);
   const step = 256;
   for (let y = 0; y < 1024; y += step) {
     for (let x = 0; x < 1024; x += step) {
-      ctx.strokeStyle = "#12151a";
-      ctx.lineWidth = 8;
-      ctx.strokeRect(x + 4, y + 4, step - 8, step - 8);
+      ctx.strokeStyle = "#161a20";
+      ctx.lineWidth = 10;
+      ctx.strokeRect(x + 5, y + 5, step - 10, step - 10);
       for (const [rx, ry] of [
-        [24, 24],
-        [step - 24, 24],
-        [24, step - 24],
-        [step - 24, step - 24],
+        [28, 28],
+        [step - 28, 28],
+        [28, step - 28],
+        [step - 28, step - 28],
       ]) {
         ctx.beginPath();
-        ctx.arc(x + rx, y + ry, 9, 0, Math.PI * 2);
-        ctx.fillStyle = "#56606e";
+        ctx.arc(x + rx, y + ry, 10, 0, Math.PI * 2);
+        ctx.fillStyle = "#626e7e";
         ctx.fill();
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = "#0e1014";
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = "#101318";
         ctx.stroke();
       }
     }
   }
-  addPaperBrushNoise(ctx, 1024, 1024, 1313, 0.06);
+  addGouacheTexture(ctx, 1024, 1024, 1313, 0.06);
   savePng("floor_metal.png", c);
 }
 
-console.log(`ok generated 13 hand-inked 1024x1024 UV textures in ${outDir}`);
+// 14. NEW: Leaded 1930s Tiffany stained-glass lamp shade texture (Ivy)
+{
+  const c = createCanvas(1024, 1024);
+  const ctx = c.getContext("2d");
+  const cols = 12;
+  const rows = 6;
+  const cw = 1024 / cols;
+  const rh = 1024 / rows;
+  const palette = ["#f2b838", "#3ec8b8", "#e86830", "#d83848", "#f6d868", "#2e9ca8"];
+  for (let r = 0; r < rows; r++) {
+    for (let col = 0; col < cols; col++) {
+      ctx.fillStyle = palette[(r * 3 + col) % palette.length];
+      ctx.fillRect(col * cw, r * rh, cw, rh);
+      // Inner stained glass glow
+      ctx.fillStyle = "rgba(255,250,220,0.22)";
+      ctx.fillRect(col * cw + 14, r * rh + 14, cw - 28, rh - 28);
+      // Heavy black lead cames
+      ctx.strokeStyle = "#120e0b";
+      ctx.lineWidth = 14;
+      ctx.strokeRect(col * cw, r * rh, cw, rh);
+    }
+  }
+  // Scalloped emerald bottom border
+  ctx.fillStyle = "#2eb89e";
+  ctx.fillRect(0, 860, 1024, 164);
+  ctx.strokeStyle = "#120e0b";
+  ctx.lineWidth = 16;
+  ctx.strokeRect(0, 860, 1024, 164);
+  savePng("tiffany_lamp.png", c);
+}
+
+// 15. NEW: Hand-inked wooden "IMPORTS" wharf crate texture (Ivy)
+{
+  const c = createCanvas(1024, 1024);
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#8a6238";
+  ctx.fillRect(0, 0, 1024, 1024);
+  addGouacheTexture(ctx, 1024, 1024, 1515, 0.06);
+  // Horizontal planks
+  ctx.strokeStyle = "#180f08";
+  ctx.lineWidth = 10;
+  for (let y = 0; y <= 1024; y += 170) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(1024, y);
+    ctx.stroke();
+  }
+  // Outer crate frame & diagonal brace
+  ctx.fillStyle = "#76502a";
+  ctx.fillRect(0, 0, 1024, 105);
+  ctx.fillRect(0, 919, 1024, 105);
+  ctx.fillRect(0, 0, 105, 1024);
+  ctx.fillRect(919, 0, 105, 1024);
+  ctx.strokeRect(8, 8, 1008, 1008);
+  ctx.strokeRect(105, 105, 814, 814);
+  // Bold stenciled "IMPORTS"
+  ctx.fillStyle = "#1b120a";
+  ctx.font = "bold 138px Georgia, serif";
+  ctx.textAlign = "center";
+  ctx.fillText("IMPORTS", 512, 558);
+  savePng("crate_imports.png", c);
+}
+
+// 16. NEW: "Bessie's BOUNCING BALLROOM" curved DJ booth panel (Bessie)
+{
+  const c = createCanvas(1024, 1024);
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#3a1e2e";
+  ctx.fillRect(0, 0, 1024, 1024);
+  ctx.strokeStyle = "#140910";
+  ctx.lineWidth = 16;
+  ctx.strokeRect(24, 24, 976, 976);
+  ctx.strokeStyle = "#c9923a";
+  ctx.lineWidth = 10;
+  ctx.strokeRect(64, 64, 896, 896);
+  ctx.fillStyle = "#f2c652";
+  ctx.strokeStyle = "#12080e";
+  ctx.lineWidth = 12;
+  ctx.textAlign = "center";
+  ctx.font = "italic bold 132px Georgia, serif";
+  ctx.strokeText("Bessie's", 512, 340);
+  ctx.fillText("Bessie's", 512, 340);
+  ctx.font = "bold 110px Georgia, serif";
+  ctx.strokeText("BOUNCING", 512, 540);
+  ctx.fillText("BOUNCING", 512, 540);
+  ctx.strokeText("BALLROOM", 512, 710);
+  ctx.fillText("BALLROOM", 512, 710);
+  savePng("bessie_dj_sign.png", c);
+}
+
+// 17. NEW: Classic cream bowling pin with twin crimson neck rings (Kewpie)
+{
+  const c = createCanvas(1024, 1024);
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#f2ead4";
+  ctx.fillRect(0, 0, 1024, 1024);
+  addGouacheTexture(ctx, 1024, 1024, 1717, 0.04);
+  // Twin crimson stripes around pin neck (near top: v=0.68..0.82 -> y=180..330)
+  ctx.fillStyle = "#c91c28";
+  ctx.fillRect(0, 210, 1024, 46);
+  ctx.fillRect(0, 286, 1024, 46);
+  ctx.strokeStyle = "#160d0b";
+  ctx.lineWidth = 8;
+  ctx.strokeRect(0, 210, 1024, 46);
+  ctx.strokeRect(0, 286, 1024, 46);
+  savePng("bowling_pin.png", c);
+}
+
+console.log(`ok generated 17 hand-inked 1024x1024 UV textures in ${outDir}`);

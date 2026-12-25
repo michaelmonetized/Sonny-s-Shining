@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Renders and encodes all 8 Sonny's Shining boss fatality cinematics via Blender 5.1.2 EEVEE (Apple M1 Pro GPU) + FFmpeg.
-# Chunked & resumable: runs a fresh Blender process per CHUNK_SIZE frames (default 16) so Asahi Mesa/EEVEE
-# releases GPU/GEM buffers cleanly between chunks instead of swap-thrashing.
+# Chunked & resumable: runs a fresh Blender process per CHUNK_SIZE frames (default 12 at 1080p) so Asahi Mesa/EEVEE
+# releases GPU/GEM buffers cleanly between chunks without swap-thrashing on 15 GB RAM.
 # Validates PNG IEND trailers and build-input stamps so interrupted/changed runs never mix stale/truncated frames,
-# and never deletes finished PNGs until the MP4 + opening-frame WebP poster are verified.
+# and NEVER deletes finished PNGs until the MP4 + opening-frame WebP poster are verified.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -11,9 +11,9 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 BLENDER="${BLENDER_BIN:-$HOME/.local/bin/blender}"
 OUT_WEB="$REPO_ROOT/web/public/game/fatalities"
 BUILD_DIR="$SCRIPT_DIR/_build"
-WIDTH="${WIDTH:-960}"
-HEIGHT="${HEIGHT:-540}"
-SAMPLES="${SAMPLES:-16}"
+WIDTH="${WIDTH:-1920}"
+HEIGHT="${HEIGHT:-1080}"
+SAMPLES="${SAMPLES:-32}"
 CHUNK_SIZE="${CHUNK_SIZE:-16}"
 FORCE_RERENDER="${FORCE_RERENDER:-0}"
 
@@ -52,9 +52,20 @@ cleanup_tmp() {
 trap cleanup_tmp EXIT
 
 # 1. Refresh timeline manifest & procedural 1930s UV textures from TypeScript single source of truth
-(cd "$REPO_ROOT/web" && bun scripts/export-fatality-timeline.ts && bun scripts/generate-fatality-textures.ts)
+if [ "${SKIP_PREP:-0}" != "1" ]; then
+  (cd "$REPO_ROOT/web" && bun scripts/export-fatality-timeline.ts && bun scripts/generate-fatality-textures.ts)
+fi
 
 TOTAL_FRAMES="${TOTAL_FRAMES:-$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["renderFrames"])' "$SCRIPT_DIR/timeline.json")}"
+
+# Shot-cut timestamps for exact IDR keyframe alignment (prevents compression blur across hard cuts!)
+CUT_TIMESTAMPS="$(python3 - "$SCRIPT_DIR/timeline.json" <<'PY'
+import json, sys
+m = json.load(open(sys.argv[1]))
+cuts = [f"{s['startSf']/60.0:.3f}" for s in m["shots"]]
+print(",".join(cuts))
+PY
+)"
 
 # Compute build-input stamp so stale cached frames from older scripts/settings are never mixed across chunks
 BUILD_STAMP="$(python3 - "$SCRIPT_DIR" "$BUILD_DIR/textures" "$WIDTH" "$HEIGHT" "$SAMPLES" "$TOTAL_FRAMES" <<'PY'
@@ -94,7 +105,7 @@ nb = int(vs.get("nb_frames") or 0)
 dur = float(info.get("format", {}).get("duration") or 0.0)
 if (
     vs.get("codec_name") != "h264"
-    or vs.get("profile") != "Main"
+    or vs.get("profile") not in ("High", "Main")
     or vs.get("pix_fmt") != "yuv420p"
     or vs.get("color_space") != "bt709"
     or vs.get("color_transfer") != "bt709"
@@ -109,7 +120,6 @@ if nb != expected or dur < 6.4:
 PY
 }
 
-# Validate PNG magic header + 12-byte IEND trailer so SIGKILL/OOM mid-write partials are purged cleanly
 prune_corrupt_pngs() {
   local dir="$1"
   python3 - "$dir" <<'PY'
@@ -188,7 +198,7 @@ for boss in "${BOSSES[@]}"; do
   prune_corrupt_pngs "$FRAMES_DIR"
 
   EXISTING=$(find "$FRAMES_DIR" -maxdepth 1 -name 'frame_*.png' | wc -l)
-  echo "=== [$boss] Resumable chunked render: $TOTAL_FRAMES frames (existing=$EXISTING, chunk=$CHUNK_SIZE, samples=$SAMPLES) ==="
+  echo "=== [$boss] Resumable chunked render: $TOTAL_FRAMES frames @ ${WIDTH}x${HEIGHT} (existing=$EXISTING, chunk=$CHUNK_SIZE, samples=$SAMPLES) ==="
 
   for (( start=0; start<TOTAL_FRAMES; start+=CHUNK_SIZE )); do
     end=$(( start + CHUNK_SIZE - 1 ))
@@ -234,24 +244,26 @@ for boss in "${BOSSES[@]}"; do
   TMP_FILES+=("$TMP_MP4" "$TMP_POSTER")
   rm -f "$TMP_MP4" "$TMP_POSTER"
 
-  # 2. Encode crisp 960x540 H.264 MP4 with explicit RGB->BT.709 limited-range conversion & full VUI tags
+  # 2. Encode crisp 1920x1080 H.264 High@L4.1 animation MP4 (mobile-friendly <= ~3.8 MB each, BT.709 VUI tags!)
   ffmpeg -y -hide_banner -loglevel error \
     -framerate 30 -start_number 0 -i "$FRAMES_DIR/frame_%04d.png" \
     -frames:v "$TOTAL_FRAMES" \
     -an \
     -vf "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p" \
-    -c:v libx264 -profile:v main -level 3.1 -pix_fmt yuv420p \
+    -c:v libx264 -profile:v high -level 4.1 -tune animation -pix_fmt yuv420p \
     -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709 \
-    -g 30 -keyint_min 15 \
-    -preset slow -crf 24 -maxrate 1150k -bufsize 2300k \
-    -x264-params "aq-mode=3:aq-strength=0.9" \
+    -force_key_frames "$CUT_TIMESTAMPS" \
+    -g 60 -keyint_min 15 \
+    -preset slow -crf 19 -maxrate 4000k -bufsize 8000k \
+    -x264-params "aq-mode=3:aq-strength=0.95:colorprim=bt709:transfer=bt709:colormatrix=bt709" \
     -movflags +faststart \
     "$TMP_MP4"
 
-  # 3. Extract crisp opening-frame WebP poster (frame_0000) so buffering blends seamlessly into Shot 1
+  # 3. Extract crisp opening-frame WebP poster (frame_0000) scaled neatly to 1280x720 for instant mobile paint
   ffmpeg -y -hide_banner -loglevel error \
     -i "$FRAMES_DIR/frame_0000.png" \
-    -c:v libwebp -quality 82 \
+    -vf "scale=1280:720" \
+    -c:v libwebp -quality 84 \
     "$TMP_POSTER"
 
   # 4. Verify encoded outputs BEFORE committing and BEFORE deleting raw PNGs
