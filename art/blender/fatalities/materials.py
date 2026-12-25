@@ -447,11 +447,13 @@ def make_blood_pool_material(
     mode: str = "blood",
 ) -> bpy.types.Material:
     """
-    Round 4B Pure 1930s Cuphead-Noir Irregular Splat Pool (ZERO concentric oval rug!):
-    - Strongly asymmetric multi-lobe silhouette via domain-warped UV + directional stretch + satellite drops.
-    - Supports 3 boss-accurate modes:
-      * "blood": rich venous/arterial crimson + crisp black ink outline + organic glossy streak.
-      * "broth": Charlie's boiling spiced crab-broth spill (rich orange-crimson broth + foam rim, NO blood rug!).
+    Round 4C Pure 1930s Cuphead-Noir Organic Ink Splatter Pool (ZERO stamped oval rug!):
+    - Multi-lobe asymmetric splatter union (3 offset warped lobes + radial splash fingers + satellite drops)
+      so EVERY pool looks hand-inked and organic rather than a circular/oval floor rug!
+    - Supports 4 boss-accurate modes:
+      * "blood": rich venous/arterial crimson + bold black ink perimeter + wet streak sheen.
+      * "smear": Bessie's elongated bowling-lane crimson roll smear trail!
+      * "broth": Charlie's boiling spiced crab-broth spill (orange-crimson + foam rim).
       * "scorch": Ivy's blackened charred soot electrocution halo (NO red blood lake!).
     """
     if name in bpy.data.materials:
@@ -467,22 +469,16 @@ def make_blood_pool_material(
     out = nodes.new("ShaderNodeOutputMaterial")
     tc = nodes.new("ShaderNodeTexCoord")
 
-    # Asymmetric non-circular UV offset & stretch (completely kills oval "rug" stamp!)
-    sub = nodes.new("ShaderNodeVectorMath")
-    sub.operation = "SUBTRACT"
-    sub.inputs[1].default_value = (0.5, 0.5, 0.0)
-    links.new(tc.outputs["UV"], sub.inputs[0])
-
-    # Domain warp: perturb UV by low-frequency noise BEFORE measuring distance -> truly organic splat fingers!
+    # Domain warp UV with two noise octaves for genuine ragged 1930s ink-splatter fingers!
     uv_off = nodes.new("ShaderNodeVectorMath")
     uv_off.operation = "ADD"
     uv_off.inputs[1].default_value = (seed_offset * 0.43, seed_offset * 0.71, 0.0)
     links.new(tc.outputs["UV"], uv_off.inputs[0])
 
     warp_n = nodes.new("ShaderNodeTexNoise")
-    warp_n.inputs["Scale"].default_value = 3.6
-    warp_n.inputs["Detail"].default_value = 3.2
-    warp_n.inputs["Roughness"].default_value = 0.58
+    warp_n.inputs["Scale"].default_value = 4.2
+    warp_n.inputs["Detail"].default_value = 3.8
+    warp_n.inputs["Roughness"].default_value = 0.62
     links.new(uv_off.outputs["Vector"], warp_n.inputs["Vector"])
 
     warp_c = nodes.new("ShaderNodeVectorMath")
@@ -492,44 +488,71 @@ def make_blood_pool_material(
 
     warp_s = nodes.new("ShaderNodeVectorMath")
     warp_s.operation = "SCALE"
-    warp_s.inputs["Scale"].default_value = 0.22
+    warp_s.inputs["Scale"].default_value = 0.34
     links.new(warp_c.outputs["Vector"], warp_s.inputs[0])
 
-    warped_sub = nodes.new("ShaderNodeVectorMath")
-    warped_sub.operation = "ADD"
-    links.new(sub.outputs["Vector"], warped_sub.inputs[0])
-    links.new(warp_s.outputs["Vector"], warped_sub.inputs[1])
+    def _lobe_dist(cx: float, cy: float, sx: float, sy: float):
+        sub = nodes.new("ShaderNodeVectorMath")
+        sub.operation = "SUBTRACT"
+        sub.inputs[1].default_value = (cx, cy, 0.0)
+        links.new(tc.outputs["UV"], sub.inputs[0])
 
-    # Slight anisotropic squeeze so puddle elongates naturally along spill direction
-    aniso = nodes.new("ShaderNodeVectorMath")
-    aniso.operation = "MULTIPLY"
-    aniso.inputs[1].default_value = (0.88, 1.18, 0.0)
-    links.new(warped_sub.outputs["Vector"], aniso.inputs[0])
+        wsub = nodes.new("ShaderNodeVectorMath")
+        wsub.operation = "ADD"
+        links.new(sub.outputs["Vector"], wsub.inputs[0])
+        links.new(warp_s.outputs["Vector"], wsub.inputs[1])
 
-    length = nodes.new("ShaderNodeVectorMath")
-    length.operation = "LENGTH"
-    links.new(aniso.outputs["Vector"], length.inputs[0])
+        an = nodes.new("ShaderNodeVectorMath")
+        an.operation = "MULTIPLY"
+        an.inputs[1].default_value = (sx, sy, 0.0)
+        links.new(wsub.outputs["Vector"], an.inputs[0])
+
+        ln = nodes.new("ShaderNodeVectorMath")
+        ln.operation = "LENGTH"
+        links.new(an.outputs["Vector"], ln.inputs[0])
+        return ln.outputs["Value"]
+
+    if mode == "smear":
+        # Bessie: elongated diagonal bowling-lane crimson smear trail + impact puddle!
+        d1 = _lobe_dist(0.50, 0.50, 1.35, 0.55)
+        d2 = _lobe_dist(0.42, 0.34, 1.70, 0.72)
+        d3 = _lobe_dist(0.58, 0.63, 1.45, 0.95)
+    else:
+        # 3 distinct asymmetric overlapping lobes -> organic hand-inked splat silhouette (ZERO oval rug!)
+        d1 = _lobe_dist(0.50, 0.50, 1.15, 0.88)
+        d2 = _lobe_dist(0.61, 0.43, 1.45, 1.15)
+        d3 = _lobe_dist(0.40, 0.57, 1.32, 1.55)
+
+    m12 = nodes.new("ShaderNodeMath")
+    m12.operation = "MINIMUM"
+    links.new(d1, m12.inputs[0])
+    links.new(d2, m12.inputs[1])
+
+    length_out = nodes.new("ShaderNodeMath")
+    length_out.operation = "MINIMUM"
+    links.new(m12.outputs["Value"], length_out.inputs[0])
+    links.new(d3, length_out.inputs[1])
 
     # Fine ragged ink-edge noise
     noise = nodes.new("ShaderNodeTexNoise")
-    noise.inputs["Scale"].default_value = 4.4
-    noise.inputs["Detail"].default_value = 3.0
-    noise.inputs["Roughness"].default_value = 0.55
+    noise.inputs["Scale"].default_value = 5.6
+    noise.inputs["Detail"].default_value = 3.5
+    noise.inputs["Roughness"].default_value = 0.60
     links.new(uv_off.outputs["Vector"], noise.inputs["Vector"])
 
     # Discrete Voronoi satellite splatter droplets hugging the puddle perimeter
     vor = nodes.new("ShaderNodeTexVoronoi")
-    vor.inputs["Scale"].default_value = 12.5
+    vor.inputs["Scale"].default_value = 14.0
     links.new(uv_off.outputs["Vector"], vor.inputs["Vector"])
 
     mul_n = nodes.new("ShaderNodeMath")
     mul_n.operation = "MULTIPLY"
-    mul_n.inputs[1].default_value = 0.16
+    mul_n.inputs[1].default_value = 0.19
     links.new(noise.outputs["Fac"], mul_n.inputs[0])
 
     eff_r = nodes.new("ShaderNodeMath")
     eff_r.operation = "ADD"
-    links.new(length.outputs["Value"], eff_r.inputs[0])
+    links.new(length_out.outputs["Value"], eff_r.inputs[0])
     links.new(mul_n.outputs["Value"], eff_r.inputs[1])
 
     # Animated PoolRadius Value node (0.001 -> 0.34)
@@ -647,7 +670,7 @@ def make_blood_pool_material(
 
         mix_cresc = nodes.new("ShaderNodeMix")
         mix_cresc.data_type = "RGBA"
-        mix_cresc.inputs["B"].default_value = (0.34, 0.020, 0.028, 1.0) if mode == "blood" else (0.76, 0.36, 0.14, 1.0)
+        mix_cresc.inputs["B"].default_value = (0.34, 0.020, 0.028, 1.0) if mode in ("blood", "smear") else (0.76, 0.36, 0.14, 1.0)
         links.new(sheen_mask.outputs["Value"], mix_cresc.inputs["Factor"])
         links.new(col_ramp.outputs["Color"], mix_cresc.inputs["A"])
         final_base = mix_cresc.outputs["Result"]
@@ -1081,37 +1104,47 @@ def setup_compositor(scene: bpy.types.Scene, boss_id: str) -> None:
     vig_mix = ng.nodes.new("ShaderNodeMix")
     vig_mix.data_type = "RGBA"
     vig_mix.blend_type = "MULTIPLY"
-    vig_mix.inputs["Factor"].default_value = 0.22
+    vig_mix.inputs["Factor"].default_value = 0.26
     vig_mix.location = (280, 0)
 
-    # AUTHENTIC 1930s ANIMATED CELLULOID FILM GRAIN (~2.5% soft-light 4D noise -> kills dark banding!)
+    # AUTHENTIC 1930s ANIMATED CELLULOID FILM GRAIN (on-2s vintage stock grain -> keyframed in build_fatality.py!)
     grain = ng.nodes.new("ShaderNodeTexNoise")
+    grain.name = "FilmGrainNoise"
     grain.location = (260, -260)
     grain.noise_dimensions = "4D"
-    grain.inputs["Scale"].default_value = 420.0
-    grain.inputs["Detail"].default_value = 1.0
-    grain.inputs["Roughness"].default_value = 0.5
-    drv = grain.inputs["W"].driver_add("default_value").driver
-    drv.expression = "frame * 0.37"
+    grain.inputs["Scale"].default_value = 540.0
+    grain.inputs["Detail"].default_value = 1.4
+    grain.inputs["Roughness"].default_value = 0.55
+    grain.inputs["W"].default_value = 0.0
 
     grain_mix = ng.nodes.new("ShaderNodeMix")
     grain_mix.data_type = "RGBA"
     grain_mix.blend_type = "SOFT_LIGHT"
-    grain_mix.inputs["Factor"].default_value = 0.055
-    grain_mix.location = (480, 0)
+    grain_mix.inputs["Factor"].default_value = 0.115
+    grain_mix.location = (440, 0)
 
-    # CLASSIC 1930s FLEISCHER / CUPHEAD CIRCULAR IRIS-OUT ON FINAL 10 FRAMES (fr=186..195)!
+    # CRISP 1-FRAME WHITE/CREAM GRAPHIC IMPACT FLASH (WCAG-safe: max 2 beats per 1s window!)
+    flash_mix = ng.nodes.new("ShaderNodeMix")
+    flash_mix.name = "ImpactFlashMix"
+    flash_mix.data_type = "RGBA"
+    flash_mix.blend_type = "MIX"
+    flash_mix.inputs["Factor"].default_value = 0.0
+    flash_mix.inputs["B"].default_value = (1.0, 0.99, 0.94, 1.0)
+    flash_mix.location = (580, 0)
+
+    # CLASSIC 1930s FLEISCHER / CUPHEAD CIRCULAR IRIS-OUT ON FINAL 7 FRAMES (fr=189..195, ZERO side-matte bars!)
     iris = ng.nodes.new("CompositorNodeEllipseMask")
     iris.name = "IrisOutMask"
-    iris.location = (460, -280)
-    iris.inputs["Size"].default_value = (1.60, 2.85)  # Wide open (>16:9 diagonal) until fr=186!
-    iris.inputs["Position"].default_value = (0.52, 0.50)
+    iris.location = (560, -280)
+    iris.inputs["Size"].default_value = (0.58, 1.03)
+    iris.inputs["Position"].default_value = (0.50, 0.50)
 
     iris_mix = ng.nodes.new("ShaderNodeMix")
+    iris_mix.name = "IrisOutMix"
     iris_mix.data_type = "RGBA"
     iris_mix.blend_type = "MULTIPLY"
-    iris_mix.inputs["Factor"].default_value = 1.0
-    iris_mix.location = (660, 0)
+    iris_mix.inputs["Factor"].default_value = 0.0
+    iris_mix.location = (740, 0)
 
     ng.links.new(rl.outputs["Image"], glare.inputs["Image"])
     ng.links.new(glare.outputs["Image"], cb.inputs["Image"])
@@ -1120,9 +1153,10 @@ def setup_compositor(scene: bpy.types.Scene, boss_id: str) -> None:
     ng.links.new(blur.outputs["Image"], vig_mix.inputs["B"])
     ng.links.new(vig_mix.outputs["Result"], grain_mix.inputs["A"])
     ng.links.new(grain.outputs["Factor"], grain_mix.inputs["B"])
-    ng.links.new(grain_mix.outputs["Result"], iris_mix.inputs["A"])
+    ng.links.new(grain_mix.outputs["Result"], flash_mix.inputs["A"])
+    ng.links.new(flash_mix.outputs["Result"], iris_mix.inputs["A"])
     ng.links.new(iris.outputs["Mask"], iris_mix.inputs["B"])
 
     out = ng.nodes.new("NodeGroupOutput")
-    out.location = (860, 0)
+    out.location = (940, 0)
     ng.links.new(iris_mix.outputs["Result"], out.inputs["Image"])

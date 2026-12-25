@@ -629,14 +629,19 @@ def build_weapon(
         v_proj.location = (0.0, 0.0, -5.0)
         v_proj.scale = (0.001, 0.001, 0.001)
         extra_w["weapon_proj"] = v_proj
-        # Gleaming brass FRONT-DOOR KEY (pops out of Bessie's mouth on Chelsea Smile & Sonny flips it in Shot 6!)
+        # Gleaming brass FRONT-DOOR KEY (pops out of Bessie's mouth with bright glint star & Sonny flips/pockets it!)
         door_key = create_empty("Prop_FrontDoorKey", loc=(0.0, 0.0, -5.0))
-        create_rubber_hose_tube("Key_Bow", [(-0.07, 0, 0), (0, 0, 0.07), (0.07, 0, 0), (0, 0, -0.07), (-0.07, 0, 0)], radii=0.018, mat=mat_brass, outline=0.006, parent=door_key, cap_round=False)
-        create_loft_mesh("Key_Shaft", [(0.06, 0.016, 0.016, 0, 0), (0.28, 0.014, 0.014, 0, 0)], segments=12, mat=mat_brass, subsurf=0, outline=0.006, rot=(0, math.pi / 2, 0), parent=door_key)
-        for kx in (0.20, 0.26):
-            create_loft_mesh(f"Key_Tooth_{kx}", [(0.0, 0.012, 0.012, 0, 0), (0.065, 0.010, 0.010, 0, 0)], segments=8, mat=mat_brass, subsurf=0, outline=0.004, loc=(kx, 0, -0.065), parent=door_key)
+        create_rubber_hose_tube("Key_Bow", [(-0.08, 0, 0), (0, 0, 0.08), (0.08, 0, 0), (0, 0, -0.08), (-0.08, 0, 0)], radii=0.022, mat=mat_brass, outline=0.007, parent=door_key, cap_round=False)
+        create_loft_mesh("Key_Shaft", [(0.07, 0.018, 0.018, 0, 0), (0.32, 0.016, 0.016, 0, 0)], segments=12, mat=mat_brass, subsurf=0, outline=0.007, rot=(0, math.pi / 2, 0), parent=door_key)
+        for kx in (0.22, 0.29):
+            create_loft_mesh(f"Key_Tooth_{kx}", [(0.0, 0.014, 0.014, 0, 0), (0.075, 0.012, 0.012, 0, 0)], segments=8, mat=mat_brass, subsurf=0, outline=0.005, loc=(kx, 0, -0.075), parent=door_key)
+        key_glint = create_empty("Prop_KeyGlint", loc=(0.14, -0.04, 0.04), parent=door_key)
+        for rot_z in (0.0, math.pi / 2):
+            create_sculpted_sphere(f"KeyGlintRay_{rot_z:.1f}", radius=0.016, scale=(8.0, 0.5, 0.5), mat=mat_glint, subsurf=0, outline=0.0, rot=(0, rot_z, 0), parent=key_glint, ink_target=False)
+        key_glint.scale = (0.001, 0.001, 0.001)
         door_key.scale = (0.001, 0.001, 0.001)
         extra_w["door_key"] = door_key
+        extra_w["key_glint"] = key_glint
         glint.location = (0.14, -0.06, 0.44)
 
     elif boss_id == "harry":
@@ -759,13 +764,18 @@ def build_boss(boss_id: str, tex_dir: str, rim_rgb: tuple[float, float, float]) 
     jaw = create_empty(f"Boss_{boss_id}_Jaw", loc=(0.0, -0.14, -0.02), parent=head)
 
     def _add_x_eyes(el_loc: tuple[float, float, float], er_loc: tuple[float, float, float], r_eye: float) -> bpy.types.Object:
-        """Bold proud 1930s cartoon dead X-eyes overlay (positioned clearly in front of sclera & lids so NEVER occluded!)."""
+        """HUGE bold 1930s cartoon dead X-eyes overlay on crisp cream sclera disc (100% readable from across the room!)."""
         x_root = create_empty(f"Boss_{boss_id}_XEyes", parent=head)
         for sn, (ex, ey, ez) in (("L", el_loc), ("R", er_loc)):
+            create_sculpted_sphere(
+                f"Boss_{boss_id}_XBg_{sn}", radius=r_eye * 0.96, scale=(0.94, 0.36, 1.18),
+                mat=mat_sclera, subsurf=0, outline=0.007, loc=(ex, ey - r_eye * 0.72, ez),
+                parent=x_root, ink_target=True
+            )
             for ri, rot_y in enumerate((0.78, -0.78)):
                 create_sculpted_sphere(
-                    f"Boss_{boss_id}_XBar_{sn}_{ri}", radius=r_eye * 0.24, scale=(1.0, 0.5, 4.6),
-                    mat=mat_ink, subsurf=0, outline=0.0, loc=(ex, ey - r_eye * 0.78, ez),
+                    f"Boss_{boss_id}_XBar_{sn}_{ri}", radius=r_eye * 0.28, scale=(1.05, 0.55, 4.9),
+                    mat=mat_ink, subsurf=0, outline=0.0, loc=(ex, ey - r_eye * 1.12, ez),
                     rot=(0.0, rot_y, 0.0), parent=x_root, ink_target=False
                 )
         x_root.scale = (0.001, 0.001, 0.001)
@@ -1011,9 +1021,13 @@ def build_boss(boss_id: str, tex_dir: str, rim_rgb: tuple[float, float, float]) 
 
         hip_l, knee_l, foot_l = _make_jointed_leg("Desi", "L", (-0.16, 0, 0.04), 0.36, 0.36, (0.050, 0.040, 0.036), mat_beak, pelvis)
         hip_r, knee_r, foot_r = _make_jointed_leg("Desi", "R", (0.16, 0, 0.04), 0.36, 0.36, (0.050, 0.040, 0.036), mat_beak, pelvis)
-        # Prominent rooster leg spurs (GDD.md:183, desi-turnaround.jpeg!)
+        # Prominent curved sharp rooster LEG SPURS jutting clearly off both yellow shins (GDD.md:183!)
         for sn, kn in (("L", knee_l), ("R", knee_r)):
-            create_loft_mesh(f"Desi_Spur_{sn}", [(0.0, 0.022, 0.018, 0, 0), (0.11, 0.005, 0.005, 0, 0)], segments=8, mat=mat_beak, subsurf=0, outline=0.005, loc=(0.0, 0.04, -0.22), rot=(-1.25, 0, 0), parent=kn)
+            create_loft_mesh(
+                f"Desi_Spur_{sn}",
+                [(0.0, 0.032, 0.026, 0, 0), (0.08, 0.022, 0.018, 0, 0.02), (0.19, 0.007, 0.007, 0, 0.05)],
+                segments=10, mat=mat_beak, subsurf=0, outline=0.0075, loc=(0.0, 0.03, -0.18), rot=(-1.18, 0, 0), parent=kn
+            )
         foot_slippers = []
         for sn, ft in (("L", foot_l), ("R", foot_r)):
             sl_root = create_empty(f"Desi_FootSlipper_{sn}", parent=ft)
@@ -1044,14 +1058,13 @@ def build_boss(boss_id: str, tex_dir: str, rim_rgb: tuple[float, float, float]) 
         for sx in (-0.08, 0.08):
             create_rubber_hose_tube(f"Desi_SashEnd_{sx}", [(sx, -0.26, 0.34), (sx * 1.5, -0.30, 0.12), (sx * 1.8, -0.31, -0.10)], radii=[0.036, 0.044, 0.032], mat=mat_gold, outline=0.007, parent=torso)
 
-        # Dramatic fan of 7 sweeping gold-to-rust rooster tail plumes!
-        for ti in range(7):
-            offset = (ti - 3.0) * 0.065
-            tz = 0.28 - abs(ti - 3) * 0.05
+        # Graceful sweeping curved rooster tail plumes anchored low at tailbone (curves smoothly back/down — ZERO stegosaurus back spikes!)
+        for ti in range(5):
+            offset = (ti - 2.0) * 0.068
             create_rubber_hose_tube(
                 f"Desi_TailPlume_{ti}",
-                [(0, 0.24, tz), (offset * 1.4, 0.64, tz + 0.32), (offset * 2.2, 0.98, tz - 0.16)],
-                radii=[0.042, 0.090, 0.014], mat=mat_tail, outline=0.0085, parent=torso
+                [(offset * 0.5, 0.25, 0.06), (offset * 1.2, 0.62, 0.16 - abs(ti - 2) * 0.04), (offset * 1.8, 0.96, -0.22 - abs(ti - 2) * 0.05)],
+                radii=[0.038, 0.072, 0.014], mat=mat_tail, outline=0.0085, parent=torso
             )
 
         arm_l, forearm_l, wrist_l = _make_jointed_arm("Desi", "L", (-0.34, 0, 0.34), 0.30, 0.30, (0.095, 0.085, 0.075), mat_robe_plain, mat_robe_plain, upper_chest)
@@ -1060,19 +1073,23 @@ def build_boss(boss_id: str, tex_dir: str, rim_rgb: tuple[float, float, float]) 
             create_loft_mesh(f"Desi_Cuff_{sn}", [(0.02, 0.084, 0.084, 0, 0), (0.09, 0.086, 0.086, 0, 0)], segments=16, mat=mat_gold, subsurf=0, outline=0.006, parent=wr)
             create_sculpted_sphere(f"Desi_Hand_{sn}", radius=0.088, scale=(0.95, 0.80, 1.2), mat=mat_plumage, loc=(0, 0, -0.05), parent=wr)
 
-        # Rooster hackle feather ruff + shawl collar flaps + sculpted head + tall 4-lobe red comb + dark plumage lids (ZERO red bug-eyeballs!)
+        # Sleek flat-lying emerald hackle collar + sculpted head + tall 4-lobe red comb + BOLD curled black beak mustache!
         head.location = (0.0, -0.02, 0.54)
         for hi in range(6):
             ha = (hi / 6.0) * math.tau
-            create_loft_mesh(f"Desi_Hackle_{hi}", [(0, 0.042, 0.024, 0, 0), (0.16, 0.008, 0.008, 0, 0)], segments=8, mat=mat_plumage, loc=(math.cos(ha) * 0.14, math.sin(ha) * 0.12, -0.06), rot=(math.pi - 0.35, 0, ha), parent=head)
+            create_loft_mesh(f"Desi_Hackle_{hi}", [(0, 0.036, 0.020, 0, 0), (0.12, 0.010, 0.010, 0, 0)], segments=8, mat=mat_plumage, loc=(math.cos(ha) * 0.13, math.sin(ha) * 0.11, -0.08), rot=(math.pi - 0.12, 0, ha), parent=head)
         create_loft_mesh("Desi_NeckHead", [(-0.10, 0.145, 0.145, 0, 0), (0.12, 0.16, 0.17, 0, -0.02), (0.29, 0.145, 0.155, 0, -0.02)], segments=22, mat=mat_plumage, subsurf=2, outline=0.009, parent=head)
         for ci, (cy, cz, cr) in enumerate([(-0.09, 0.40, 0.082), (0.02, 0.46, 0.092), (0.13, 0.43, 0.082), (0.22, 0.35, 0.070)]):
             create_sculpted_sphere(f"Desi_Comb_{ci}", radius=cr, scale=(0.45, 0.96, 1.35), mat=mat_comb, loc=(0, cy, cz), parent=head)
         create_sculpted_sphere("Desi_Wattle", radius=0.072, scale=(0.76, 0.72, 1.40), mat=mat_comb, loc=(0, -0.17, 0.02), parent=head)
         create_loft_mesh("Desi_UpperBeak", [(0, 0.080, 0.068, 0, 0), (0.28, 0.012, 0.012, 0, -0.035)], segments=14, mat=mat_beak, rot=(math.pi / 2 + 0.18, 0, 0), loc=(0, -0.14, 0.18), parent=head)
-        # Thin curled black Latin-machismo mustache along beak (GDD.md:197, desi-turnaround.jpeg!)
+        # BOLD curled black Latin-machismo mustache sweeping unmistakably across Desi's beak (GDD.md:197, desi-turnaround.jpeg!)
         for mx in (-1.0, 1.0):
-            create_rubber_hose_tube(f"Desi_BeakStache_{mx}", [(mx * 0.05, -0.20, 0.16), (mx * 0.12, -0.23, 0.15), (mx * 0.17, -0.21, 0.18)], radii=[0.012, 0.010, 0.004], mat=mat_ink, outline=0.0, parent=head, ink_target=False)
+            create_rubber_hose_tube(
+                f"Desi_BeakStache_{mx}",
+                [(mx * 0.03, -0.22, 0.165), (mx * 0.13, -0.25, 0.155), (mx * 0.23, -0.22, 0.175), (mx * 0.27, -0.19, 0.22)],
+                radii=[0.022, 0.019, 0.013, 0.006], mat=mat_ink, outline=0.0, parent=head, ink_target=False
+            )
         jaw.location = (0.0, -0.14, 0.13)
         create_loft_mesh("Desi_LowerBeak", [(0, 0.058, 0.046, 0, 0), (0.22, 0.010, 0.010, 0, 0.02)], segments=12, mat=mat_beak, rot=(math.pi / 2 - 0.15, 0, 0), parent=jaw)
         eye_l = create_cartoon_eye("Desi_EyeL", mat_sclera, mat_pupil, mat_plumage, radius=0.070, lid_droop=0.10, loc=(-0.10, -0.14, 0.23), parent=head)
@@ -1158,8 +1175,8 @@ def build_boss(boss_id: str, tex_dir: str, rim_rgb: tuple[float, float, float]) 
         extra["impale_collar"] = impale_collar
 
     elif boss_id == "bessie":
-        # Warm-white/gold rim separating sleek black cat + purple dress cleanly from purple ballroom!
-        mat_cat = make_toon_material("Bessie_Fur", "#2a253a", rim_tint=(1.0, 0.92, 0.78), rim_strength=1.22, shadow_tint=(0.24, 0.18, 0.36))
+        # Strong warm-white/champagne rim separating sleek black cat + purple dress cleanly from plum ballroom floor!
+        mat_cat = make_toon_material("Bessie_Fur", "#2e2840", rim_tint=(1.0, 0.96, 0.86), rim_strength=1.52, shadow_tint=(0.28, 0.22, 0.40))
         mat_ear_in = make_toon_material("Bessie_EarIn", "#6e568c")
         mat_dress_top = make_toon_material("Bessie_DressTopMat", tex_path=_tex(tex_dir, "bessie_dress.png"), spec_step=0.0, rim_tint=(1.0, 0.90, 0.80), rim_strength=0.90, splatter_group="boss_blood")
         mat_dress_skirt = make_toon_material("Bessie_DressSkirtMat", tex_path=_tex(tex_dir, "bessie_dress_plain.png"), spec_step=0.0, rim_tint=(1.0, 0.90, 0.80), rim_strength=0.90, splatter_group="boss_blood")
@@ -1193,18 +1210,26 @@ def build_boss(boss_id: str, tex_dir: str, rim_rgb: tuple[float, float, float]) 
         for hx in (-0.27, 0.27):
             create_sculpted_sphere(f"Bessie_HPEar_{hx}", radius=0.10, scale=(0.48, 1.05, 1.15), mat=mat_hp, loc=(hx, 0, 0.15), parent=hp_root)
         extra["headphones"] = hp_root
+        # Detached headphones thrown onto the floor during crash (so they NEVER confuse with the vinyl LP!)
+        hp_floor = create_empty("Bessie_HeadphonesFloor", loc=(1.10, 2.20, -5.0))
+        create_rubber_hose_tube("Bessie_HPBandF", [(-0.26, 0, 0.14), (-0.18, 0, 0.36), (0.0, 0, 0.42), (0.18, 0, 0.36), (0.26, 0, 0.14)], radii=0.028, mat=mat_hp, outline=0.007, parent=hp_floor)
+        for hx in (-0.26, 0.26):
+            create_sculpted_sphere(f"Bessie_HPEarF_{hx}", radius=0.095, scale=(0.48, 1.05, 1.15), mat=mat_hp, loc=(hx, 0, 0.14), parent=hp_floor)
+        hp_floor.scale = (0.001, 0.001, 0.001)
+        extra["headphones_floor"] = hp_floor
         create_sculpted_sphere("Bessie_Nose", radius=0.028, scale=(1.2, 0.8, 0.8), mat=make_toon_material("Bessie_PinkNose", "#f084a4"), outline=0.004, loc=(0, -0.22, 0.11), parent=head, ink_target=False)
         jaw.location = (0.0, -0.16, 0.03)
         create_sculpted_sphere("Bessie_Mouth", radius=0.055, scale=(1.25, 0.65, 0.55), mat=make_toon_material("Bessie_Lips", "#c84868"), loc=(0, -0.05, 0), parent=jaw)
-        # NOVEL.md:979-986 ("THE CHELSEA SMILE"): Jagged crimson ear-to-ear cheek slash + gaping teeth grin!
-        chelsea = create_empty("Bessie_ChelseaSmile", loc=(0.0, -0.20, 0.05), parent=head)
+        # NOVEL.md:979-986 ("THE CHELSEA SMILE"): Bold, brightly-lit jagged crimson ear-to-ear cheek slash + gaping white teeth grin!
+        mat_chelsea_red = make_emissive_material("Bessie_ChelseaRed", "#dc1626", strength=1.55)
+        chelsea = create_empty("Bessie_ChelseaSmile", loc=(0.0, -0.22, 0.055), parent=head)
         create_rubber_hose_tube(
             "Bessie_ChelseaGash",
-            [(-0.24, 0.06, 0.06), (-0.14, -0.02, 0.01), (0.0, -0.04, -0.02), (0.14, -0.02, 0.01), (0.24, 0.06, 0.06)],
-            radii=[0.018, 0.032, 0.042, 0.032, 0.018], mat=mat_blood, outline=0.007, parent=chelsea
+            [(-0.27, 0.09, 0.08), (-0.16, -0.02, 0.015), (0.0, -0.05, -0.025), (0.16, -0.02, 0.015), (0.27, 0.09, 0.08)],
+            radii=[0.024, 0.044, 0.056, 0.044, 0.024], mat=mat_chelsea_red, outline=0.009, parent=chelsea
         )
-        for ti, tx in enumerate((-0.11, -0.055, 0.0, 0.055, 0.11)):
-            create_sculpted_sphere(f"Bessie_ChelseaTooth_{ti}", radius=0.016, scale=(0.8, 0.5, 1.2), mat=mat_teeth, subsurf=0, outline=0.003, loc=(tx, -0.055 + abs(tx)*0.2, 0.005), parent=chelsea, ink_target=False)
+        for ti, tx in enumerate((-0.14, -0.07, 0.0, 0.07, 0.14)):
+            create_sculpted_sphere(f"Bessie_ChelseaTooth_{ti}", radius=0.020, scale=(0.85, 0.55, 1.35), mat=mat_teeth, subsurf=0, outline=0.004, loc=(tx, -0.078 + abs(tx)*0.22, 0.008), parent=chelsea, ink_target=False)
         chelsea.scale = (0.001, 0.001, 0.001)
         extra["chelsea_smile"] = chelsea
         eye_l = create_cartoon_eye("Bessie_EyeL", mat_yellow_eye, mat_pupil, mat_cat, radius=0.086, lid_droop=0.18, slit_pupil=True, loc=(-0.10, -0.19, 0.17), parent=head)
@@ -1224,8 +1249,10 @@ def build_boss(boss_id: str, tex_dir: str, rim_rgb: tuple[float, float, float]) 
         mat_stache = make_toon_material("Harry_Stache", "#1a161c", rim_tint=(0.90, 0.76, 0.54), rim_strength=0.44)
         mat_leather = make_toon_material("Harry_Leather", "#684226", rim_tint=rim_rgb)
         mat_wrench = make_toon_material("Harry_Wrench", "#cfd8e2", metallic=0.82, cel_blend=0.60, spec_step=0.65)
-        mat_gold_tooth = make_toon_material("Harry_GoldTooth", "#f0bc38", metallic=0.85, cel_blend=0.52, spec_step=0.78)
+        mat_gold_tooth = make_toon_material("Harry_GoldTooth", "#ffd838", metallic=0.86, cel_blend=0.48, spec_step=0.92, emission_strength=0.38)
         mat_slice_meat = make_toon_material("Harry_SliceMeat", tex_path=_tex(tex_dir, "harry_slice_meat.png"), rim_tint=(1.0, 0.65, 0.30), rim_strength=0.42)
+        mat_chip_red = make_toon_material("Harry_ChipRedRim", "#b81826", rim_tint=(1.0, 0.72, 0.35), rim_strength=0.48)
+        mat_scar = make_toon_material("Harry_ScarMat", "#8a1822", rim_strength=0.10)
 
         hip_l, knee_l, foot_l = _make_jointed_leg("Harry", "L", (-0.23, 0, 0.04), 0.36, 0.36, (0.165, 0.145, 0.13), mat_cov_plain, pelvis)
         hip_r, knee_r, foot_r = _make_jointed_leg("Harry", "R", (0.23, 0, 0.04), 0.36, 0.36, (0.165, 0.145, 0.13), mat_cov_plain, pelvis)
@@ -1256,8 +1283,14 @@ def build_boss(boss_id: str, tex_dir: str, rim_rgb: tuple[float, float, float]) 
         create_sculpted_sphere("Harry_Skull", radius=0.29, scale=(1.18, 1.06, 0.96), mat=mat_fur, subsurf=2, outline=0.010, loc=(0, 0, 0.12), parent=head)
         create_sculpted_sphere("Harry_SnoutBridge", radius=0.115, scale=(1.15, 1.15, 0.72), mat=mat_fur, subsurf=1, outline=0.007, loc=(0, -0.26, 0.12), parent=head)
         create_sculpted_sphere("Harry_Nose", radius=0.068, scale=(1.25, 0.85, 0.72), mat=mat_stache, subsurf=1, outline=0.006, loc=(0, -0.37, 0.12), parent=head)
-        # Signature facial SCAR slashing across Harry's left eye & muzzle (GDD.md:295, harry-turnaround.jpeg!)
-        create_rubber_hose_tube("Harry_FaceScar", [(-0.04, -0.28, 0.31), (-0.11, -0.30, 0.18), (-0.17, -0.29, 0.06)], radii=[0.010, 0.014, 0.008], mat=make_toon_material("Harry_ScarMat", "#9e3a3c"), outline=0.004, parent=head)
+        # PROMINENT facial SCAR slashing proudly across Harry's left eye & muzzle (GDD.md:295, harry-turnaround.jpeg!)
+        create_rubber_hose_tube(
+            "Harry_FaceScar",
+            [(-0.03, -0.33, 0.33), (-0.11, -0.36, 0.19), (-0.19, -0.34, 0.05)],
+            radii=[0.016, 0.023, 0.014], mat=mat_scar, outline=0.006, parent=head
+        )
+        for st_i, (sx_s, sy_s, sz_s) in enumerate(((-0.07, -0.355, 0.26), (-0.12, -0.365, 0.18), (-0.16, -0.355, 0.11))):
+            create_sculpted_sphere(f"Harry_ScarStitch_{st_i}", radius=0.011, scale=(2.6, 0.5, 0.65), mat=mat_ink, subsurf=0, outline=0.0, loc=(sx_s, sy_s, sz_s), rot=(0, 0.45, 0), parent=head, ink_target=False)
         for sx in (-0.11, 0.11):
             create_sculpted_sphere(f"Harry_Brow_{sx}", radius=0.032, scale=(2.8, 0.85, 0.85), mat=mat_stache, subsurf=0, outline=0.0, loc=(sx, -0.29, 0.28), rot=(0, -sx * 2.2, 0), parent=head, ink_target=False)
         for sx in (-0.28, 0.28):
@@ -1280,9 +1313,10 @@ def build_boss(boss_id: str, tex_dir: str, rim_rgb: tuple[float, float, float]) 
         extra["cap_floor"] = cap_floor
         jaw.location = (0.0, -0.21, -0.02)
         create_sculpted_sphere("Harry_Underbite", radius=0.140, scale=(1.18, 0.98, 0.56), mat=mat_jowl, loc=(0, -0.08, -0.04), parent=jaw)
-        # Signature GOLD TEETH FILED TO POINTS (NOVEL.md:1067, GDD.md:289!)
-        for tx in (-0.095, -0.032, 0.032, 0.095):
-            create_loft_mesh(f"Harry_GoldTusk_{tx}", [(0, 0.026, 0.026, 0, 0), (0.102 if abs(tx) > 0.05 else 0.068, 0.006, 0.006, 0, 0)], segments=10, mat=mat_gold_tooth, loc=(tx, -0.15, 0.0), parent=jaw)
+        # PROMINENT POINTED GOLD TEETH protruding unmistakably over bulldog underbite (NOVEL.md:1067, GDD.md:289!)
+        for tx in (-0.105, -0.036, 0.036, 0.105):
+            h_tooth = 0.145 if abs(tx) > 0.06 else 0.095
+            create_loft_mesh(f"Harry_GoldTusk_{tx}", [(0, 0.032, 0.032, 0, 0), (h_tooth, 0.006, 0.006, 0, 0)], segments=10, mat=mat_gold_tooth, outline=0.006, loc=(tx, -0.175, 0.01), parent=jaw)
         eye_l = create_cartoon_eye("Harry_EyeL", mat_sclera, mat_pupil, mat_fur, radius=0.075, lid_droop=0.18, loc=(-0.105, -0.26, 0.21), parent=head)
         eye_r = create_cartoon_eye("Harry_EyeR", mat_sclera, mat_pupil, mat_fur, radius=0.075, lid_droop=0.18, loc=(0.105, -0.26, 0.21), parent=head)
         extra["x_eyes"] = _add_x_eyes((-0.105, -0.26, 0.21), (0.105, -0.26, 0.21), 0.075)
@@ -1291,45 +1325,66 @@ def build_boss(boss_id: str, tex_dir: str, rim_rgb: tuple[float, float, float]) 
         hook_wound.scale = (0.001, 0.001, 0.001)
         extra["hook_wound"] = hook_wound
 
-        # Glowing white-gold anime/MK HORIZONTAL SLICE LINES flashing right before the delayed split!
-        slice_lines = create_empty("Harry_SliceLines", loc=(1.28, -0.35, 0.95))
-        mat_sline = make_emissive_material("Mat_SliceLineFlash", "#fffbe0", strength=5.2)
-        for si, sz in enumerate((-0.24, 0.02, 0.28, 0.54)):
-            create_sculpted_sphere(f"Harry_SliceLine_{si}", radius=0.024, scale=(28.0, 0.5, 0.7), mat=mat_sline, subsurf=0, outline=0.0, loc=(0, 0, sz), rot=(0, (si - 1.5) * 0.04, 0), parent=slice_lines, ink_target=False)
+        # BLOODY CURVED FORGED-STEEL TOW-HOOK TIP BURSTING OUT HARRY'S BACK/SPINE (for Reverse-Angle Shot 4A-Rev!)
+        back_exit_hook = create_empty("Harry_BackExitHook", loc=(0.0, 0.36, 0.66), parent=torso)
+        create_rubber_hose_tube(
+            "Harry_BackHookTip",
+            [(0.0, -0.08, 0.0), (0.0, 0.24, 0.04), (0.04, 0.44, 0.22), (0.02, 0.40, 0.42), (-0.02, 0.28, 0.46)],
+            radii=[0.062, 0.056, 0.044, 0.028, 0.010], mat=mat_wrench, outline=0.010, parent=back_exit_hook
+        )
+        create_rubber_hose_tube(
+            "Harry_BackHookBlood",
+            [(0.0, 0.22, 0.04), (0.04, 0.44, 0.22), (0.02, 0.41, 0.40)],
+            radii=[0.048, 0.038, 0.016], mat=mat_blood, outline=0.007, parent=back_exit_hook
+        )
+        create_sculpted_sphere("Harry_BackExitWound", radius=0.14, scale=(1.15, 0.25, 1.15), mat=mat_blood, subsurf=0, outline=0.008, loc=(0.0, 0.04, 0.0), parent=back_exit_hook)
+        back_exit_hook.scale = (0.001, 0.001, 0.001)
+        extra["back_exit_hook"] = back_exit_hook
+
+        # Glowing white-gold anime/MK HORIZONTAL SLICE LINES (10 thin cuts matching the 10 poker-chip discs!)
+        slice_lines = create_empty("Harry_SliceLines", loc=(1.28, -0.38, 0.95))
+        mat_sline = make_emissive_material("Mat_SliceLineFlash", "#fffbe0", strength=5.4)
+        for si in range(10):
+            sz = -0.36 + si * 0.115
+            create_sculpted_sphere(f"Harry_SliceLine_{si}", radius=0.016, scale=(36.0, 0.4, 0.55), mat=mat_sline, subsurf=0, outline=0.0, loc=(0, 0, sz), rot=(0, (si - 4.5) * 0.015, 0), parent=slice_lines, ink_target=False)
         slice_lines.scale = (0.001, 0.001, 0.001)
         extra["slice_lines"] = slice_lines
 
-        # 4 WORLD-SPACE STACKED DELI-MEAT / POKER-CHIP CROSS-SECTION DISCS (NOVEL.md:1155, GDD.md:299!)
-        # Disc 0 = bottom hips/legs, Disc 1 = belly/tool belt, Disc 2 = "HARRY" chest disc, Disc 3 = X-EYED BULLDOG HEAD DISC (slides off top in Shot 6!)
+        # 10 THIN, EVEN BLOODY POKER-CHIP DISCS + X-EYED HEAD TOP CHIP (NOVEL.md:1155, R4B panel 11/11!)
+        # Each chip is dh=0.068m thin with vivid crimson rim, meat/spine cross-section & alternating overalls/belt band!
         slice_discs = []
-        disc_specs = [
-            ("Harry_Disc0_Hips", 0.45, 0.20, mat_cov_plain),
-            ("Harry_Disc1_Belt", 0.50, 0.22, mat_leather),
-            ("Harry_Disc2_Chest", 0.52, 0.24, mat_cov),
-        ]
-        for dname, drad, dh, dmat in disc_specs:
+        for ci in range(10):
+            dname = f"Harry_Chip_{ci:02d}"
+            drad = 0.46 + (0.04 if 4 <= ci <= 7 else 0.0)
+            dh = 0.068
+            dmat = mat_leather if ci in (3, 4) else (mat_cov if ci == 7 else mat_cov_plain)
             d_root = create_empty(dname, loc=(1.35, 0.10, -5.0))
-            create_loft_mesh(f"{dname}_Ring", [(0.0, drad, drad * 0.86, 0, 0), (dh, drad, drad * 0.86, 0, 0)], segments=24, mat=dmat, cap_top=False, subsurf=0, outline=0.009, parent=d_root)
+            # Thin outer overalls/belt cylinder + bold crimson meat edge stripes so EVERY stacked chip reads thin & bloody!
+            create_loft_mesh(f"{dname}_Band", [(0.0, drad, drad * 0.88, 0, 0), (dh * 0.58, drad, drad * 0.88, 0, 0)], segments=24, mat=dmat, cap_top=False, subsurf=0, outline=0.008, parent=d_root)
+            create_loft_mesh(f"{dname}_RedRim", [(dh * 0.55, drad * 0.99, drad * 0.87, 0, 0), (dh, drad * 0.98, drad * 0.86, 0, 0)], segments=24, mat=mat_chip_red, cap_top=False, subsurf=0, outline=0.007, parent=d_root)
             # Crisp red-meat + central white spine vertebra top cross-section!
-            create_sculpted_sphere(f"{dname}_MeatTop", radius=drad * 0.96, scale=(1.0, 0.86, 0.08), mat=mat_slice_meat, subsurf=0, outline=0.007, loc=(0, 0, dh), parent=d_root)
+            create_sculpted_sphere(f"{dname}_MeatTop", radius=drad * 0.96, scale=(1.0, 0.88, 0.032), mat=mat_slice_meat, subsurf=0, outline=0.006, loc=(0, 0, dh), parent=d_root)
             d_root.scale = (0.001, 0.001, 0.001)
             slice_discs.append(d_root)
-        # Disc 3: Harry's severed X-eyed bulldog head disc (sits atop stack, then slides off onto floor in Shot 6 button gag!)
-        head_disc = create_empty("Harry_Disc3_Head", loc=(1.35, 0.10, -5.0))
-        create_sculpted_sphere("HDisc_NeckMeat", radius=0.28, scale=(1.0, 0.9, 0.22), mat=mat_slice_meat, subsurf=0, outline=0.007, loc=(0, 0, 0.03), parent=head_disc)
-        create_sculpted_sphere("HDisc_Skull", radius=0.28, scale=(1.18, 1.06, 0.96), mat=mat_fur, subsurf=2, outline=0.010, loc=(0, 0, 0.26), parent=head_disc)
-        create_sculpted_sphere("HDisc_Nose", radius=0.066, scale=(1.25, 0.85, 0.72), mat=mat_stache, subsurf=1, outline=0.006, loc=(0, -0.35, 0.26), parent=head_disc)
-        create_rubber_hose_tube("HDisc_Scar", [(-0.04, -0.27, 0.44), (-0.11, -0.29, 0.31), (-0.17, -0.28, 0.19)], radii=[0.010, 0.014, 0.008], mat=make_toon_material("Harry_ScarMat", "#9e3a3c"), outline=0.004, parent=head_disc)
+        # Chip #10 (top): Harry's severed X-eyed bulldog head disc (prominent scar, gleaming pointed GOLD teeth, lolling tongue!)
+        head_disc = create_empty("Harry_DiscHead", loc=(1.35, 0.10, -5.0))
+        create_sculpted_sphere("HDisc_NeckMeat", radius=0.30, scale=(1.0, 0.9, 0.14), mat=mat_slice_meat, subsurf=0, outline=0.008, loc=(0, 0, 0.02), parent=head_disc)
+        create_sculpted_sphere("HDisc_Skull", radius=0.28, scale=(1.18, 1.06, 0.96), mat=mat_fur, subsurf=2, outline=0.010, loc=(0, 0, 0.25), parent=head_disc)
+        create_sculpted_sphere("HDisc_Nose", radius=0.066, scale=(1.25, 0.85, 0.72), mat=mat_stache, subsurf=1, outline=0.006, loc=(0, -0.35, 0.25), parent=head_disc)
+        create_rubber_hose_tube("HDisc_Scar", [(-0.03, -0.33, 0.44), (-0.11, -0.36, 0.30), (-0.19, -0.34, 0.17)], radii=[0.016, 0.023, 0.014], mat=mat_scar, outline=0.006, parent=head_disc)
+        for st_i, (sx_s, sy_s, sz_s) in enumerate(((-0.07, -0.355, 0.37), (-0.12, -0.365, 0.29), (-0.16, -0.355, 0.22))):
+            create_sculpted_sphere(f"HDisc_ScarStitch_{st_i}", radius=0.011, scale=(2.6, 0.5, 0.65), mat=mat_ink, subsurf=0, outline=0.0, loc=(sx_s, sy_s, sz_s), rot=(0, 0.45, 0), parent=head_disc, ink_target=False)
         for sx in (-0.145, 0.145):
-            create_sculpted_sphere(f"HDisc_Jowl_{sx}", radius=0.128, scale=(1.02, 1.04, 1.12), mat=mat_jowl, loc=(sx, -0.23, 0.15), parent=head_disc)
-            create_rubber_hose_tube(f"HDisc_Stache_{sx}", [(0, -0.33, 0.22), (sx * 1.55, -0.34, 0.17), (sx * 2.55, -0.25, 0.15), (sx * 2.80, -0.22, 0.24)], radii=[0.045, 0.054, 0.036, 0.014], mat=mat_stache, outline=0.008, parent=head_disc)
-            create_sculpted_sphere(f"HDisc_Eye_{sx}", radius=0.072, scale=(0.86, 0.65, 1.18), mat=mat_sclera, subsurf=1, outline=0.007, loc=(sx * 0.72, -0.25, 0.35), parent=head_disc)
+            create_sculpted_sphere(f"HDisc_Jowl_{sx}", radius=0.128, scale=(1.02, 1.04, 1.12), mat=mat_jowl, loc=(sx, -0.23, 0.14), parent=head_disc)
+            create_rubber_hose_tube(f"HDisc_Stache_{sx}", [(0, -0.33, 0.21), (sx * 1.55, -0.34, 0.16), (sx * 2.55, -0.25, 0.14), (sx * 2.80, -0.22, 0.23)], radii=[0.045, 0.054, 0.036, 0.014], mat=mat_stache, outline=0.008, parent=head_disc)
+            create_sculpted_sphere(f"HDisc_Eye_{sx}", radius=0.078, scale=(0.90, 0.65, 1.20), mat=mat_sclera, subsurf=1, outline=0.008, loc=(sx * 0.72, -0.25, 0.34), parent=head_disc)
             for ri, rot_y in enumerate((0.78, -0.78)):
-                create_sculpted_sphere(f"HDisc_X_{sx}_{ri}", radius=0.020, scale=(1.0, 0.5, 4.6), mat=mat_ink, subsurf=0, outline=0.0, loc=(sx * 0.72, -0.33, 0.35), rot=(0.0, rot_y, 0.0), parent=head_disc, ink_target=False)
-        # Lolling red tongue + glinting gold fangs on dead head disc!
-        create_sculpted_sphere("HDisc_Tongue", radius=0.052, scale=(1.0, 1.45, 0.36), mat=make_toon_material("Harry_Tongue", "#cf3848"), subsurf=1, outline=0.006, loc=(0.05, -0.32, 0.11), rot=(0.25, 0, -0.25), parent=head_disc)
-        for tx in (-0.088, 0.088):
-            create_loft_mesh(f"HDisc_GoldTooth_{tx}", [(0, 0.024, 0.024, 0, 0), (0.092, 0.005, 0.005, 0, 0)], segments=8, mat=mat_gold_tooth, loc=(tx, -0.30, 0.12), parent=head_disc)
+                create_sculpted_sphere(f"HDisc_X_{sx}_{ri}", radius=0.024, scale=(1.05, 0.55, 4.9), mat=mat_ink, subsurf=0, outline=0.0, loc=(sx * 0.72, -0.34, 0.34), rot=(0.0, rot_y, 0.0), parent=head_disc, ink_target=False)
+        # Lolling red tongue + prominent gleaming pointed GOLD fangs on dead head!
+        create_sculpted_sphere("HDisc_Tongue", radius=0.052, scale=(1.0, 1.45, 0.36), mat=make_toon_material("Harry_Tongue", "#cf3848"), subsurf=1, outline=0.006, loc=(0.05, -0.32, 0.10), rot=(0.25, 0, -0.25), parent=head_disc)
+        for tx in (-0.10, -0.035, 0.035, 0.10):
+            h_t = 0.135 if abs(tx) > 0.06 else 0.085
+            create_loft_mesh(f"HDisc_GoldTooth_{tx}", [(0, 0.030, 0.030, 0, 0), (h_t, 0.006, 0.006, 0, 0)], segments=8, mat=mat_gold_tooth, outline=0.006, loc=(tx, -0.32, 0.11), parent=head_disc)
         head_disc.scale = (0.001, 0.001, 0.001)
         slice_discs.append(head_disc)
         extra["slice_discs"] = slice_discs  # type: ignore[assignment]

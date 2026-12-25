@@ -147,8 +147,8 @@ def _make_debris_mesh(boss_id: str, mat: bpy.types.Material) -> bpy.types.Mesh:
         # Torn cream/mustard rag & wooden pin splinter
         bmesh.ops.create_cone(bm, cap_ends=True, segments=10, radius1=0.052, radius2=0.018, depth=0.22)
     elif boss_id == "harry":
-        # Chunky metallic gear/bolt + spark streak
-        bmesh.ops.create_cone(bm, cap_ends=True, segments=6, radius1=0.062, radius2=0.062, depth=0.038)
+        # Thin crimson ink-outlined bloody meat-chip gore discs (NEVER grey hex-nuts/rocks!)
+        bmesh.ops.create_cone(bm, cap_ends=True, segments=14, radius1=0.068, radius2=0.068, depth=0.016)
     else:
         # Cracked orange crab chitin plate
         bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.075)
@@ -261,15 +261,18 @@ class GoreSystem:
         # Against Charlie's crimson shell, use extra-deep dark maroon blood so gore pops cleanly!
         mat_blood = make_blood_material("Mat_ArterialBlood", dark=(boss_id == "charlie"))
         mat_blood_dark = make_blood_material("Mat_ArterialDark", dark=True)
-        pool_mode = "scorch" if boss_id == "ivy" else ("broth" if boss_id == "charlie" else "blood")
+        pool_mode = (
+            "scorch" if boss_id == "ivy"
+            else ("broth" if boss_id == "charlie" else ("smear" if boss_id == "bessie" else "blood"))
+        )
         self.mat_pool = make_blood_pool_material(f"Mat_WetBloodPool_{boss_id}", seed_offset=float(seed % 17), mode=pool_mode)
         mat_bone = make_bone_material()
-        # Bessie gets Art Deco turquoise glass shards (smashing through the glass front doors!)
-        deb_color = "#7ce0e8" if boss_id == "bessie" else debris_hex
+        # Bessie gets cool Art Deco turquoise glass shards; Harry gets crimson meat-chip gore (ZERO grey hex nuts!)
+        deb_color = "#8cf0f8" if boss_id == "bessie" else ("#b41826" if boss_id == "harry" else debris_hex)
         mat_debris = make_toon_material(
             f"Mat_Debris_{boss_id}",
             deb_color,
-            spec_step=0.68 if boss_id in ("bertie", "ivy", "harry", "bessie") else 0.0,
+            spec_step=0.72 if boss_id in ("bertie", "ivy", "bessie") else 0.15,
             rim_tint=rim_rgb,
             rim_strength=0.52,
         )
@@ -337,14 +340,15 @@ class GoreSystem:
             link_obj(obj, parent=self.root)
             self.droplets.append(obj)
 
-        # 4. 36 BOLD INK-OUTLINED boss-specific shattering 3D debris pieces (lie FLAT on floor on landing!)
+        # 4. Boss-specific shattering 3D debris (Desi uses controlled 10 rooster feathers instead of confetti storm!)
         deb_mesh = _make_debris_mesh(boss_id, mat_debris)
         self.debris: list[bpy.types.Object] = []
-        for i in range(36):
+        n_debris = 10 if boss_id == "desi" else (24 if boss_id == "harry" else 36)
+        for i in range(n_debris):
             obj = bpy.data.objects.new(f"Gore_Debris_{i:02d}", deb_mesh)
             obj.location = (1.0, 0.0, -5.0)
             obj.scale = (0.001, 0.001, 0.001)
-            apply_ink_outline(obj, 0.0068)
+            apply_ink_outline(obj, 0.0075)
             link_obj(obj, parent=self.root, ink_target=True)
             self.debris.append(obj)
 
@@ -381,10 +385,11 @@ class GoreSystem:
                 cloud_root.scale = (0.001, 0.001, 0.001)
                 self.puffs.append(cloud_root)
 
-        # 5c. Harry & Bessie bright orange metallic sparks!
+        # 5c. Harry metallic grinder sparks; Bessie cool ice-blue glass glints (NO clashing tangerine!); Ivy cyan arcs!
         self.sparks: list[bpy.types.Object] = []
         if boss_id in ("harry", "bessie", "ivy"):
-            mat_spk = make_emissive_material("Mat_MetalSpark", "#ffbe3b" if boss_id != "ivy" else "#8cf8ff", strength=5.0)
+            spk_hex = "#ffbe3b" if boss_id == "harry" else ("#c4f6ff" if boss_id == "bessie" else "#8cf8ff")
+            mat_spk = make_emissive_material("Mat_MetalSpark", spk_hex, strength=5.0)
             for si in range(18):
                 spk = create_sculpted_sphere(
                     f"VFX_Spark_{si}", radius=0.015, scale=(0.6, 0.6, 5.2), mat=mat_spk,
@@ -498,11 +503,12 @@ class GoreSystem:
                 node.outputs[0].default_value = val
                 node.outputs[0].keyframe_insert("default_value", frame=frame)
 
-        # 1. Fixed-quad cel-inked blood pool (capped cleanly inside frame, stops short of Sonny's shoes!)
+        # 1. Fixed-quad organic cel-inked blood puddle (hugs corpse/stack organically, NEVER a giant oval floor rug!)
         self.pool.location = (pool_origin[0], pool_origin[1], 0.005)
         self.pool.keyframe_insert("location", frame=frame)
         if self.pool_rad_node:
-            uv_rad = 0.001 if pool_radius <= 0.02 else min(0.35, 0.05 + pool_radius * 0.135)
+            max_uv = 0.28 if self.boss_id == "bessie" else 0.23
+            uv_rad = 0.001 if pool_radius <= 0.02 else min(max_uv, 0.04 + pool_radius * 0.095)
             self.pool_rad_node.outputs[0].default_value = uv_rad
             self.pool_rad_node.outputs[0].keyframe_insert("default_value", frame=frame)
 

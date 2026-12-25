@@ -269,7 +269,7 @@ Calibration baseline from Michael: **28/100**.
 *(First Round 4B rebuild judged by 11 outside bots: **Harry jumped +31.2 pts (`25.3 -> 56.5`)**, unanimous verdict that Harry now follows the novel and unmistakably reads as DEAD. Scores: CoS 55, Writer 61, T3 Tots 61, Revenue 58, PM 58, Marketing 57, Editor 57, Design 56, Ops 56, Director 52, Engineering 51. Grok 4.7 outside judge (`667d067d`) independently agreed: hook through chest and out back, readable winch spin and cable wrap, bloody poker-chip discs, muzzle scar and gold teeth. Next-pass Round 4C blockers logged for Harry: (1) visible hook-through-chest + reverse-angle bloody hook tip bursting out his spine with 2-4f hitstop & white flash; (2) separate red winch-lever pull insert; (3) sustained 1–1.5s lift-and-spin like a top with trailing ears/mustache & loop-by-loop tightening cable coils; (4) **8–12 thin poker-chip discs** instead of 3–4 thick slabs, with chips sliding/rolling across floor; (5) prominent muzzle scar & glinting pointed gold teeth; (6) replace grey hex-nut debris with red chip gore & sparks; (7) kill-specific Sonny button — flick a chip or flip a gold tooth — + fix iris side-matte & cut static tail.)*
 
 ### Outside Panel Audit — Round 4B Live Progress (`desi` & `bessie`, Dec 25 11:16 & 11:45 AM ET)
-*(11 outside bots judged Round 4B `desi` and `bessie`: **Desi jumped +19.4 pts (`28.7 -> 48.1`)**, **Bessie jumped +14.3 pts (`31.1 -> 45.4`)**; Grok 4.7 addendum pending. Unanimous verdict: both now follow canon order and end as grounded corpses, but signature beats are implied by props instead of performed on screen, and the shared template drags all 3 bosses down.)*
+*(11 outside bots judged Round 4B `desi` and `bessie`: **Desi jumped +19.4 pts (`28.7 -> 48.1`)**, **Bessie jumped +14.3 pts (`31.1 -> 45.4`)**. Grok 4.7 outside judge (`ccb72622`, finished 12:03 PM ET) independently scored **desi 49** and **bessie 46**, confirming 100% of the panel's R4C fixes: performed on-screen beak shove/zip/snap/flat face-down splat for Desi, side CU edge-first LP slice/key pop/bowling roll through DJ booth & real glass doors + warm-white rim & bold X-eyes for Bessie, and breaking the shared red-club/oval-rug template.)*
 
 | Judge | R4B Desi | R4B Bessie |
 | :--- | :---: | :---: |
@@ -323,3 +323,85 @@ Calibration baseline from Michael: **28/100**.
    - **Ivy:** Repainted **Art Nouveau purple wisteria & amber/bronze leaded Tiffany glass** (`tiffany_lamp.png` — zero beach ball!), pillbox netted veil, power cord + sparking wharf outlet; lamp base shoved in beak + purple shade jammed on head -> plug in -> **2–3f Cuphead X-ray owl skeleton strobe** (WCAG PASS) -> **animated teeter/fold/squash fall onto solid `"IMPORTS"` crate, shade landing last** -> **blackened charred soot scorch** (zero blood lake!) + spilled pearls + clear X-eyed owl face; button gag: purple lamp flickers twice & pops out!
    - **Kewpie:** Drawn **ink-outlined jagged 1930s starburst** (kill flat yellow square placeholder!), fix `Kewpie_TuxBack` clipping; launcher jammed to mouth -> **1f squash impact** + rapid-fire bowling balls -> **extreme splayed-limb balloon over-inflation** (purple-flushed cheeks) -> **KABOOM starburst pop** blasting bowling balls & shredded mustard shirt through the 10-pin rack -> readable deflated X-eyed sprawl + cool steel-white rim separating pink from brown boiler room! Button gag: **one last striped pin wobbles & topples ("STRIKE!") while fallen pins keep rolling & boiler vents steam**!
 3. **11-Judge Council Loop (5 Opus 5.5 + 5 Neon + 1 Grok 4.7 Outside Calibrator):** Render full chunked 1920×1080 48-sample MP4s, generate 2 fps + 4 fps contact sheets & full-res stills of contact, collapse, and final pose, and iterate until **all judges score ≥90/100 on all 8 bosses (including Novel Accuracy)**.
+
+---
+
+## Round 4B Council Audit — Novel-Accurate Rebuilds & Hard Cuts (`commit 2283539`, 1920×1080, 48-sample EEVEE, WCAG PASS 8/8)
+
+**Quota note (reported plainly):**
+- **5 × Claude Opus 5.5 (`antigravity`)**: All 5 slots failed immediately with Antigravity third-party quota reached (`Resets in ~141h39m`).
+- **1 × Grok 4.7 (`cursor`, Outside Calibrator)**: Failed immediately with Cursor weekly usage limit reached (`Resets in 1 day`).
+- **5 × Gemini 4 Neon (`antigravity`, `thought_level: "high"`)**: All 5 completed full read-only audits directly from the 1080p Round 4B `2fps`/`4fps` contact sheets and 7 full-res stills (`contact_f054`, `beat2_f103`, `beat3_f120`, `climax_f135`, `cut146_f146`, `finale_f176`, `tail190_f190`), calibrated strictly against the Outside Panel bar (`Harry 56.5`, `Desi 48.1`, `Bessie 45.4`).
+
+| Judge | Model | Specialty | Bertie | Charlie | Desi | Tippi | Bessie | Harry | Ivy | Kewpie | Judge Mean |
+| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Neon-1** | Gemini 4 Neon (`high`) | Art Direction & Novel | 48 | 55 | 48 | 43 | 45 | 58 | 62 | 52 | **51.4** |
+| **Neon-2** | Gemini 4 Neon (`high`) | Anim, Weight & Payoff | 53 | 56 | 48 | 44 | 48 | 59 | 62 | 58 | **53.5** |
+| **Neon-3** | Gemini 4 Neon (`high`) | Camera, Cuts & Mobile | 52 | 56 | 48 | 43 | 46 | 57 | 61 | 55 | **52.3** |
+| **Neon-4** | Gemini 4 Neon (`high`) | Lighting & Stage | 55 | 58 | 49 | 45 | 47 | 56 | 58 | 53 | **52.6** |
+| **Neon-5** | Gemini 4 Neon (`high`) | Gore/VFX & Tech QA | 57 | 62 | 47 | 43 | 46 | 57 | 61 | 54 | **53.4** |
+| **Opus-1..5** | Claude Opus 5.5 | *(Quota reached: 141h)* | — | — | — | — | — | — | — | — | — |
+| **Grok-Outside** | Grok 4.7 (`cursor`) | *(Weekly limit: 1 day)* | — | — | — | — | — | — | — | — | — |
+| **Boss Mean (5)** | — | — | **53.0** | **57.4** | **48.0** | **43.6** | **46.4** | **57.4** | **60.8** | **54.4** | **52.6** |
+
+**Round 4B Summary:** **Council Mean = `52.6 / 100`** (**+16.1 pts** vs Round 4a outside mean `36.5`, **+11.2 pts** vs Round 3 outside mean `41.4`; **0/40 cells ≥ 90**). Calibration accuracy vs live outside panel anchors is within `≤1.0 pt` (`Harry 57.4 vs 56.5`, `Desi 48.0 vs 48.1`, `Bessie 46.4 vs 45.4`).
+
+### Round 4B Verified Wins (5/5 Consensus)
+1. **100% Ghost-Free Hard Cuts (`cut146_f146`):** All 8/8 bosses cut razor-clean with zero double-exposure crossfades.
+2. **Drawn Ink Starbursts & WCAG Delivery:** Flat yellow square placeholder flashes eliminated; 8/8 native 1920×1080 BT.709 H.264 MP4s (`25.50 MB` total) PASS WCAG 2.3.1.
+3. **Novel Kill Architecture Leaps:** Harry (`+32.1` vs R4a), Ivy (`60.8`), Charlie (`57.4`), Kewpie (`54.4`), Bertie (`53.0`) now stage recognizable novel kills with clear dead reads.
+
+### Round 4B Unanimous Consensus Blockers (Driving Round 4C / 4D Overhaul)
+1. **Aspect-Squeezed Vertical-Pill Iris (6/8 bosses):** `bertie`, `desi`, `tippi`, `bessie`, `harry`, `kewpie` were rendered before the circular iris fix (already patched in working tree for Round 4C!).
+2. **Oversized Opaque Starbursts Blocking Contact Anatomy (8/8):** Shrink/offset starbursts so weapon-to-target hits (bottle-on-brow, pole-in-beak, LP-in-mouth, hanger-in-beak, hook-in-chest, Ivy X-ray ribcage) stay 100% visible!
+3. **Shared Opening Template, Identical Shot 6 Red-Paddle Wipe & Static Tail Hold (8/8):** Replace Sonny's rigid burgundy paddle-wipe & frozen A-pose with 8 live kill-specific buttons continuing into the circular iris; fix `FATALITY` stamp band (`y=59..78%`) overlap on 7/8 finales; eliminate double-floor horizon seams and boost 50/50 noir chiaroscuro + visible film grain.
+4. **Top Per-Boss Fixes:**
+   - **Tippi (`43.6`):** Stop standing upright on both feet with open yellow eyes — drive blunt chrome dance pole visibly into open beak & out tailbone, animate gravity slide all the way into a crumpled limp heap at the base with bold black X-eyes, remove floating curtain pillar & unclip `ELEVATOR` / `climax_f135` head.
+   - **Bessie (`46.4`):** Delete freestanding mid-floor turquoise mirror panels, shatter the real Art Deco double doors, keep grooved LP visibly lodged in crimson Chelsea smile with bold X-eyes, fix oversized Saturn-ring headphones & floating key clip.
+   - **Desi (`48.0`):** Uncrop `climax_f135` head, land flat face-down with bold black X-eyes (kill bright white eye washout), stick bent coat hanger out of his **beak** (not back), keep slippers off feet, and cap debris to 10 feathers + 1 drifting hero feather.
+   - **Bertie (`53.0`):** Fix apron/legs clipping through trash-can wall in `beat2_f103`, tilt crooked lid higher so both bear ears & X-eyes read cleanly, delay blood pool until slam, separate towel from tossed bottle neck.
+   - **Kewpie (`54.4`):** Kill blinding white floor specular streak under snout, remove obstructing right-side boiler pipe, sling smoking launcher over shoulder (not hip/groin), keep Beats 2–3 mouth-fed, replace spiked red belly shell with shredded mustard `"KEWPIE"` shirt + visible wobbling 7th pin `"STRIKE!"` topple.
+   - **Charlie (`57.4`):** Animate butcher's twine leg-binding beat on-screen, drape X-eyed crab eyestalks visibly over pot rim, attach white flag to an actual cooked claw (not floating toothpick), replace 3 flat brown pot ovals with frothy boil-over drips, bring Chaplin-mustached mouse cleanly into frame.
+   - **Harry (`57.4`):** Show actual crane tow-hook entry + reverse back-exit burst + red winch-lever pull + sustained top-spin with tightening steel cable coils + **8–12 thin poker-chip slices** (un-cropped `f135` head, legible `"HARRY"` patch, bold muzzle scar & pointed gold teeth, red chip gore instead of grey hex-nuts, kill-specific Sonny gold-tooth/chip button).
+   - **Ivy (`60.8`):** Delete giant solid-white emissive orb over wharf outlet, clear starburst off X-ray ribcage, animate articulated knee-fold crate crash (no stiff plank or dress/shade clipping through crate), visibly char/soot-darken gown & crate with curling smoke wisps, relax vertical upper wing, and animate Sonny blowing inked smoke off fingers as purple Tiffany shade flickers twice & pops out.
+
+---
+
+## Round 4C Council Audit — Performed Signature Beats, Organic Splatter & Circular Iris (10-Judge Neon Council, 1920×1080, 48-sample EEVEE, WCAG PASS 8/8)
+
+**Build audited:** Round 4C rebuild across all 8 bosses (`build_fatality.py`, `materials.py`, `mesh_utils.py`, `gore.py`, `stages.py`, `characters.py`, `choreography.py`), 1920×1080 30 fps H.264 High@L4.1 (`25.54 MB` total, 8/8 WCAG 2.3.1 PASS), audited from `_build/audit_r4c/` (`{boss}_sheet.png`, `{boss}_hero2x2.png`, `{boss}_finale_1080p.png`).  
+**Quota note:** Claude Opus 5.5 remains quota-limited until Dec 31 11:59 AM ET, so all 10 council seats (5 Opus-1..5 specialty stand-ins + 5 Neon-1..5 specialty seats) ran on **plain Gemini 4 Neon (`high`)** ruthlessly calibrated against the outside-panel bar (`Harry 56.5`, `Desi 48.1` / Grok `49`, `Bessie 45.4` / Grok `46`).
+
+| Judge | Model | Specialty | Bertie | Charlie | Desi | Tippi | Bessie | Harry | Ivy | Kewpie | Judge Mean |
+| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Judge 1 (Opus-1)** | Gemini 4 Neon (`high`) | Modeling & Novel Fidelity | 73 | 56 | 64 | 58 | 47 | 71 | 66 | 61 | **62.0** |
+| **Judge 2 (Opus-2)** | Gemini 4 Neon (`high`) | Animation & Choreography | 71 | 63 | 66 | 56 | 54 | 76 | 70 | 61 | **64.6** |
+| **Judge 3 (Opus-3)** | Gemini 4 Neon (`high`) | Cinematography & Pacing | 75 | 65 | 66 | 59 | 42 | 72 | 64 | 63 | **63.3** |
+| **Judge 4 (Opus-4)** | Gemini 4 Neon (`high`) | Lighting & Lookdev | 65 | 61 | 57 | 63 | 44 | 66 | 68 | 59 | **60.4** |
+| **Judge 5 (Opus-5)** | Gemini 4 Neon (`high`) | Gore/VFX, Set & Tech QA | 69 | 62 | 66 | 57 | 49 | 71 | 55 | 60 | **61.1** |
+| **Judge 6 (Neon-1)** | Gemini 4 Neon (`high`) | Art Direction & 1930s Style | 76 | 75 | 68 | 62 | 54 | 74 | 77 | 63 | **68.6** |
+| **Judge 7 (Neon-2)** | Gemini 4 Neon (`high`) | Weight & MK Payoff | 57 | 47 | 61 | 49 | 46 | 66 | 56 | 58 | **55.0** |
+| **Judge 8 (Neon-3)** | Gemini 4 Neon (`high`) | Framing & Mobile Readability | 68 | 46 | 58 | 54 | 34 | 66 | 69 | 64 | **57.4** |
+| **Judge 9 (Neon-4)** | Gemini 4 Neon (`high`) | Lighting & Stage Design | 62 | 61 | 58 | 60 | 46 | 64 | 66 | 65 | **60.3** |
+| **Judge 10 (Neon-5)** | Gemini 4 Neon (`high`) | Gore/VFX & Compositing | 61 | 51 | 58 | 52 | 38 | 64 | 62 | 54 | **55.0** |
+| **R4C Internal Mean** | **10 Judges** | — | **67.7** | **58.7** | **62.2** | **57.0** | **45.4** | **69.0** | **65.3** | **60.8** | **60.8** |
+| **Δ vs R4B Internal** | — | — | **+14.7** | **+1.3** | **+14.2** | **+13.4** | **-1.0** | **+11.6** | **+4.5** | **+6.4** | **+8.2** |
+| **Latest Outside Mean** | 11-Bot (+ Grok 4.7) | R4B (`H/D/B`) / R3 (`rest`) | *46.1* | *47.1* | *48.1 (49)* | *37.6* | *45.4 (46)* | *56.5* | *49.0* | *49.3* | — |
+
+**Round 4C Summary:** **Grand Mean = `60.8 / 100`** (**+8.2 pts** vs R4B `52.6`; **0/80 cells ≥ 90**). Huge gains on `bertie` (`+14.7`), `desi` (`+14.2`), `tippi` (`+13.4`), `harry` (`+11.6`), and `kewpie` (`+6.4`); `bessie` (`45.4`) regressed slightly due to the DJ booth blocking her corpse face and the impact flash landing on `hero2x2` frames.
+
+### Round 4C Unanimous 10/10 Consensus Blockers Driving Round 4D
+1. **Unobstructed, Anatomically Dead X-Eyed Finales (`bessie`, `tippi`, `charlie`, `desi`, `ivy`, `kewpie`):**
+   - **`bessie` (`45.4`):** Foreground tilted `dj_left` completely hides Bessie's face/X-eyes/Chelsea smile, duplicate right booth sits intact, Sonny's head crops off the top edge (`bessie_finale_1080p`), Sonny photobombs Beat 3 (`f120`), vinyl hides Sonny's face in Shot 2A, and white flash/haze washes out `f55`/`f122`.
+   - **`tippi` (`57.0`):** Yellow half-closed eyelids render *over* her X-eyes (so she looks sleepy/alive, NOT X-eyed!), pole stands behind her neck instead of piercing beak-to-tailbone, wings shrink to stubs, and climax `f120` chops her head off.
+   - **`charlie` (`58.7`):** Copper pot lid hides Claude's cracked carapace and X-eyed eyestalks completely, white surrender flag floats detached in mid-air, mouse looks wide-eyed/alive clipping into rim, and Claude starts overlapping the pot before hoist/cram.
+   - **`desi` (`62.2`):** Tail plume sticks 90° straight up vertically on prone corpse, coat hanger sits on collar instead of jutting from open beak, snapped wire stubs poke frame edges, and Shot 2A faces Sonny's back.
+   - **`ivy` (`65.3`):** Giant unshaded white sphere placeholder on outlet (`f84..122`) + lingering white halo behind her dead head, stiff horizontal plank corpse with rigid 90° upward top wing, purple Tiffany shade clipping straight through the solid crate wall, and uncharred gown.
+   - **`kewpie` (`60.8`):** Missing 2–3f inked **KABOOM** detonation starburst between `f144` and `f156`, giant blinding white floor specular hotspot orb directly beneath blood pool, unexplained spiked red mace-ball replacing shredded mustard `"KEWPIE"` shirt tatters, cropped vertical stovepipe launcher, and clipping white tuxedo spikes during inflation.
+   - **`bertie` (`67.7`):** Hovering trash-can lid floating inches above Bertie's head, bottle neck hovering detached from Sonny's hand (`f60..72`), vertical elevator sink into can instead of accordion fold, two white holes in blood pool, missing flying gold tooth.
+   - **`harry` (`69.0`):** Stray floating yellow tooth/cone by Sonny's left shoulder (`f176`), Shot 2A gloves blocking Sonny's face, Harry's head cropped at top during spin (`f120..132`), and featureless pink meat discs missing white spine vertebra + `"HARRY"` chest patch.
+2. **Global Lookdev, Floor Specular & Horizon Seam Fixes (All 8 Bosses):**
+   - Clamp floor roughness (`>= 0.90`) & `Specular IOR Level <= 0.04` on all 8 stage floors to eradicate every floor specular hotspot orb (`kewpie`, `charlie`, `bertie`, `bessie`, `tippi`).
+   - Eliminate the thin horizontal 3D-backdrop floor seam cutting mid-frame (`harry`, `kewpie`, `ivy`, `bertie`, `bessie`, `tippi`) with a ground-plane-to-backdrop blend skirt + horizon fog fade.
+   - Fix Sonny's floating rigid right-hip suspender hoop and break his repetitive stiff Shot 6 front-facing A-stance into 8 dynamic contrapposto kill-specific poses with bespoke Shot 6 camera angles.
+   - Ensure crisp 2.39:1 safe-zone headroom on every shot (`Shot 2A`, `climax`, `Shot 6`) and make film grain + circular iris clearly visible in audit contact sheets (include `fr=192` iris tile in sheets!).

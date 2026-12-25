@@ -175,12 +175,12 @@ def main() -> None:
     scene.collection.objects.link(cam)
     scene.camera = cam
 
-    setup_lineart_gp(scene, radius=0.0052)
+    setup_lineart_gp(scene, radius=0.0066)
     setup_compositor(scene, args.boss)
 
     cut_frames = {int(round(s["startSf"] / 2.0)) for s in manifest["shots"] if s["startSf"] > 0}
-    # Explicitly union EVERY choreography shot boundary so ZERO camera cut can ever ghost/double-expose!
-    cut_frames.update({21, 28, 36, 53, 76, 98, 115, 130, 146})
+    # Explicitly union EVERY choreography shot boundary (including R4C inserts) so ZERO camera cut can ever ghost!
+    cut_frames.update({21, 28, 36, 53, 68, 73, 76, 83, 98, 114, 115, 128, 129, 130, 132, 146})
 
     if args.render and not args.save_blend and not args.preview_stills:
         kf_start = max(0, render_start - 2)
@@ -192,7 +192,30 @@ def main() -> None:
     configure_render(scene, args.width, args.height, fps, args.samples, use_motion_blur=True)
 
     t_build = time.time()
-    iris_node = scene.compositing_node_group.nodes.get("IrisOutMask") if scene.compositing_node_group else None
+    comp_nodes = scene.compositing_node_group.nodes if scene.compositing_node_group else {}
+    iris_node = comp_nodes.get("IrisOutMask")
+    iris_mix_node = comp_nodes.get("IrisOutMix")
+    flash_mix_node = comp_nodes.get("ImpactFlashMix")
+    grain_node = comp_nodes.get("FilmGrainNoise")
+
+    # Boss-specific WCAG-safe 1-frame white graphic impact flash beats (at most 2 in any 30f/1s window!)
+    boss_flash_frames = {
+        "harry":   {53, 68, 129},        # Chest hook hit, back-exit burst, cable whip-yank split!
+        "desi":    {53, 128},            # Beak hanger stab, clothesline SNAP!
+        "bessie":  {55, 122, 133},       # Chelsea smile slice, DJ booth crash, glass doors shatter!
+        "bertie":  {53, 101, 133},       # Forehead bottle smash, trash-can slam, final cram!
+        "charlie": {53, 118},            # Cleaver crack, stockpot dunk!
+        "tippi":   {53, 118},            # Beak pole drive, floor plant!
+        "ivy":     {53, 118},            # Lamp smash, transformer blowout!
+        "kewpie":  {53, 133},            # Launcher mouth shot, KABOOM pop!
+    }.get(args.boss, {53, 133})
+
+    boss_hitstops = {
+        "harry":  ((106.0, 112.0), (136.0, 142.0), (258.0, 264.0)),
+        "desi":   ((106.0, 112.0), (256.0, 262.0)),
+        "bessie": ((110.0, 116.0), (244.0, 250.0), (266.0, 272.0)),
+    }.get(args.boss, ((106.0, 112.0), (202.0, 208.0), (236.0, 242.0), (266.0, 272.0)))
+
     for frame in range(kf_start, kf_end + 1):
         sf = min(float(fatal_frames), frame * 2.0)
         eval_and_apply_frame(frame, sf, args.boss, fatal_frames, cam, sonny, boss, stage, gore)
@@ -203,20 +226,34 @@ def main() -> None:
         cam.data.keyframe_insert("shift_x", frame=frame)
         cam.data.keyframe_insert("shift_y", frame=frame)
 
-        # ZERO shutter on cut frames (cut & cut-1) and hitstop holds -> 100% RAZOR-SHARP HARD CUTS (zero f146 ghosting!)
+        # ZERO shutter on cut frames (cut & cut-1) and 2-4f hitstop holds -> 100% RAZOR-SHARP HARD CUTS!
         is_cut_edge = (frame in cut_frames) or ((frame + 1) in cut_frames)
-        in_hitstop = any(a <= sf <= b for a, b in ((106.0, 114.0), (202.0, 208.0), (236.0, 242.0), (266.0, 272.0)))
+        in_hitstop = any(a <= sf <= b for a, b in boss_hitstops)
         scene.render.motion_blur_shutter = 0.0 if (is_cut_edge or in_hitstop) else (0.04 if sf >= 292.0 else 0.16)
         scene.render.keyframe_insert("motion_blur_shutter", frame=frame)
 
-        # Classic 1930s Fleischer circular iris-out closing cleanly over final 8 frames (fr=188..195)!
-        if iris_node:
-            if frame <= 187:
-                iris_node.inputs["Size"].default_value = (1.65, 2.95)
+        # Step 1930s celluloid film grain cleanly on 2s (deterministic keyframe, zero driver quirks!)
+        if grain_node:
+            grain_node.inputs["W"].default_value = float((frame // 2) * 0.73)
+            grain_node.inputs["W"].keyframe_insert("default_value", frame=frame)
+
+        # Crisp 1-frame 1930s graphic white impact flash on key hits (strictly WCAG-safe!)
+        if flash_mix_node:
+            flash_mix_node.inputs["Factor"].default_value = 0.62 if (frame in boss_flash_frames) else 0.0
+            flash_mix_node.inputs["Factor"].keyframe_insert("default_value", frame=frame)
+
+        # Classic 1930s Fleischer circular iris-out on final 7 frames (fr=189..195, PERFECT CIRCLE: EllipseMask Size X==Y!)
+        if iris_node and iris_mix_node:
+            if frame <= 188:
+                iris_mix_node.inputs["Factor"].default_value = 0.0
+                iris_node.inputs["Size"].default_value = (1.02, 1.02)
             else:
-                it = min(1.0, (frame - 187) / 8.0)
-                rem = max(0.001, (1.0 - it) ** 1.45)
-                iris_node.inputs["Size"].default_value = (1.65 * rem, 2.95 * rem)
+                iris_mix_node.inputs["Factor"].default_value = 1.0
+                it = min(1.0, (frame - 189) / 6.0)
+                rem = max(0.001, (1.0 - it) ** 1.25)
+                # Equal X,Y in Blender EllipseMask = 100% true pixel circle (ZERO tall oval or side-matte bars!)
+                iris_node.inputs["Size"].default_value = (1.02 * rem, 1.02 * rem)
+            iris_mix_node.inputs["Factor"].keyframe_insert("default_value", frame=frame)
             iris_node.inputs["Size"].keyframe_insert("default_value", frame=frame)
 
     set_cut_interpolation_constant(cut_frames)
