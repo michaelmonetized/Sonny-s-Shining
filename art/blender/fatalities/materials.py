@@ -112,16 +112,21 @@ def make_toon_material(
         col.outputs["Color"].default_value = hex_to_linear(base_hex or "#d8c4a0")
         base_out = col.outputs["Color"]
 
-    # Optional progressive animated blood splatter overlay (chunky 1930s ink-blot flecks!)
+    # Optional progressive animated directional blood-drip streaks (stretched vertically -> 1930s inked drips, NEVER cow spots!)
     if splatter_group:
         tc_sp = nodes.new("ShaderNodeTexCoord")
-        tc_sp.location = (-920, 420)
+        tc_sp.location = (-980, 420)
+        sp_map = nodes.new("ShaderNodeMapping")
+        sp_map.location = (-820, 440)
+        sp_map.inputs["Scale"].default_value = (2.6, 2.6, 0.36)
+        links.new(tc_sp.outputs["Object"], sp_map.inputs["Vector"])
+
         sp_noise1 = nodes.new("ShaderNodeTexNoise")
-        sp_noise1.location = (-680, 440)
-        sp_noise1.inputs["Scale"].default_value = 9.5
-        sp_noise1.inputs["Detail"].default_value = 3.0
-        sp_noise1.inputs["Roughness"].default_value = 0.50
-        links.new(tc_sp.outputs["Object"], sp_noise1.inputs["Vector"])
+        sp_noise1.location = (-640, 440)
+        sp_noise1.inputs["Scale"].default_value = 5.4
+        sp_noise1.inputs["Detail"].default_value = 2.0
+        sp_noise1.inputs["Roughness"].default_value = 0.42
+        links.new(sp_map.outputs["Vector"], sp_noise1.inputs["Vector"])
 
         sp_val = nodes.new("ShaderNodeValue")
         sp_val.name = "SplatterAmount"
@@ -132,12 +137,12 @@ def make_toon_material(
         is_sonny = splatter_group in ("sonny_body", "sonny_cheek")
         sp_mul = nodes.new("ShaderNodeMath")
         sp_mul.operation = "MULTIPLY"
-        sp_mul.inputs[1].default_value = 0.16 if is_sonny else 0.20
+        sp_mul.inputs[1].default_value = 0.11 if is_sonny else 0.15
         links.new(sp_val.outputs[0], sp_mul.inputs[0])
 
         sp_sub = nodes.new("ShaderNodeMath")
         sp_sub.operation = "SUBTRACT"
-        sp_sub.inputs[0].default_value = 0.81 if is_sonny else 0.78
+        sp_sub.inputs[0].default_value = 0.86 if is_sonny else 0.82
         links.new(sp_mul.outputs["Value"], sp_sub.inputs[1])
 
         sp_gt = nodes.new("ShaderNodeMath")
@@ -157,7 +162,7 @@ def make_toon_material(
 
         sp_mix = nodes.new("ShaderNodeMix")
         sp_mix.data_type = "RGBA"
-        sp_mix.inputs["B"].default_value = (0.28, 0.005, 0.009, 1.0)
+        sp_mix.inputs["B"].default_value = (0.24, 0.004, 0.007, 1.0)
         links.new(sp_mask.outputs["Value"], sp_mix.inputs["Factor"])
         links.new(base_out, sp_mix.inputs["A"])
         base_out = sp_mix.outputs["Result"]
@@ -210,40 +215,40 @@ def make_toon_material(
     links.new(sat_damp.outputs["Value"], comb_chroma.inputs["Green"])
     comb_chroma.inputs["Blue"].default_value = 1.0
 
-    # Crisp 3-band 1930s film-noir cel ramp (tight stepped breaks -> genuine 50/50 chiaroscuro shadow shapes!)
+    # ULTRA-CRISP 3-band 1930s film-noir graphic cel ramp (razor-hard 0.008 steps -> authentic 50/50 chiaroscuro, ZERO soft blotches!)
     ramp = nodes.new("ShaderNodeValToRGB")
     ramp.location = (180, 240)
     cr = ramp.color_ramp
     cr.interpolation = "LINEAR"
-    cr.elements[0].position = 0.19
+    cr.elements[0].position = 0.265
     cr.elements[0].color = (shadow_tint[0], shadow_tint[1], shadow_tint[2], 1.0)
-    cr.elements[1].position = 0.24
-    cr.elements[1].color = (0.78, 0.76, 0.74, 1.0)
-    e2 = cr.elements.new(0.58)
-    e2.color = (0.86, 0.84, 0.82, 1.0)
-    e3 = cr.elements.new(0.63)
-    e3.color = (1.08, 1.06, 1.02, 1.0)
+    cr.elements[1].position = 0.276
+    cr.elements[1].color = (0.76, 0.74, 0.72, 1.0)
+    e2 = cr.elements.new(0.610)
+    e2.color = (0.80, 0.78, 0.76, 1.0)
+    e3 = cr.elements.new(0.622)
+    e3.color = (1.10, 1.08, 1.04, 1.0)
     links.new(sep_hsv.outputs["Blue"], ramp.inputs["Fac"])
 
-    # Multiply cel bands by motivated venue light chroma (72% blend -> unmistakable per-venue lighting!)
+    # Multiply cel bands by motivated venue light chroma (75% blend -> unmistakable per-venue lighting!)
     tint_cel = nodes.new("ShaderNodeMix")
     tint_cel.data_type = "RGBA"
     tint_cel.blend_type = "MULTIPLY"
-    tint_cel.inputs["Factor"].default_value = 0.72
+    tint_cel.inputs["Factor"].default_value = 0.75
     tint_cel.location = (400, 320)
     links.new(ramp.outputs["Color"], tint_cel.inputs["A"])
     links.new(comb_chroma.outputs["Color"], tint_cel.inputs["B"])
 
-    # Ambient Occlusion crevice ink tint (gives sculptural 1930s hand-shaded joint depth!)
+    # Stepped graphic Ambient Occlusion crevice ink mask (crisp 1930s cel crevices, ZERO muddy soft gradients!)
     ao = nodes.new("ShaderNodeAmbientOcclusion")
     ao.samples = 4
-    ao.inputs["Distance"].default_value = 0.16
+    ao.inputs["Distance"].default_value = 0.14
     ao.location = (-40, 60)
     ao_ramp = nodes.new("ShaderNodeValToRGB")
     ao_ramp.location = (180, 60)
-    ao_ramp.color_ramp.elements[0].position = 0.24
-    ao_ramp.color_ramp.elements[0].color = (0.56, 0.48, 0.56, 1.0)
-    ao_ramp.color_ramp.elements[1].position = 0.80
+    ao_ramp.color_ramp.elements[0].position = 0.26
+    ao_ramp.color_ramp.elements[0].color = (0.58, 0.50, 0.60, 1.0)
+    ao_ramp.color_ramp.elements[1].position = 0.34
     ao_ramp.color_ramp.elements[1].color = (1.0, 1.0, 1.0, 1.0)
     links.new(ao.outputs["AO"], ao_ramp.inputs["Fac"])
 
@@ -263,31 +268,38 @@ def make_toon_material(
     links.new(base_out, mul.inputs["A"])
     links.new(mul_ao.outputs["Result"], mul.inputs["B"])
 
-    # Directional light-gated graphic painted rim crescent (faces back-right rim spotlight direction!)
+    # BOLD CAMERA-RELATIVE FLEISCHER RIM CRESCENT (5-8px solid colored rim that ALWAYS pops on every camera orbit!)
     geom = nodes.new("ShaderNodeNewGeometry")
-    geom.location = (-260, -180)
+    geom.location = (-420, -180)
+    cam_rim_dir = nodes.new("ShaderNodeVectorTransform")
+    cam_rim_dir.vector_type = "VECTOR"
+    cam_rim_dir.convert_from = "CAMERA"
+    cam_rim_dir.convert_to = "WORLD"
+    cam_rim_dir.inputs["Vector"].default_value = (0.62, 0.68, 0.22)
+    cam_rim_dir.location = (-260, -320)
+
     rim_dot = nodes.new("ShaderNodeVectorMath")
     rim_dot.operation = "DOT_PRODUCT"
     rim_dot.location = (-60, -180)
-    # Matches motivated back-right overhead rim light direction (+X, +Y, +Z)
-    rim_dot.inputs[1].default_value = (0.58, 0.58, 0.56)
     links.new(geom.outputs["Normal"], rim_dot.inputs[0])
+    links.new(cam_rim_dir.outputs["Vector"], rim_dot.inputs[1])
 
     rim_dir_step = nodes.new("ShaderNodeMapRange")
     rim_dir_step.location = (110, -210)
-    rim_dir_step.inputs["From Min"].default_value = -0.08
-    rim_dir_step.inputs["From Max"].default_value = 0.24
-    rim_dir_step.inputs["To Min"].default_value = 0.25
+    rim_dir_step.inputs["From Min"].default_value = 0.08
+    rim_dir_step.inputs["From Max"].default_value = 0.16
+    rim_dir_step.inputs["To Min"].default_value = 0.0
     rim_dir_step.inputs["To Max"].default_value = 1.0
     links.new(rim_dot.outputs["Value"], rim_dir_step.inputs["Value"])
 
     lw = nodes.new("ShaderNodeLayerWeight")
     lw.location = (-40, -60)
-    lw.inputs["Blend"].default_value = 0.34
+    lw.inputs["Blend"].default_value = 0.38
     rim_fresnel = nodes.new("ShaderNodeMapRange")
     rim_fresnel.location = (110, -60)
-    rim_fresnel.inputs["From Min"].default_value = 0.64
-    rim_fresnel.inputs["From Max"].default_value = 0.72
+    # Crisp 0.025 transition band -> bold 5-8px Fleischer crescent (NEVER a pale 1px white inner line!)
+    rim_fresnel.inputs["From Min"].default_value = 0.56
+    rim_fresnel.inputs["From Max"].default_value = 0.59
     rim_fresnel.inputs["To Min"].default_value = 0.0
     rim_fresnel.inputs["To Max"].default_value = 1.0
     links.new(lw.outputs["Facing"], rim_fresnel.inputs["Value"])
@@ -429,13 +441,18 @@ def make_blood_material(name: str = "Mat_ArterialBlood", dark: bool = False) -> 
     return mat
 
 
-def make_blood_pool_material(name: str = "Mat_WetBloodPool", seed_offset: float = 0.0) -> bpy.types.Material:
+def make_blood_pool_material(
+    name: str = "Mat_WetBloodPool",
+    seed_offset: float = 0.0,
+    mode: str = "blood",
+) -> bpy.types.Material:
     """
-    Round 3 Pure 1930s Cuphead-Noir Graphic Cel-Inked Blood Pool:
-    - Low-detail organic 4–6 lobe shape + discrete Voronoi satellite splatter droplets around rim.
-    - Razor-crisp alpha cutoff + bold #090204 black ink meniscus border.
-    - Stepped graphic deep-venous & arterial crimson bands + ONE clean curved glossy cel highlight crescent!
-    - ZERO airbrushed blur, ZERO orange floor-glare specular wash!
+    Round 4B Pure 1930s Cuphead-Noir Irregular Splat Pool (ZERO concentric oval rug!):
+    - Strongly asymmetric multi-lobe silhouette via domain-warped UV + directional stretch + satellite drops.
+    - Supports 3 boss-accurate modes:
+      * "blood": rich venous/arterial crimson + crisp black ink outline + organic glossy streak.
+      * "broth": Charlie's boiling spiced crab-broth spill (rich orange-crimson broth + foam rim, NO blood rug!).
+      * "scorch": Ivy's blackened charred soot electrocution halo (NO red blood lake!).
     """
     if name in bpy.data.materials:
         return bpy.data.materials[name]
@@ -450,37 +467,64 @@ def make_blood_pool_material(name: str = "Mat_WetBloodPool", seed_offset: float 
     out = nodes.new("ShaderNodeOutputMaterial")
     tc = nodes.new("ShaderNodeTexCoord")
 
-    # Radial distance from UV center (0.5, 0.5)
+    # Asymmetric non-circular UV offset & stretch (completely kills oval "rug" stamp!)
     sub = nodes.new("ShaderNodeVectorMath")
     sub.operation = "SUBTRACT"
     sub.inputs[1].default_value = (0.5, 0.5, 0.0)
     links.new(tc.outputs["UV"], sub.inputs[0])
 
-    length = nodes.new("ShaderNodeVectorMath")
-    length.operation = "LENGTH"
-    links.new(sub.outputs["Vector"], length.inputs[0])
-
-    # Offset UV by per-boss seed so every boss gets a unique puddle silhouette!
+    # Domain warp: perturb UV by low-frequency noise BEFORE measuring distance -> truly organic splat fingers!
     uv_off = nodes.new("ShaderNodeVectorMath")
     uv_off.operation = "ADD"
-    uv_off.inputs[1].default_value = (seed_offset * 0.37, seed_offset * 0.61, 0.0)
+    uv_off.inputs[1].default_value = (seed_offset * 0.43, seed_offset * 0.71, 0.0)
     links.new(tc.outputs["UV"], uv_off.inputs[0])
 
-    # Clean low-frequency 1930s organic puddle lobes (Detail=2.0 -> smooth cartoon blobs, NOT fuzzy noise!)
+    warp_n = nodes.new("ShaderNodeTexNoise")
+    warp_n.inputs["Scale"].default_value = 3.6
+    warp_n.inputs["Detail"].default_value = 3.2
+    warp_n.inputs["Roughness"].default_value = 0.58
+    links.new(uv_off.outputs["Vector"], warp_n.inputs["Vector"])
+
+    warp_c = nodes.new("ShaderNodeVectorMath")
+    warp_c.operation = "SUBTRACT"
+    warp_c.inputs[1].default_value = (0.5, 0.5, 0.5)
+    links.new(warp_n.outputs["Color"], warp_c.inputs[0])
+
+    warp_s = nodes.new("ShaderNodeVectorMath")
+    warp_s.operation = "SCALE"
+    warp_s.inputs["Scale"].default_value = 0.22
+    links.new(warp_c.outputs["Vector"], warp_s.inputs[0])
+
+    warped_sub = nodes.new("ShaderNodeVectorMath")
+    warped_sub.operation = "ADD"
+    links.new(sub.outputs["Vector"], warped_sub.inputs[0])
+    links.new(warp_s.outputs["Vector"], warped_sub.inputs[1])
+
+    # Slight anisotropic squeeze so puddle elongates naturally along spill direction
+    aniso = nodes.new("ShaderNodeVectorMath")
+    aniso.operation = "MULTIPLY"
+    aniso.inputs[1].default_value = (0.88, 1.18, 0.0)
+    links.new(warped_sub.outputs["Vector"], aniso.inputs[0])
+
+    length = nodes.new("ShaderNodeVectorMath")
+    length.operation = "LENGTH"
+    links.new(aniso.outputs["Vector"], length.inputs[0])
+
+    # Fine ragged ink-edge noise
     noise = nodes.new("ShaderNodeTexNoise")
-    noise.inputs["Scale"].default_value = 3.2
-    noise.inputs["Detail"].default_value = 2.0
-    noise.inputs["Roughness"].default_value = 0.45
+    noise.inputs["Scale"].default_value = 4.4
+    noise.inputs["Detail"].default_value = 3.0
+    noise.inputs["Roughness"].default_value = 0.55
     links.new(uv_off.outputs["Vector"], noise.inputs["Vector"])
 
     # Discrete Voronoi satellite splatter droplets hugging the puddle perimeter
     vor = nodes.new("ShaderNodeTexVoronoi")
-    vor.inputs["Scale"].default_value = 11.5
+    vor.inputs["Scale"].default_value = 12.5
     links.new(uv_off.outputs["Vector"], vor.inputs["Vector"])
 
     mul_n = nodes.new("ShaderNodeMath")
     mul_n.operation = "MULTIPLY"
-    mul_n.inputs[1].default_value = 0.19
+    mul_n.inputs[1].default_value = 0.16
     links.new(noise.outputs["Fac"], mul_n.inputs[0])
 
     eff_r = nodes.new("ShaderNodeMath")
@@ -488,7 +532,7 @@ def make_blood_pool_material(name: str = "Mat_WetBloodPool", seed_offset: float 
     links.new(length.outputs["Value"], eff_r.inputs[0])
     links.new(mul_n.outputs["Value"], eff_r.inputs[1])
 
-    # Animated PoolRadius Value node (0.001 -> 0.36)
+    # Animated PoolRadius Value node (0.001 -> 0.34)
     rad_val = nodes.new("ShaderNodeValue")
     rad_val.name = "PoolRadius"
     rad_val.outputs[0].default_value = 0.001
@@ -498,7 +542,7 @@ def make_blood_pool_material(name: str = "Mat_WetBloodPool", seed_offset: float 
     links.new(eff_r.outputs["Value"], norm_r.inputs[0])
     links.new(rad_val.outputs[0], norm_r.inputs[1])
 
-    # Satellite droplet ring: voronoi spots in band norm_r in [1.02 .. 1.24]
+    # Satellite droplet ring: voronoi spots in band norm_r in [1.02 .. 1.38]
     sat_band_lo = nodes.new("ShaderNodeMath")
     sat_band_lo.operation = "GREATER_THAN"
     sat_band_lo.inputs[1].default_value = 1.01
@@ -506,7 +550,7 @@ def make_blood_pool_material(name: str = "Mat_WetBloodPool", seed_offset: float 
 
     sat_band_hi = nodes.new("ShaderNodeMath")
     sat_band_hi.operation = "LESS_THAN"
-    sat_band_hi.inputs[1].default_value = 1.24
+    sat_band_hi.inputs[1].default_value = 1.38
     links.new(norm_r.outputs["Value"], sat_band_hi.inputs[0])
 
     sat_ring = nodes.new("ShaderNodeMath")
@@ -516,7 +560,7 @@ def make_blood_pool_material(name: str = "Mat_WetBloodPool", seed_offset: float 
 
     sat_dot = nodes.new("ShaderNodeMath")
     sat_dot.operation = "LESS_THAN"
-    sat_dot.inputs[1].default_value = 0.22
+    sat_dot.inputs[1].default_value = 0.24
     links.new(vor.outputs["Distance"], sat_dot.inputs[0])
 
     sat_mask = nodes.new("ShaderNodeMath")
@@ -524,10 +568,9 @@ def make_blood_pool_material(name: str = "Mat_WetBloodPool", seed_offset: float 
     links.new(sat_ring.outputs["Value"], sat_mask.inputs[0])
     links.new(sat_dot.outputs["Value"], sat_mask.inputs[1])
 
-    # Gate satellites off when pool is tiny
     rad_gate = nodes.new("ShaderNodeMath")
     rad_gate.operation = "GREATER_THAN"
-    rad_gate.inputs[1].default_value = 0.08
+    rad_gate.inputs[1].default_value = 0.05
     links.new(rad_val.outputs[0], rad_gate.inputs[0])
 
     sat_final = nodes.new("ShaderNodeMath")
@@ -535,13 +578,19 @@ def make_blood_pool_material(name: str = "Mat_WetBloodPool", seed_offset: float 
     links.new(sat_mask.outputs["Value"], sat_final.inputs[0])
     links.new(rad_gate.outputs["Value"], sat_final.inputs[1])
 
-    # Razor-crisp main puddle alpha mask
     main_alpha = nodes.new("ShaderNodeValToRGB")
     main_alpha.color_ramp.interpolation = "LINEAR"
-    main_alpha.color_ramp.elements[0].position = 0.986
-    main_alpha.color_ramp.elements[0].color = (1.0, 1.0, 1.0, 1.0)
-    main_alpha.color_ramp.elements[1].position = 0.996
-    main_alpha.color_ramp.elements[1].color = (0.0, 0.0, 0.0, 1.0)
+    if mode == "scorch":
+        # Charred soot fades slightly raggedly at edges!
+        main_alpha.color_ramp.elements[0].position = 0.72
+        main_alpha.color_ramp.elements[0].color = (0.94, 0.94, 0.94, 1.0)
+        main_alpha.color_ramp.elements[1].position = 1.00
+        main_alpha.color_ramp.elements[1].color = (0.0, 0.0, 0.0, 1.0)
+    else:
+        main_alpha.color_ramp.elements[0].position = 0.985
+        main_alpha.color_ramp.elements[0].color = (1.0, 1.0, 1.0, 1.0)
+        main_alpha.color_ramp.elements[1].position = 0.996
+        main_alpha.color_ramp.elements[1].color = (0.0, 0.0, 0.0, 1.0)
     links.new(norm_r.outputs["Value"], main_alpha.inputs["Fac"])
 
     comb_alpha = nodes.new("ShaderNodeMath")
@@ -549,55 +598,82 @@ def make_blood_pool_material(name: str = "Mat_WetBloodPool", seed_offset: float 
     links.new(main_alpha.outputs["Color"], comb_alpha.inputs[0])
     links.new(sat_final.outputs["Value"], comb_alpha.inputs[1])
 
-    # Crisp 1930s graphic cel color bands + BOLD INK-BLACK MENISCUS RING at [0.94..0.99]!
+    # Single-tone rich liquid body + crisp black ink meniscus (ZERO bullseye concentric center disc!)
     col_ramp = nodes.new("ShaderNodeValToRGB")
     col_ramp.color_ramp.interpolation = "CONSTANT"
-    col_ramp.color_ramp.elements[0].position = 0.0
-    col_ramp.color_ramp.elements[0].color = (0.048, 0.002, 0.004, 1.0)   # deep venous core
-    col_ramp.color_ramp.elements[1].position = 0.48
-    col_ramp.color_ramp.elements[1].color = (0.145, 0.004, 0.007, 1.0)   # rich arterial crimson mid
-    e_hi = col_ramp.color_ramp.elements.new(0.86)
-    e_hi.color = (0.24, 0.009, 0.014, 1.0)                               # crisp inner wet edge highlight
-    e_ink = col_ramp.color_ramp.elements.new(0.935)
-    e_ink.color = (0.008, 0.002, 0.004, 1.0)                             # crisp black Cuphead ink outline!
-    e_sat = col_ramp.color_ramp.elements.new(1.005)
-    e_sat.color = (0.14, 0.004, 0.007, 1.0)                              # satellite splatter droplets
+    if mode == "scorch":
+        col_ramp.color_ramp.elements[0].position = 0.0
+        col_ramp.color_ramp.elements[0].color = (0.012, 0.010, 0.014, 1.0)   # charred jet soot core
+        col_ramp.color_ramp.elements[1].position = 0.62
+        col_ramp.color_ramp.elements[1].color = (0.032, 0.028, 0.036, 1.0)   # smoky ash fringe
+        e_ink = col_ramp.color_ramp.elements.new(0.95)
+        e_ink.color = (0.014, 0.012, 0.016, 1.0)
+    elif mode == "broth":
+        col_ramp.color_ramp.elements[0].position = 0.0
+        col_ramp.color_ramp.elements[0].color = (0.42, 0.075, 0.018, 1.0)    # spiced crab-boil broth!
+        col_ramp.color_ramp.elements[1].position = 0.84
+        col_ramp.color_ramp.elements[1].color = (0.68, 0.28, 0.08, 1.0)      # simmering golden foam edge
+        e_ink = col_ramp.color_ramp.elements.new(0.945)
+        e_ink.color = (0.012, 0.005, 0.003, 1.0)                             # crisp black Cuphead ink outline
+        e_sat = col_ramp.color_ramp.elements.new(1.005)
+        e_sat.color = (0.48, 0.09, 0.02, 1.0)
+    else:
+        col_ramp.color_ramp.elements[0].position = 0.0
+        col_ramp.color_ramp.elements[0].color = (0.125, 0.004, 0.007, 1.0)   # unified rich arterial crimson (NO bullseye!)
+        col_ramp.color_ramp.elements[1].position = 0.942
+        col_ramp.color_ramp.elements[1].color = (0.008, 0.002, 0.004, 1.0)   # crisp black Cuphead ink outline!
+        e_sat = col_ramp.color_ramp.elements.new(1.005)
+        e_sat.color = (0.120, 0.004, 0.007, 1.0)                             # satellite splatter droplets
     links.new(norm_r.outputs["Value"], col_ramp.inputs["Fac"])
 
-    # Single graphic curved wet highlight crescent (offset upper-left inside pool!)
-    sep_sub = nodes.new("ShaderNodeSeparateXYZ")
-    links.new(sub.outputs["Vector"], sep_sub.inputs["Vector"])
-    cresc_x = nodes.new("ShaderNodeMath")
-    cresc_x.operation = "LESS_THAN"
-    cresc_x.inputs[1].default_value = -0.02
-    links.new(sep_sub.outputs["X"], cresc_x.inputs[0])
-    cresc_band_lo = nodes.new("ShaderNodeMath")
-    cresc_band_lo.operation = "GREATER_THAN"
-    cresc_band_lo.inputs[1].default_value = 0.66
-    links.new(norm_r.outputs["Value"], cresc_band_lo.inputs[0])
-    cresc_band_hi = nodes.new("ShaderNodeMath")
-    cresc_band_hi.operation = "LESS_THAN"
-    cresc_band_hi.inputs[1].default_value = 0.74
-    links.new(norm_r.outputs["Value"], cresc_band_hi.inputs[0])
-    cresc_m1 = nodes.new("ShaderNodeMath")
-    cresc_m1.operation = "MULTIPLY"
-    links.new(cresc_band_lo.outputs["Value"], cresc_m1.inputs[0])
-    links.new(cresc_band_hi.outputs["Value"], cresc_m1.inputs[1])
-    cresc_m2 = nodes.new("ShaderNodeMath")
-    cresc_m2.operation = "MULTIPLY"
-    links.new(cresc_m1.outputs["Value"], cresc_m2.inputs[0])
-    links.new(cresc_x.outputs["Value"], cresc_m2.inputs[1])
+    # Noise-broken glossy specular sheen patches (organic wet puddle streaks, NOT a geometric target ring!)
+    if mode == "scorch":
+        final_base = col_ramp.outputs["Color"]
+    else:
+        sheen_gt = nodes.new("ShaderNodeMath")
+        sheen_gt.operation = "GREATER_THAN"
+        sheen_gt.inputs[1].default_value = 0.68
+        links.new(noise.outputs["Fac"], sheen_gt.inputs[0])
 
-    mix_cresc = nodes.new("ShaderNodeMix")
-    mix_cresc.data_type = "RGBA"
-    mix_cresc.inputs["B"].default_value = (0.52, 0.045, 0.055, 1.0)
-    links.new(cresc_m2.outputs["Value"], mix_cresc.inputs["Factor"])
-    links.new(col_ramp.outputs["Color"], mix_cresc.inputs["A"])
+        sheen_in = nodes.new("ShaderNodeMath")
+        sheen_in.operation = "LESS_THAN"
+        sheen_in.inputs[1].default_value = 0.82
+        links.new(norm_r.outputs["Value"], sheen_in.inputs[0])
 
-    # Pure graphic Emission + Transparent BSDF (ZERO floor-light glare wash, razor-clean 1930s cel blood!)
+        sheen_mask = nodes.new("ShaderNodeMath")
+        sheen_mask.operation = "MULTIPLY"
+        links.new(sheen_gt.outputs["Value"], sheen_mask.inputs[0])
+        links.new(sheen_in.outputs["Value"], sheen_mask.inputs[1])
+
+        mix_cresc = nodes.new("ShaderNodeMix")
+        mix_cresc.data_type = "RGBA"
+        mix_cresc.inputs["B"].default_value = (0.34, 0.020, 0.028, 1.0) if mode == "blood" else (0.76, 0.36, 0.14, 1.0)
+        links.new(sheen_mask.outputs["Value"], mix_cresc.inputs["Factor"])
+        links.new(col_ramp.outputs["Color"], mix_cresc.inputs["A"])
+        final_base = mix_cresc.outputs["Result"]
+
+    # Modulate puddle by stepped diffuse lighting probe so it TAKES CAST SHADOWS & venue noir lighting!
+    p_diff = nodes.new("ShaderNodeBsdfDiffuse")
+    p_diff.inputs["Color"].default_value = (1.0, 1.0, 1.0, 1.0)
+    p_s2r = nodes.new("ShaderNodeShaderToRGB")
+    links.new(p_diff.outputs["BSDF"], p_s2r.inputs["Shader"])
+    p_lr = nodes.new("ShaderNodeValToRGB")
+    p_lr.color_ramp.elements[0].position = 0.14
+    p_lr.color_ramp.elements[0].color = (0.48, 0.44, 0.52, 1.0)
+    p_lr.color_ramp.elements[1].position = 0.36
+    p_lr.color_ramp.elements[1].color = (1.0, 0.98, 0.96, 1.0)
+    links.new(p_s2r.outputs["Color"], p_lr.inputs["Fac"])
+
+    lit_pool = nodes.new("ShaderNodeMix")
+    lit_pool.data_type = "RGBA"
+    lit_pool.blend_type = "MULTIPLY"
+    lit_pool.inputs["Factor"].default_value = 0.85
+    links.new(final_base, lit_pool.inputs["A"])
+    links.new(p_lr.outputs["Color"], lit_pool.inputs["B"])
+
     emit = nodes.new("ShaderNodeEmission")
-    emit.inputs["Strength"].default_value = 0.96
-    links.new(mix_cresc.outputs["Result"], emit.inputs["Color"])
+    emit.inputs["Strength"].default_value = 0.94
+    links.new(lit_pool.outputs["Result"], emit.inputs["Color"])
 
     trans = nodes.new("ShaderNodeBsdfTransparent")
     mix_sh = nodes.new("ShaderNodeMixShader")
@@ -644,15 +720,45 @@ def make_volumetric_beam_material(name: str, rgb: tuple[float, float, float], al
     v_fade.inputs["To Max"].default_value = 1.0
     links.new(sep.outputs["Y"], v_fade.inputs["Value"])
 
+    # Smoky air noise modulation + near-camera depth fade so f2 close-ups NEVER get milky haze!
+    sm_noise = nodes.new("ShaderNodeTexNoise")
+    sm_noise.inputs["Scale"].default_value = 3.2
+    sm_noise.inputs["Detail"].default_value = 2.0
+    links.new(tc.outputs["Object"], sm_noise.inputs["Vector"])
+    sm_range = nodes.new("ShaderNodeMapRange")
+    sm_range.inputs["From Min"].default_value = 0.25
+    sm_range.inputs["From Max"].default_value = 0.78
+    sm_range.inputs["To Min"].default_value = 0.55
+    sm_range.inputs["To Max"].default_value = 1.25
+    links.new(sm_noise.outputs["Fac"], sm_range.inputs["Value"])
+
+    cam_d = nodes.new("ShaderNodeCameraData")
+    d_fade = nodes.new("ShaderNodeMapRange")
+    d_fade.inputs["From Min"].default_value = 1.8
+    d_fade.inputs["From Max"].default_value = 3.4
+    d_fade.inputs["To Min"].default_value = 0.0
+    d_fade.inputs["To Max"].default_value = 1.0
+    links.new(cam_d.outputs["View Z Depth"], d_fade.inputs["Value"])
+
     m1 = nodes.new("ShaderNodeMath")
     m1.operation = "MULTIPLY"
     links.new(pow_f.outputs["Value"], m1.inputs[0])
     links.new(v_fade.outputs["Result"], m1.inputs[1])
 
+    m_sm = nodes.new("ShaderNodeMath")
+    m_sm.operation = "MULTIPLY"
+    links.new(m1.outputs["Value"], m_sm.inputs[0])
+    links.new(sm_range.outputs["Result"], m_sm.inputs[1])
+
+    m_df = nodes.new("ShaderNodeMath")
+    m_df.operation = "MULTIPLY"
+    links.new(m_sm.outputs["Value"], m_df.inputs[0])
+    links.new(d_fade.outputs["Result"], m_df.inputs[1])
+
     m2 = nodes.new("ShaderNodeMath")
     m2.operation = "MULTIPLY"
     m2.inputs[1].default_value = alpha
-    links.new(m1.outputs["Value"], m2.inputs[0])
+    links.new(m_df.outputs["Value"], m2.inputs[0])
 
     emit = nodes.new("ShaderNodeEmission")
     emit.inputs["Color"].default_value = (rgb[0], rgb[1], rgb[2], 1.0)
@@ -934,25 +1040,25 @@ def setup_compositor(scene: bpy.types.Scene, boss_id: str) -> None:
     glare.location = (-280, 0)
     glare.inputs["Type"].default_value = "Bloom"
     glare.inputs["Quality"].default_value = "High"
-    glare.inputs["Threshold"].default_value = 0.94 if boss_id not in ("ivy", "bessie") else 0.82
-    glare.inputs["Strength"].default_value = 0.34 if boss_id not in ("ivy", "bessie") else 0.48
-    glare.inputs["Size"].default_value = 0.68
+    glare.inputs["Threshold"].default_value = 0.96 if boss_id not in ("ivy", "bessie") else 0.84
+    glare.inputs["Strength"].default_value = 0.24 if boss_id not in ("ivy", "bessie") else 0.40
+    glare.inputs["Size"].default_value = 0.50
 
     cb = ng.nodes.new("CompositorNodeColorBalance")
     cb.location = (0, 0)
     cb.inputs["Type"].default_value = "Lift/Gamma/Gain"
-    cb.inputs["Factor"].default_value = 0.90
+    cb.inputs["Factor"].default_value = 0.92
 
-    # Per-venue 1930s split-tone noir grades (calibrated for Standard view transform -> vivid paper whites & deep inks!)
+    # Per-venue 1930s split-tone noir grades (true deep black point <= 12 even on f2 close-ups, vivid paper whites!)
     grades = {
-        "bertie":  ((0.97, 0.94, 0.99, 1.0), (1.02, 0.99, 0.94, 1.0), (1.06, 1.01, 0.92, 1.0)),
-        "charlie": ((0.94, 0.97, 1.04, 1.0), (0.98, 1.00, 1.04, 1.0), (1.04, 1.01, 0.96, 1.0)),
-        "desi":    ((0.93, 0.96, 1.05, 1.0), (0.97, 1.00, 1.04, 1.0), (1.04, 1.00, 0.96, 1.0)),
-        "tippi":   ((0.98, 0.93, 1.04, 1.0), (1.02, 0.98, 1.03, 1.0), (1.06, 1.00, 0.96, 1.0)),
-        "bessie":  ((0.98, 0.93, 1.05, 1.0), (1.02, 0.97, 1.05, 1.0), (1.06, 0.98, 1.05, 1.0)),
-        "harry":   ((0.97, 0.95, 0.99, 1.0), (1.03, 0.99, 0.93, 1.0), (1.07, 1.01, 0.91, 1.0)),
-        "ivy":     ((0.93, 0.99, 1.04, 1.0), (0.96, 1.02, 1.04, 1.0), (1.02, 1.04, 1.00, 1.0)),
-        "kewpie":  ((1.00, 0.94, 0.96, 1.0), (1.04, 0.99, 0.92, 1.0), (1.08, 1.00, 0.90, 1.0)),
+        "bertie":  ((0.94, 0.91, 0.95, 1.0), (1.02, 0.99, 0.93, 1.0), (1.08, 1.02, 0.92, 1.0)),
+        "charlie": ((0.90, 0.94, 1.00, 1.0), (0.98, 1.00, 1.04, 1.0), (1.06, 1.02, 0.96, 1.0)),
+        "desi":    ((0.90, 0.93, 1.00, 1.0), (0.97, 1.00, 1.04, 1.0), (1.06, 1.01, 0.96, 1.0)),
+        "tippi":   ((0.94, 0.90, 0.99, 1.0), (1.02, 0.98, 1.03, 1.0), (1.08, 1.01, 0.96, 1.0)),
+        "bessie":  ((0.94, 0.89, 1.00, 1.0), (1.02, 0.97, 1.05, 1.0), (1.08, 0.98, 1.06, 1.0)),
+        "harry":   ((0.94, 0.92, 0.95, 1.0), (1.03, 0.99, 0.92, 1.0), (1.08, 1.02, 0.90, 1.0)),
+        "ivy":     ((0.90, 0.95, 0.99, 1.0), (0.96, 1.02, 1.04, 1.0), (1.04, 1.05, 1.00, 1.0)),
+        "kewpie":  ((0.96, 0.91, 0.92, 1.0), (1.04, 0.99, 0.91, 1.0), (1.09, 1.01, 0.89, 1.0)),
     }
     lift, gamma, gain = grades.get(boss_id, grades["bertie"])
     for inp in cb.inputs:
@@ -963,27 +1069,60 @@ def setup_compositor(scene: bpy.types.Scene, boss_id: str) -> None:
         elif inp.identifier == "Gain" and inp.type == "RGBA":
             inp.default_value = gain
 
-    # Subtle radial cinema oval vignette (frames 1930s noir mood cleanly without darkening center subjects!)
+    # Subtle radial cinema oval vignette
     mask = ng.nodes.new("CompositorNodeEllipseMask")
     mask.location = (-80, -280)
-    mask.inputs["Size"].default_value = (0.92, 0.90)
+    mask.inputs["Size"].default_value = (0.94, 0.92)
 
     blur = ng.nodes.new("CompositorNodeBlur")
     blur.location = (120, -280)
-    blur.inputs["Size"].default_value = (260.0, 260.0)
+    blur.inputs["Size"].default_value = (240.0, 240.0)
 
     vig_mix = ng.nodes.new("ShaderNodeMix")
     vig_mix.data_type = "RGBA"
     vig_mix.blend_type = "MULTIPLY"
-    vig_mix.inputs["Factor"].default_value = 0.20
-    vig_mix.location = (300, 0)
+    vig_mix.inputs["Factor"].default_value = 0.22
+    vig_mix.location = (280, 0)
+
+    # AUTHENTIC 1930s ANIMATED CELLULOID FILM GRAIN (~2.5% soft-light 4D noise -> kills dark banding!)
+    grain = ng.nodes.new("ShaderNodeTexNoise")
+    grain.location = (260, -260)
+    grain.noise_dimensions = "4D"
+    grain.inputs["Scale"].default_value = 420.0
+    grain.inputs["Detail"].default_value = 1.0
+    grain.inputs["Roughness"].default_value = 0.5
+    drv = grain.inputs["W"].driver_add("default_value").driver
+    drv.expression = "frame * 0.37"
+
+    grain_mix = ng.nodes.new("ShaderNodeMix")
+    grain_mix.data_type = "RGBA"
+    grain_mix.blend_type = "SOFT_LIGHT"
+    grain_mix.inputs["Factor"].default_value = 0.055
+    grain_mix.location = (480, 0)
+
+    # CLASSIC 1930s FLEISCHER / CUPHEAD CIRCULAR IRIS-OUT ON FINAL 10 FRAMES (fr=186..195)!
+    iris = ng.nodes.new("CompositorNodeEllipseMask")
+    iris.name = "IrisOutMask"
+    iris.location = (460, -280)
+    iris.inputs["Size"].default_value = (1.60, 2.85)  # Wide open (>16:9 diagonal) until fr=186!
+    iris.inputs["Position"].default_value = (0.52, 0.50)
+
+    iris_mix = ng.nodes.new("ShaderNodeMix")
+    iris_mix.data_type = "RGBA"
+    iris_mix.blend_type = "MULTIPLY"
+    iris_mix.inputs["Factor"].default_value = 1.0
+    iris_mix.location = (660, 0)
 
     ng.links.new(rl.outputs["Image"], glare.inputs["Image"])
     ng.links.new(glare.outputs["Image"], cb.inputs["Image"])
     ng.links.new(mask.outputs["Mask"], blur.inputs["Image"])
     ng.links.new(cb.outputs["Image"], vig_mix.inputs["A"])
     ng.links.new(blur.outputs["Image"], vig_mix.inputs["B"])
+    ng.links.new(vig_mix.outputs["Result"], grain_mix.inputs["A"])
+    ng.links.new(grain.outputs["Factor"], grain_mix.inputs["B"])
+    ng.links.new(grain_mix.outputs["Result"], iris_mix.inputs["A"])
+    ng.links.new(iris.outputs["Mask"], iris_mix.inputs["B"])
 
     out = ng.nodes.new("NodeGroupOutput")
-    out.location = (560, 0)
-    ng.links.new(vig_mix.outputs["Result"], out.inputs["Image"])
+    out.location = (860, 0)
+    ng.links.new(iris_mix.outputs["Result"], out.inputs["Image"])

@@ -82,28 +82,49 @@ function addGouacheTexture(
   ctx.lineTo(532, 990);
   ctx.stroke();
 
-  // Burgundy bowling collar & V lapel
+  // Burgundy bowling camp collar: open cream V-neck flanked by TWO turned-down burgundy lapel wings (ZERO V-bandana!)
   ctx.fillStyle = "#6e1c2b";
-  ctx.fillRect(0, 0, 1024, 145);
+  ctx.fillRect(0, 0, 1024, 105);
+  // Open cream collar V at front center
+  ctx.fillStyle = "#f2e5c6";
   ctx.beginPath();
-  ctx.moveTo(395, 145);
-  ctx.lineTo(512, 285);
-  ctx.lineTo(629, 145);
+  ctx.moveTo(440, 0);
+  ctx.lineTo(584, 0);
+  ctx.lineTo(512, 185);
   ctx.closePath();
-  ctx.fillStyle = "#6e1c2b";
   ctx.fill();
+  // Left & right turned-down burgundy camp-collar lapel points pointing OUTWARD
+  ctx.fillStyle = "#6e1c2b";
   ctx.strokeStyle = "#140c09";
   ctx.lineWidth = 10;
-  ctx.stroke();
+  // Viewer-left lapel wing
   ctx.beginPath();
-  ctx.moveTo(0, 145);
-  ctx.lineTo(395, 145);
-  ctx.moveTo(629, 145);
-  ctx.lineTo(1024, 145);
+  ctx.moveTo(350, 95);
+  ctx.lineTo(445, 78);
+  ctx.lineTo(506, 185);
+  ctx.lineTo(418, 222);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // Viewer-right lapel wing
+  ctx.beginPath();
+  ctx.moveTo(674, 95);
+  ctx.lineTo(579, 78);
+  ctx.lineTo(518, 185);
+  ctx.lineTo(606, 222);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // Collar bottom ink seam
+  ctx.beginPath();
+  ctx.moveTo(0, 105);
+  ctx.lineTo(350, 105);
+  ctx.moveTo(674, 105);
+  ctx.lineTo(1024, 105);
   ctx.stroke();
 
   // Cream buttons
-  for (const by of [330, 465, 600, 735, 870]) {
+  for (const by of [250, 395, 540, 685, 830]) {
     ctx.beginPath();
     ctx.arc(512, by, 14, 0, Math.PI * 2);
     ctx.fillStyle = "#e6d4b2";
@@ -113,37 +134,37 @@ function addGouacheTexture(
     ctx.stroke();
   }
 
-  // Left chest pocket (character's left = viewer's right = x=560..720, clear of suspender!)
+  // Left chest pocket positioned cleanly on FRONT-RIGHT chest (x=538..654) so ALL 5 letters of "Sonny" NEVER wrap or clip!
   ctx.fillStyle = "#efe0be";
   ctx.strokeStyle = "#140c09";
   ctx.lineWidth = 8;
   ctx.beginPath();
-  ctx.moveTo(566, 412);
-  ctx.lineTo(724, 412);
-  ctx.lineTo(724, 535);
-  ctx.quadraticCurveTo(645, 570, 566, 535);
+  ctx.moveTo(542, 412);
+  ctx.lineTo(656, 412);
+  ctx.lineTo(656, 526);
+  ctx.quadraticCurveTo(599, 558, 542, 526);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
   // Burgundy pocket piping
   ctx.fillStyle = "#6e1c2b";
-  ctx.fillRect(568, 414, 154, 24);
-  ctx.strokeRect(568, 414, 154, 24);
+  ctx.fillRect(544, 414, 110, 22);
+  ctx.strokeRect(544, 414, 110, 22);
 
-  // "Sonny" vintage script prominently above pocket (reads left-to-right cleanly, clear of suspender!)
+  // "Sonny" vintage script centered cleanly at x=599 (100% visible in f2 close-ups & f11 finales!)
   ctx.fillStyle = "#241014";
-  ctx.font = "italic bold 66px Georgia, serif";
+  ctx.font = "italic bold 44px Georgia, serif";
   ctx.textAlign = "center";
-  ctx.fillText("Sonny", 648, 386);
+  ctx.fillText("Sonny", 599, 390);
 
-  // Charcoal-burgundy suspenders front & back (offset clear of pocket script!)
-  for (const sx of [384, 742, 125, 899]) {
+  // Charcoal-burgundy suspenders front & back (pushed clearly outside pocket!)
+  for (const sx of [388, 696, 125, 899]) {
     ctx.fillStyle = "#521926";
-    ctx.fillRect(sx - 18, 110, 36, 914);
+    ctx.fillRect(sx - 18, 95, 36, 929);
     ctx.strokeStyle = "#120a08";
     ctx.lineWidth = 7;
-    ctx.strokeRect(sx - 18, 110, 36, 914);
+    ctx.strokeRect(sx - 18, 95, 36, 929);
     ctx.fillStyle = "#dfa942";
     ctx.fillRect(sx - 23, 700, 46, 30);
     ctx.strokeRect(sx - 23, 700, 46, 30);
@@ -546,14 +567,14 @@ function addGouacheTexture(
     ctx.stroke();
   }
 
-  // "KEWPIE" pocket (viewer-right chest)
+  // "KEWPIE" pocket centered cleanly on front chest between lapels (all 6 letters always readable!)
   ctx.fillStyle = "#6c1d28";
-  ctx.fillRect(576, 360, 168, 28);
-  ctx.strokeRect(576, 360, 168, 128);
-  ctx.fillStyle = "#5c141c";
-  ctx.font = "bold 46px Georgia, serif";
+  ctx.fillRect(542, 366, 134, 24);
+  ctx.strokeRect(542, 366, 134, 110);
+  ctx.fillStyle = "#481016";
+  ctx.font = "bold 38px Georgia, serif";
   ctx.textAlign = "center";
-  ctx.fillText("KEWPIE", 660, 342);
+  ctx.fillText("KEWPIE", 609, 348);
   savePng("kewpie_shirt.png", c);
 }
 
@@ -634,34 +655,72 @@ function addGouacheTexture(
   savePng("floor_metal.png", c);
 }
 
-// 14. NEW: Leaded 1930s Tiffany stained-glass lamp shade texture (Ivy)
+// 14. ROUND 4B: Authentic Art Nouveau leaded purple-wisteria & amber/bronze Tiffany stained-glass lamp shade (Ivy — NOVEL.md:1235, zero beach ball!)
 {
   const c = createCanvas(1024, 1024);
   const ctx = c.getContext("2d");
-  const cols = 12;
-  const rows = 6;
-  const cw = 1024 / cols;
-  const rh = 1024 / rows;
-  const palette = ["#f2b838", "#3ec8b8", "#e86830", "#d83848", "#f6d868", "#2e9ca8"];
-  for (let r = 0; r < rows; r++) {
-    for (let col = 0; col < cols; col++) {
-      ctx.fillStyle = palette[(r * 3 + col) % palette.length];
-      ctx.fillRect(col * cw, r * rh, cw, rh);
-      // Inner stained glass glow
-      ctx.fillStyle = "rgba(255,250,220,0.22)";
-      ctx.fillRect(col * cw + 14, r * rh + 14, cw - 28, rh - 28);
-      // Heavy black lead cames
-      ctx.strokeStyle = "#120e0b";
-      ctx.lineWidth = 14;
-      ctx.strokeRect(col * cw, r * rh, cw, rh);
+  // Deep leaded plum-violet stained glass base (100% Art Nouveau purple wisteria — ZERO rainbow beach-ball tiles!)
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, 1024);
+  bgGrad.addColorStop(0, "#2f1448");
+  bgGrad.addColorStop(0.45, "#5c258a");
+  bgGrad.addColorStop(0.85, "#3a1b5c");
+  bgGrad.addColorStop(1, "#26123c");
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, 1024, 1024);
+
+  const rng = mkRng(1414);
+  // Top antique bronze filigree crown + leafy dark-sage wisteria canopy
+  ctx.fillStyle = "#3a2818";
+  ctx.fillRect(0, 0, 1024, 88);
+  ctx.strokeStyle = "#120c08";
+  ctx.lineWidth = 14;
+  ctx.strokeRect(0, 0, 1024, 88);
+
+  // Subtle dark olive-emerald leaded foliage vines strictly at top canopy
+  const leafColors = ["#2c5a3e", "#3a6e4c", "#234a34"];
+  for (let i = 0; i < 28; i++) {
+    ctx.beginPath();
+    ctx.ellipse(i * 38 + 18, 128 + (i % 3) * 26, 26, 16, (i % 2 ? 0.35 : -0.35), 0, Math.PI * 2);
+    ctx.fillStyle = leafColors[i % leafColors.length];
+    ctx.fill();
+    ctx.strokeStyle = "#140e0a";
+    ctx.lineWidth = 8;
+    ctx.stroke();
+  }
+
+  // Full-height hanging Art Nouveau PURPLE WISTERIA blossom clusters (lilac, violet, royal purple, orchid, soft lavender!)
+  const wisteriaColors = ["#a858e8", "#7a32ba", "#d092ff", "#5c2290", "#be72f4", "#e6c0ff", "#8c3ed0"];
+  for (let cluster = 0; cluster < 14; cluster++) {
+    const cx = cluster * 74 + 36;
+    const clLen = 640 + (cluster % 3) * 90;
+    for (let py = 145; py < Math.min(910, 145 + clLen); py += 42) {
+      const spread = (1.0 - (py - 145) / (clLen + 100)) * 36 + 14;
+      for (const dx of [-spread * 0.52, 0, spread * 0.52]) {
+        ctx.beginPath();
+        ctx.ellipse(cx + dx, py, 21, 27, dx * 0.015, 0, Math.PI * 2);
+        ctx.fillStyle = wisteriaColors[Math.floor(rng() * wisteriaColors.length)];
+        ctx.fill();
+        ctx.strokeStyle = "#16100c";
+        ctx.lineWidth = 9;
+        ctx.stroke();
+      }
     }
   }
-  // Scalloped emerald bottom border
-  ctx.fillStyle = "#2eb89e";
-  ctx.fillRect(0, 860, 1024, 164);
-  ctx.strokeStyle = "#120e0b";
-  ctx.lineWidth = 16;
-  ctx.strokeRect(0, 860, 1024, 164);
+
+  // Scalloped antique bronze bottom edging
+  ctx.fillStyle = "#4c3620";
+  ctx.fillRect(0, 920, 1024, 104);
+  ctx.strokeStyle = "#100a06";
+  ctx.lineWidth = 14;
+  ctx.strokeRect(0, 920, 1024, 104);
+  for (let sx = 32; sx < 1024; sx += 64) {
+    ctx.beginPath();
+    ctx.arc(sx, 972, 16, 0, Math.PI * 2);
+    ctx.fillStyle = "#b88a42";
+    ctx.fill();
+    ctx.lineWidth = 6;
+    ctx.stroke();
+  }
   savePng("tiffany_lamp.png", c);
 }
 
@@ -907,4 +966,189 @@ function addGouacheTexture(
   savePng("barrel_oak.png", c);
 }
 
-console.log(`ok generated 23 hand-inked 1024x1024 UV textures in ${outDir}`);
+// 24. NEW (Round 4): Bessie's plain shimmering purple sequined skirt (ZERO duplicate heart on lower waist!)
+{
+  const c = createCanvas(1024, 1024);
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#622886";
+  ctx.fillRect(0, 0, 1024, 1024);
+  const rng = mkRng(2424);
+  for (let y = 22; y < 1010; y += 44) {
+    for (let x = (Math.floor(y / 44) % 2 === 0 ? 22 : 44); x < 1024; x += 44) {
+      const bright = rng();
+      ctx.beginPath();
+      ctx.arc(x, y, 16, 0, Math.PI * 2);
+      ctx.fillStyle =
+        bright > 0.80 ? "#e8bcff" : bright > 0.42 ? "#8f42bd" : "#431660";
+      ctx.fill();
+      ctx.strokeStyle = "#1c0929";
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    }
+  }
+  // Subtle jagged sequin fringe trim at very bottom hem
+  ctx.fillStyle = "#2c0d42";
+  ctx.fillRect(0, 965, 1024, 59);
+  savePng("bessie_dress_plain.png", c);
+}
+
+// 25. NEW (Round 4): Warm amber-ivory 1930s speakeasy checkerboard floor (matches Bertie's backdrop!)
+{
+  const c = createCanvas(1024, 1024);
+  const ctx = c.getContext("2d");
+  const cells = 6;
+  const sz = 1024 / cells;
+  for (let r = 0; r < cells; r++) {
+    for (let col = 0; col < cells; col++) {
+      ctx.fillStyle = (r + col) % 2 === 0 ? "#c8b08a" : "#2b201c";
+      ctx.fillRect(col * sz, r * sz, sz, sz);
+      ctx.strokeStyle = "#16100e";
+      ctx.lineWidth = 6;
+      ctx.strokeRect(col * sz, r * sz, sz, sz);
+    }
+  }
+  addGouacheTexture(ctx, 1024, 1024, 2525, 0.075);
+  savePng("floor_checker_warm.png", c);
+}
+
+// 26. NEW (Round 4): Plum & warm-cream Art Deco ballroom checkerboard floor (matches Bessie's backdrop!)
+{
+  const c = createCanvas(1024, 1024);
+  const ctx = c.getContext("2d");
+  const cells = 6;
+  const sz = 1024 / cells;
+  for (let r = 0; r < cells; r++) {
+    for (let col = 0; col < cells; col++) {
+      ctx.fillStyle = (r + col) % 2 === 0 ? "#b89c8e" : "#3a223e";
+      ctx.fillRect(col * sz, r * sz, sz, sz);
+      ctx.strokeStyle = "#1a0e20";
+      ctx.lineWidth = 6;
+      ctx.strokeRect(col * sz, r * sz, sz, sz);
+    }
+  }
+  addGouacheTexture(ctx, 1024, 1024, 2626, 0.07);
+  savePng("floor_checker_plum.png", c);
+}
+
+// 27. ROUND 4B: Sonny's frayed faded-burgundy ball-shining towel (GDD.md:27, NOVEL.md:177 — rich oxblood cloth with subtle blood wipe!)
+{
+  const c = createCanvas(1024, 1024);
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#7c1e2e";
+  ctx.fillRect(0, 0, 1024, 1024);
+  // Subtle woven cream hem stripes along edges (NOT white snowball!)
+  ctx.fillStyle = "#d8c49e";
+  for (const y of [120, 168, 840, 888]) {
+    ctx.fillRect(0, y, 1024, 24);
+    ctx.strokeStyle = "#1a080c";
+    ctx.lineWidth = 6;
+    ctx.strokeRect(0, y, 1024, 24);
+  }
+  // Crosshatch 1930s hand-inked cloth folds (matching sonny-color-turnaround.jpeg!)
+  ctx.strokeStyle = "#24080e";
+  ctx.lineWidth = 7;
+  for (const x of [220, 480, 740]) {
+    ctx.beginPath();
+    ctx.moveTo(x, 60);
+    ctx.quadraticCurveTo(x + 22, 512, x - 14, 960);
+    ctx.stroke();
+  }
+  // Dark crimson cheek-wipe smudge
+  ctx.fillStyle = "#48060c";
+  ctx.beginPath();
+  ctx.ellipse(520, 500, 150, 95, 0.2, 0, Math.PI * 2);
+  ctx.fill();
+  addGouacheTexture(ctx, 1024, 1024, 2727, 0.055);
+  savePng("sonny_wipe_rag.png", c);
+}
+
+// 28. NEW (Round 4B): Galvanized corrugated industrial metal TRASH CAN texture (Bertie — NOVEL.md:245-267!)
+{
+  const c = createCanvas(1024, 1024);
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#7a8490";
+  ctx.fillRect(0, 0, 1024, 1024);
+  // Vertical corrugated steel flutes
+  const flutes = 20;
+  const fw = 1024 / flutes;
+  for (let i = 0; i < flutes; i++) {
+    const x = i * fw;
+    const g = ctx.createLinearGradient(x, 0, x + fw, 0);
+    g.addColorStop(0.0, "#4c545e");
+    g.addColorStop(0.35, "#9ea8b4");
+    g.addColorStop(0.70, "#68727e");
+    g.addColorStop(1.0, "#3d444e");
+    ctx.fillStyle = g;
+    ctx.fillRect(x, 0, fw, 1024);
+    ctx.strokeStyle = "#161a20";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, 1024);
+    ctx.stroke();
+  }
+  // Horizontal reinforcement bands & heavy rolled top rim
+  for (const [ry, rh] of [[0, 78], [460, 48], [946, 78]]) {
+    ctx.fillStyle = "#5d6672";
+    ctx.fillRect(0, ry, 1024, rh);
+    ctx.strokeStyle = "#12161c";
+    ctx.lineWidth = 9;
+    ctx.strokeRect(0, ry, 1024, rh);
+  }
+  // Alley grime & dent scuff marks
+  const rng = mkRng(2828);
+  for (let i = 0; i < 42; i++) {
+    ctx.fillStyle = rng() > 0.4 ? "rgba(28, 32, 36, 0.32)" : "rgba(180, 192, 204, 0.25)";
+    ctx.beginPath();
+    ctx.ellipse(rng() * 1024, 100 + rng() * 820, 18 + rng() * 54, 10 + rng() * 26, rng() * 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  addGouacheTexture(ctx, 1024, 1024, 2829, 0.05);
+  savePng("trash_can_metal.png", c);
+}
+
+// 29. NEW (Round 4B): Harry's deli-meat / poker-chip cross-section cap (NOVEL.md:1155, GDD.md:299!)
+{
+  const c = createCanvas(1024, 1024);
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#981622";
+  ctx.fillRect(0, 0, 1024, 1024);
+  // Outer coverall navy fabric rim
+  ctx.strokeStyle = "#263a5c";
+  ctx.lineWidth = 84;
+  ctx.beginPath();
+  ctx.arc(512, 512, 470, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = "#12080a";
+  ctx.lineWidth = 14;
+  ctx.beginPath();
+  ctx.arc(512, 512, 428, 0, Math.PI * 2);
+  ctx.stroke();
+  // Marbled red meat & darker arterial rings
+  ctx.fillStyle = "#b8202c";
+  ctx.beginPath();
+  ctx.arc(512, 512, 418, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#7c101a";
+  ctx.beginPath();
+  ctx.arc(440, 460, 190, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(610, 560, 150, 0, Math.PI * 2);
+  ctx.fill();
+  // Iconic cartoon central white spine vertebra bone!
+  ctx.fillStyle = "#f2e6cc";
+  ctx.strokeStyle = "#160a0a";
+  ctx.lineWidth = 14;
+  ctx.beginPath();
+  ctx.arc(512, 512, 112, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#6e1018";
+  ctx.beginPath();
+  ctx.arc(512, 512, 34, 0, Math.PI * 2);
+  ctx.fill();
+  savePng("harry_slice_meat.png", c);
+}
+
+console.log(`ok generated 29 hand-inked 1024x1024 UV textures in ${outDir}`);

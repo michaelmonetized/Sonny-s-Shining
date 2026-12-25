@@ -2,29 +2,34 @@
 
 Target: **AAA cinematic quality (≥90/100 from all 10 judges on every one of the 8 bosses)** — Mortal Kombat 1 brutal kinetic choreography & framing fused with 1930s Cuphead / Fleischer hand-inked cartoon-noir polish, faithful to `art/reference/*-turnaround.jpeg`.
 
-## Council Roster
+## Council Roster (10 Internal AAA Judges + 1 Outside Calibrator Judge)
 - **5 × Claude Opus 5.5** via Antigravity (`thought_level: "high"`, the highest effort Antigravity exposes for `claude-opus-5-5`; `claudeAgent` provider is disabled in this environment):
-  - **Opus-1**: Character Modeling & Silhouette
-  - **Opus-2**: Rigging, Animation & Combat Choreography
-  - **Opus-3**: Cinematography, Editing & Pacing
+  - **Opus-1**: Character Modeling, Silhouette & Novel Fidelity
+  - **Opus-2**: Rigging, Animation, Death Readability & Combat Choreography
+  - **Opus-3**: Cinematography, Editing, Variety & Pacing
   - **Opus-4**: Lighting, Shading, Materials & Lookdev
-  - **Opus-5**: Gore/VFX, Environment & Technical QA
+  - **Opus-5**: Gore/VFX, Environment, Novel Accuracy & Technical QA
 - **5 × Gemini 4 Neon** via Antigravity (`thought_level: "high"`):
-  - **Neon-1**: Art Direction & 1930s Cuphead-Noir Style
-  - **Neon-2**: Animation, Weight & Mortal Kombat Payoff
-  - **Neon-3**: Cinematography, Framing & Mobile Readability
+  - **Neon-1**: Art Direction, Novel Accuracy & 1930s Cuphead-Noir Style
+  - **Neon-2**: Animation, Weight, Corpse Poses & Mortal Kombat Payoff
+  - **Neon-3**: Cinematography, Framing, Cut Cleanliness & Mobile Readability
   - **Neon-4**: Lighting, Shaders, Atmosphere & Stage Design
   - **Neon-5**: Gore/VFX, Render Engine, Compositing & Delivery
+- **Outside Judge (11th Judge, Read-Only Calibration):**
+  - **Grok-Outside**: **Grok 4.7** via `cursor` (`model: "grok-4.7"`, `reasoning_effort: "high"`), scoring independently from rendered 2 fps & 4 fps contact sheets + full-res stills against the outside-panel calibration bar.
 
-## Explicit 100-Point AAA Rubric
-1. **Character Modeling & Silhouette (15 pts)** — turnaround fidelity, cohesive anatomy/costumes, clean silhouette, zero snowman/floating-limb artifacts.
-2. **Rigging & Animation (15 pts)** — articulated armatures (knees/elbows/spine/wrists/expressions), weight, anticipation, squash-and-stretch, follow-through, unique boss kill choreography.
-3. **Camera Direction & Shot Composition (15 pts)** — per-boss shot blocking, 2.39:1 letterbox & `FATALITY` stamp safe zones, eyeline continuity, true Vertigo dolly-zoom, dynamic arcs & framing.
-4. **Lighting & Color Grading (12 pts)** — motivated per-venue theatrical noir lighting, dark-boss rim separation, crisp graphic cel bands, atmospheric depth, zero plastic sheen or specular pool orb.
-5. **Gore / VFX Readability (13 pts)** — wound-anchored stylized 1930s cel-noir blood & boss-specific anatomical trauma/VFX, progressive blood decals, wet meniscus pool, zero noodle tubes or scribble arcs.
-6. **Stage & Set Dressing (10 pts)** — grounded 3D foreground/midground venue props bridging floor and painted backdrop cleanly, interactive kill props, zero double-floor horizon clash.
-7. **Timing, Pacing & Payoff Beat (10 pts)** — crisp 4-beat escalating MK rhythm locked to audio cues (`106 / 203 / 235 / 265 / 296 / 312`), visible contact & hitstop, iconic Shot 6 cheek towel-wipe tableau.
-8. **Technical Quality (10 pts)** — 1920×1080 resolution, high EEVEE samples, motion blur with clean constant cuts, compositor bloom/halation/grade, crisp H.264 encode (≤4 MB/boss), WCAG flash PASS.
+## Explicit 100-Point AAA Rubric (Rebalanced for Round 4+ with Novel Accuracy)
+> **Calibration Mandate (Outside Panel Round 3 Baseline = 41.4/100):** The internal Round 3 grand mean (`67.7`) was +26.3 pts inflated relative to the 11-judge outside panel (`kewpie 49.3`, `ivy 49.0`, `charlie 47.1`, `bertie 46.1`, `bessie 39.5`, `tippi 37.6`, `harry 31.5`, `desi 30.8`). Every judge MUST score ruthlessly against the outside-panel bar. Any boss that deviates from its novel kill method or leaves the boss looking upright/alive CANNOT score ≥90.
+
+1. **Novel & Canon Accuracy (15 pts)** — strict fidelity to [`NOVEL.md`](../../../NOVEL.md), [`SCRIPT.md`](../../../SCRIPT.md), [`GDD.md`](../../../GDD.md), and [`art/reference/*-turnaround.jpeg`](../../reference/ART-DIRECTION.md) as audited in [`NOVEL-AUDIT.md`](NOVEL-AUDIT.md): exact kill method, signature weapon/prop, venue details, species/costume/face traits, and aftermath. Book wins on any conflict.
+2. **Character Modeling & Silhouette (12 pts)** — turnaround fidelity, cohesive anatomy/costumes, clean silhouette, zero snowman/floating-limb/clipping/UV-bleed artifacts.
+3. **Rigging, Animation & Death Readability (15 pts)** — articulated limbs/expressions, anticipation + smear + 2–4f hitstop + squash-and-stretch + follow-through on ears/tails/wings/clothes, animated falls & landings (never hidden in dissolves), **unmistakable dead corpse pose** (X-eyes or closed lids, limp, grounded/dead weight), plus kill-specific Sonny reaction and set-specific button gag.
+4. **Camera Direction & Shot Composition (12 pts)** — varied per-boss shot blocking (breaking the shared 13-shot template & Sonny close-up), razor-clean hard cuts/iris (zero ghosted dissolves), 2.39:1 & `FATALITY` stamp safe zones, eyeline continuity, impact punch-ins.
+5. **Lighting & Color Grading (10 pts)** — motivated per-venue theatrical noir lighting, dark/pink-boss rim separation (especially Tippi, Bessie, Harry, Kewpie), crisp graphic cel bands, atmospheric depth, zero plastic sheen or specular pool orb.
+6. **Gore / VFX Readability (12 pts)** — wound-anchored stylized 1930s cel-noir blood & boss-specific trauma/VFX, **drawn ink-outlined starburst impact cards** (zero flat colored placeholder flashes), irregular blood/broth/scorch pool growing from body/drip ONLY after contact/fall (never a stamped concentric oval rug).
+7. **Stage & Set Dressing (8 pts)** — grounded 3D foreground/midground venue props matching the novel's encounter setting, interactive kill props, zero double-floor horizon clash.
+8. **Timing, Pacing & Payoff Beat (8 pts)** — crisp escalating MK rhythm locked to audio cues (`106 / 203 / 235 / 265 / 296 / 312`), visible contact & hitstop, animated collapses, lively <1s end hold with ongoing secondary motion (rolling pins, drifting feathers, bubbling broth, smoke, sway — never dead still by ~frame 190).
+9. **Technical & 1930s Celluloid Finish (8 pts)** — 1920×1080 resolution, 48-sample EEVEE, crisp ink outline + subtle film grain + gentle gate weave + halation + on-2s cartoon beats, clean motion blur with zero cut ghosting, crisp H.264 encode (≤4 MB/boss), WCAG flash PASS.
 
 ---
 
@@ -168,3 +173,153 @@ Calibration baseline from Michael: **28/100**.
 4. **Dynamic Weapon-Tip Gore, Inked One-Shot Splashes, Flat Settled Shards & Liquid Blood Pools (`gore.py`, `materials.py`):**
    - Anchor every Beat 1/2/3/4 splash crown dynamically to the actual weapon-tip contact position (`matrix_world`) and aim along exit vector; replace sine-wave pulsing with crisp one-shot expand→stretch→fall envelopes + bold ink outlines (`apply_ink_outline`) + 2-frame graphic starburst impact flash.
    - Rotate landed shards/splinters flat (`pitch = π/2`) on landing (`z = 0.015`), eliminate teleport pop by tuning velocities so all particles settle naturally by `sf=292`, add bold cel ink outlines to cartoon smoke/steam clouds (and clear smoke off Ivy's beak), vary blood pool silhouette/crescent per boss (modulated by lighting, starting at radius `0` until first contact, with a tapered drip stream from hanging wounds on `harry`/`desi`).
+
+---
+
+## Outside Panel Round 3 Calibration Benchmark (11 Judges: Chief of Staff + 10 Teammate Bots)
+
+**Audited build:** Commit `9666f15` (Round 3 1080p renders).  
+**Outside Panel Grand Mean:** **`41.4 / 100`** (Round 2 panel mean: `35.0`, Δ `+6.4`; Internal Council Round 3 mean was `67.7`, inflated by `+26.3 pts`!).
+
+| Boss | Outside Panel R2 Mean | Outside Panel R3 Mean | Δ R3 vs R2 | Primary Panel Verdict |
+| :--- | :---: | :---: | :---: | :--- |
+| **Kewpie** | 40.8 | **49.3** | +8.5 | Best dead read (heap among pins), but flat yellow square flash looks placeholder, heap mushy, pink blends into brown, Sonny cropped behind balloon. |
+| **Ivy** | 41.7 | **49.0** | +7.3 | Clear collapsed dead state in crate, but beach-ball lampshade, blood lake instead of charred soot, fall hidden in dissolve, face not clear. |
+| **Charlie** | 39.1 | **47.1** | +8.0 | Clear boiled death in pot, but crab blocks cleaver (reads as brown stick + white blob), oval blood rug instead of broth boil-over, static ~1.5–2s tail, eyestalks/hat cropped. |
+| **Bertie** | 37.1 | **46.1** | +9.0 | Good impact energy, but bottle reads as green club (not glass), streamers need gloopy splats, two-shot crops head; **novel audit**: must be industrial metal TRASH CAN (not oak barrel) with ears/X-eyed face visible! |
+| **Bessie** | 34.2 | **39.5** | +5.3 | Split verdict — payoff small/behind DJ sign, some judges see her upright/alive; purple-on-purple lacks rim; **novel audit**: must be Chelsea Smile (vinyl in mouth) + bowled like bowling ball through glass doors! |
+| **Tippi** | 33.2 | **37.6** | +4.4 | Looks alive upright on spear with wings spread & eyes open; navy lost against dark red curtains; **novel audit**: must be chrome dance pole "Tooth to Tailbone" (through beak out tailbone), sliding limp down shaft! |
+| **Harry** | 27.1 | **31.5** | +4.4 | Hovering intact & upright (doesn't look dead); weapon reads as white pipe/bat; arm blocks contact; **novel audit**: must be tow hook through chest + winch cable spin-wrap + delayed split into stacked deli-meat discs! |
+| **Desi** | 26.8 | **30.8** | +4.0 | Lowest score — floating upright with eyes open (reads as IK bug); thin grey rope; **novel audit**: must be sharpened wire coat hanger shoved into mouth, hooked on clothesline, zip & snap plummeting flat face-down! |
+| **Roster Mean** | **35.0** | **41.4** | **+6.4** | **#1 Lever:** Unmistakable dead corpse pose (X-eyes/closed lids, limp, grounded/dead weight) + strict Novel Accuracy + clean hard cuts (fix centered motion-blur cut ghosting at `fr=146`!). |
+
+### Outside Panel Audit of Superseded Round 4a Renders (`bertie` & `bessie`, Dec 25 ~7:15 AM ET)
+*(11 outside judges scored the old thread's pre-audit 6:27 AM ET Round 4a renders of `bertie.mp4` and `bessie.mp4`. Unanimous verdict: **superseded regression** — both kills contradicted `NOVEL.md` and added new ghosted crossfades. Round 4B re-stages both kills from scratch per `NOVEL-AUDIT.md`.)*
+
+| Judge | R4a Bertie | R4a Bessie |
+| :--- | :---: | :---: |
+| Chief of Staff | 46 | 38 |
+| Writer | 36 | 29 |
+| Director | 38 | 31 |
+| Marketing | 30 | 28 |
+| Design | 40 | 33 |
+| Editor | 30 | 24 |
+| PM | 36 | 30 |
+| Ops | 34 | 33 |
+| Engineering | 36 | 30 |
+| T3 Tots | 38 | 30 |
+| Revenue | 41 | 36 |
+| **Mean (11)** | **36.8** (R3: 46.1) | **31.1** (R3: 39.5) |
+
+### Outside Panel Audit of Superseded Round 4a Renders (`charlie` & `harry`, Dec 25 ~8:10 AM ET)
+*(11 outside judges scored the old thread's pre-audit 7:30–7:33 AM ET Round 4a renders of `charlie.mp4` and `harry.mp4`. Verdict: **superseded regression** — both kills missed the novel beats. `harry` is lowest on the roster and prioritized FIRST in the Round 4B rebuild queue.)*
+
+| Judge | R4a Charlie | R4a Harry |
+| :--- | :---: | :---: |
+| Chief of Staff | 42 | 30 |
+| Writer | 48 | 27 |
+| Design | 44 | 27 |
+| Marketing | 43 | 22 |
+| Director | 42 | 24 |
+| PM | 40 | 24 |
+| Editor | 42 | 18 |
+| Ops | 44 | 27 |
+| T3 Tots | 42 | 22 |
+| Engineering | 44 | 27 |
+| Revenue | 46 | 30 |
+| **Mean (11)** | **43.4** (R3: 47.1) | **25.3** (R3: 31.5) |
+
+### Outside Panel Audit of Superseded Round 4a Renders (`desi` & `ivy`, Dec 25 ~9:05 AM ET)
+*(11 outside judges scored the old thread's pre-audit 8:29 AM ET Round 4a renders of `desi.mp4` and `ivy.mp4`. `ivy` is strongest on the roster at 50.2, while `desi` (28.7) joins `harry` (25.3) as the two lowest — **`harry` and `desi` go FIRST in the Round 4B rebuild queue**.)*
+
+| Judge | R4a Desi | R4a Ivy |
+| :--- | :---: | :---: |
+| Chief of Staff | 32 | 48 |
+| Writer | 33 | 55 |
+| Marketing | 24 | 46 |
+| Editor | 26 | 49 |
+| Director | 27 | 46 |
+| PM | 28 | 51 |
+| Design | 29 | 50 |
+| Ops | 31 | 50 |
+| T3 Tots | 24 | 51 |
+| Revenue | 32 | 52 |
+| Engineering | 30 | 54 |
+| **Mean (11)** | **28.7** (R3: 30.8) | **50.2** (R3: 49.0) |
+
+### Outside Panel Audit of Superseded Round 4a Renders (`tippi` & `kewpie`, Dec 25 ~10:05 AM ET)
+*(11 outside judges scored the old thread's pre-audit 9:23–9:26 AM ET Round 4a renders of `tippi.mp4` and `kewpie.mp4`. Full Round 4a outside roster mean = **`36.5 / 100`** vs Round 3 `41.4` — confirming unanimous verdict that Round 4a is superseded. Panel-requested Round 4B rebuild order: **`harry`, `desi`, `bessie`, `tippi`, `bertie`, `kewpie`, `charlie`, `ivy`**.)*
+
+| Judge | R4a Tippi | R4a Kewpie |
+| :--- | :---: | :---: |
+| Chief of Staff | 35 | 30 |
+| Design | 34 | 41 |
+| Writer | 35 | 44 |
+| Marketing | 29 | 35 |
+| Editor | 33 | 44 |
+| Director | 30 | 47 |
+| PM | 30 | 42 |
+| Revenue | 37 | 47 |
+| Engineering | 36 | 47 |
+| T3 Tots | 35 | 45 |
+| Ops | 35 | 50 |
+| **Mean (11)** | **33.5** (R3: 37.6) | **42.9** (R3: 49.3) |
+
+### Outside Panel Audit — Round 4B Live Progress (`harry`, Dec 25 10:47 AM ET)
+*(First Round 4B rebuild judged by 11 outside bots: **Harry jumped +31.2 pts (`25.3 -> 56.5`)**, unanimous verdict that Harry now follows the novel and unmistakably reads as DEAD. Scores: CoS 55, Writer 61, T3 Tots 61, Revenue 58, PM 58, Marketing 57, Editor 57, Design 56, Ops 56, Director 52, Engineering 51. Grok 4.7 outside judge (`667d067d`) independently agreed: hook through chest and out back, readable winch spin and cable wrap, bloody poker-chip discs, muzzle scar and gold teeth. Next-pass Round 4C blockers logged for Harry: (1) visible hook-through-chest + reverse-angle bloody hook tip bursting out his spine with 2-4f hitstop & white flash; (2) separate red winch-lever pull insert; (3) sustained 1–1.5s lift-and-spin like a top with trailing ears/mustache & loop-by-loop tightening cable coils; (4) **8–12 thin poker-chip discs** instead of 3–4 thick slabs, with chips sliding/rolling across floor; (5) prominent muzzle scar & glinting pointed gold teeth; (6) replace grey hex-nut debris with red chip gore & sparks; (7) kill-specific Sonny button — flick a chip or flip a gold tooth — + fix iris side-matte & cut static tail.)*
+
+### Outside Panel Audit — Round 4B Live Progress (`desi` & `bessie`, Dec 25 11:16 & 11:45 AM ET)
+*(11 outside bots judged Round 4B `desi` and `bessie`: **Desi jumped +19.4 pts (`28.7 -> 48.1`)**, **Bessie jumped +14.3 pts (`31.1 -> 45.4`)**; Grok 4.7 addendum pending. Unanimous verdict: both now follow canon order and end as grounded corpses, but signature beats are implied by props instead of performed on screen, and the shared template drags all 3 bosses down.)*
+
+| Judge | R4B Desi | R4B Bessie |
+| :--- | :---: | :---: |
+| Chief of Staff | 62 | 47 |
+| Writer | 49 | 50 |
+| T3 Tots | 54 | 48 |
+| Editor | 54 | 47 |
+| Marketing | 49 | 46 |
+| Design | 47 | 42 |
+| Revenue | 44 | 46 |
+| Ops | 44 | 46 |
+| Director | 44 | 43 |
+| Engineering | 41 | 44 |
+| PM | 41 | 40 |
+| **Mean (11)** | **48.1** (R4a: 28.7, +19.4) | **45.4** (R4a: 31.1, +14.3) |
+
+**Round 4C blockers logged from Desi + Bessie + Shared-Template Panel Note:**
+- **Desi (11/11):** (1) Punch-in insert of sharpened wire hanger going INTO screaming open beak (2-4f hitstop), then cut to hook catching taut overhead clothesline spanning frame; (2) real side-tracking zip along line with smear frames, speed lines & dangling legs -> wire rips free with white snap frame + hitstop (+ optional look-down beat) -> hard plummet; (3) end **FLAT face-down** with squash splat, clean inked X-eyes (head turned to camera), hanger jutting from beak, and **ONE lone feather see-sawing down** (kill confetti storm); (4) add beak mustache & readable leg spurs, fix stegosaurus-like orange spike wedges.
+- **Bessie (11/11):** (1) Side-angle close-up of classic black 12" LP sliding edge-first into open mouth -> cheeks split ear-to-ear in one smear pass with ink cuts + hitstop -> **brass front-door key pops out of mouth** (glint/spin/ping) and Sonny catches it (kill grey headphone ring on head); (2) fold Bessie into a ball (squash) -> Sonny bowling wind-up -> roll with spin blur across checkerboard **THROUGH the splintering DJ booth AND out through the actual turquoise Art Deco glass doors** (hard shatter + follow camera + STRIKE card/pins sting; remove freestanding mirror panels); (3) end past broken doors among cool glass shards (no clashing tangerine sparks), folded & limp, bold inked X-eyes (replace yellow crescents), well-lit ear-to-ear smile, warm-white rim light separating black/dark fur from purple floor.
+- **Shared Template (11/11 across all 8 bosses):** (1) Replace identical static Sonny red-club loiter with **kill-specific Sonny buttons** and cut static hold before iris to ~0.5 s (Desi: pluck clothesline/flick hanger rust; Bessie: twirl/pocket key or bowling follow-through; Harry: flick chip/flip gold tooth); (2) replace stamped oval "rug" blood pool with **organic ink splats growing from wound/body** (Bessie: smear trail along roll path); (3) crisp hard cuts with anticipation + squash on every hit, white impact frame + 2-4f hitstop on each key beat, break locked wide shot at key beat, and replace shared Shot 2 Sonny close-up template; (4) push 1930s ink outline & film-grain pass.
+
+**Extra Round 4B requirements locked from this panel:**
+- **Tippi ("Tooth to Tailbone"):** Thick reflective blunt-end **chrome dance pole** with ripped floor flange (ZERO blade/spear tip!), entry straight into open screaming beak + exit below tailbone, jam into stage floor, stepped **gravity slide ALL THE WAY DOWN into a crumpled limp heap at the base** (wings collapsed straight down, head lolled, X-eyes, drifting feathers, blood running down pole into irregular base pool, warm-white follow-spot + rim light, ELEVATOR glow + Sonny eyeing elevator).
+- **Kewpie ("The Explosion"):** Launcher barrel jammed directly into Kewpie's open mouth, **start belly at normal size** in Shots 1–3 so staged rapid-fire inflation builds unmistakably (`0.82 -> 1.25 -> 1.75 -> 2.25x` balloon stretch hold), then **drawn ink-outlined comic starburst POP** -> **flat deflated ruptured sprawl on engine grating** (X-eyes, tongue out, splayed limbs, shredded mustard shirt, rolling balls/pins, 7th pin wobbles & topples `"STRIKE!"`, Sonny keeps smoking launcher only slung cleanly over shoulder, cool steel-white rim light).
+
+**Extra Round 4B requirements locked from this panel:**
+- **Desi (FIRST with Harry in rebuild queue):** Clear sharpened wire coat-hanger silhouette -> rammed into screaming open beak -> hooked over overhead clothesline -> lateral zip stripping golden feathers -> wire snaps/rips free with brief Coyote-style hang beat -> plummet & **flat grounded splat** (splayed limbs, X-eyes, irregular splat stain, lone feather drifting down, swaying snapped wire overhead — NEVER upright!). Thin curled beak mustache + leg spurs.
+- **Ivy ("GET LIT"):** Front half adds Tiffany base shoved in beak + cord plugged into wharf socket with spark/hitstop + **purple wisteria stained-glass shade** (zero rainbow dome) glowing during shock -> keep 2–3f Cuphead X-ray skeleton strobe -> **ZERO red blood** (pure charred soot/smoke/embers + scorch halo) -> animated teeter/fold/squash crash onto crate -> bulb flickers twice & pops out while Sonny blows on scorched fingers.
+
+**Extra Round 4B requirements locked from this panel:**
+- **Charlie:** Feature the **butcher's twine leg-binding beat** (trussing all 8 jointed crab legs together rather than cleaver hacking), shove Claude **eyestalks/headfirst into a visibly snug/too-small boiling copper pot** jammed down with Sonny's weight/boot until broth boils over onto the cobbles, give the mouse his Chaplin toothbrush mustache + eyestalk reins (flung off into flour without stealing the final focus), end on tied legs jutting out & twitching still + rattling lid/white flag + kill-specific Sonny salt/taste beat.
+- **Harry (FIRST in rebuild queue):** Front-3/4 forged **tow hook through chest** (3–4f hitstop, white flash, exit burst), **winch spin** wrapping Harry in tightening steel cable coils, **delayed split into neat cartoon cold-cut/poker-chip stacked discs** (red ring + white center, `"HARRY"` chest patch readable, head disc wobbles/slides off top, red cap lands, empty hook swings overhead, blood seeps from stack, NEVER upright!).
+
+**Extra Round 4B requirements locked from this panel:**
+- **Zero ghosted crossfades on ANY shot cut** (`fr=21, 28, 36, 53, 76, 98, 115, 130, 146`): enforce `motion_blur_position = "START"` + `motion_blur_shutter = 0.0` on every cut edge and hitstop frame.
+- **Bertie:** Grounded ribbed galvanized metal trash can (ZERO wooden barrel/pallet), on-screen forehead bottle smash leaving Sonny holding only the broken bottle neck, on-screen accordion fold + denting can, crooked lid clang over X-eyed face/ears/paw, blood seeping from base seams, and **Sonny tossing the broken bottle neck into the can** as his kill-specific button reaction.
+- **Bessie:** Zero waist bisection; **classic grooved black vinyl LP stays visibly lodged edge-first in her crimson ear-to-ear Chelsea smile**; **establish turquoise Art Deco glass double-doors in the opening wide**, then bowl curled Bessie across the checkerboard straight through the shattering/swinging doors; end on crumpled foreground X-eyed Bessie beyond the shattered doors with lodged vinyl, blood trail, warm-white rim light, DJ turntable needle-scratch wobble, and Sonny flipping the brass front-door key. *(Canon note: Bessie is a lavender-purple flapper figure per `GDD.md`/`bessie-turnaround.jpeg` — warm-white rim light separates her cleanly from the purple ballroom.)*
+
+### Round 4B (Novel-Accurate + Outside-Panel Calibrated) Execution Plan
+*(Note: The prior council thread started an uncommitted Round 4a render pass before the outside-panel feedback and novel audit arrived. Those queues are left undisturbed until completion; their diffs and contact sheets are audited as a candidate, preserving helpful lookdev/rig upgrades while replacing every novel deviation and outside-panel blocker documented in [`NOVEL-AUDIT.md`](NOVEL-AUDIT.md).)*
+
+1. **Fix Root-Cause Cut Ghosting (`build_fatality.py`):** Switch `motion_blur_position = "START"` and set `motion_blur_shutter = 0.0` on every cut frame (`cut_frames`) and hitstop frame — 100% eliminating the ghosted crossfade at `fr=146` and all shot cuts. Add gentle 1930s **projector gate weave** (`±0.0012`, WCAG 0 Hz-safe) and a crisp **1930s cartoon iris-out** on the final ~10 frames (`fr=186..195`).
+2. **Fix All 8 Novel Deviations + Sonny (`NOVEL-AUDIT.md`):**
+   - **Sonny:** Chipped canine tooth, stippled jowl stubble, slipping suspender loop, draped frayed burgundy ball-shining towel (not a round red-spotted ball), and **8 kill-specific finale reactions**.
+   - **Bertie:** Galvanized ribbed industrial metal **TRASH CAN** + popping metal lid; forehead glass bottle smash (shards + whiskey + flying gold tooth); accordion-fold slams into can; battered X-eyed bear face + little round ears + limp paws poking out; lid clang + red drip button gag.
+   - **Charlie:** **8 jointed crab legs**, **Chaplin toothbrush mustache**, **eyestalk reins**; readable steel cleaver crack + white flash/smear -> **butcher's twine binding all 8 legs** -> **headfirst slam into boiling stockpot** with **broth boil-over** (no blood rug!), X-eyed eyestalks drooping over rim, flour-dusted mouse surviving in panic + claw white flag / rattling lid button gag.
+   - **Desi:** **Sharpened wire coat hanger** (kill invented garrote & rope noose!), beak mustache + leg spurs; hanger jammed into wide-open beak -> hooked onto overhead clothesline -> zip & plucked-rooster feather burst -> **wire snaps & Desi plummets flat face-down with squash & bounce** (grounded limp X-eyed corpse, coat hanger protruding from beak, lone golden feather drifting down + swaying snapped wire).
+   - **Tippi:** **Heavy chrome dance pole** (with flange), silver glove claws, beauty mark, raven tail; **"Tooth to Tailbone"** impale through open yellow beak out lower spine -> pole planted into stage floor (wood crack + curtain swing) -> **gravity slide down shaft with squash**, collapsed limp wings, lolled X-eyed head, bright warm-white Broadway follow-spot + rim light, blood dripping down shaft, drifting feathers + pole quiver + ELEVATOR glow.
+   - **Bessie:** **"The Chelsea Smile" + "Strike"** — 12" vinyl LP jammed edge-first into screaming mouth (white flash + jagged crimson ear-to-ear slash + **brass front-door key** pops out) -> fold Bessie & **bowl her like a bowling ball** -> smash through DJ booth & **exploding Art Deco glass doors**! Close camera on foreground grounded X-eyed Chelsea-smile corpse + dangling broken headphone + warm-white spotlight rim + wobbling scratched vinyl & Sonny flipping the brass key!
+   - **Harry:** **Facial scar + pointed gold teeth**; front-facing **tow hook through chest & out back** -> **motorized winch spins Harry like a top wrapping 5 steel cable coils tighter & tighter** -> whip-yank **delayed split** -> **tumbles into 4–5 stacked cross-section deli-meat discs** (red meat + central white spine vertebra + `"HARRY"` chest disc) + oil/crimson spreading ONLY after impact! Warm sodium rim light; button gag: X-eyed bulldog head disc slowly slides off the top of the stack & plops onto the floor!
+   - **Ivy:** Repainted **Art Nouveau purple wisteria & amber/bronze leaded Tiffany glass** (`tiffany_lamp.png` — zero beach ball!), pillbox netted veil, power cord + sparking wharf outlet; lamp base shoved in beak + purple shade jammed on head -> plug in -> **2–3f Cuphead X-ray owl skeleton strobe** (WCAG PASS) -> **animated teeter/fold/squash fall onto solid `"IMPORTS"` crate, shade landing last** -> **blackened charred soot scorch** (zero blood lake!) + spilled pearls + clear X-eyed owl face; button gag: purple lamp flickers twice & pops out!
+   - **Kewpie:** Drawn **ink-outlined jagged 1930s starburst** (kill flat yellow square placeholder!), fix `Kewpie_TuxBack` clipping; launcher jammed to mouth -> **1f squash impact** + rapid-fire bowling balls -> **extreme splayed-limb balloon over-inflation** (purple-flushed cheeks) -> **KABOOM starburst pop** blasting bowling balls & shredded mustard shirt through the 10-pin rack -> readable deflated X-eyed sprawl + cool steel-white rim separating pink from brown boiler room! Button gag: **one last striped pin wobbles & topples ("STRIKE!") while fallen pins keep rolling & boiler vents steam**!
+3. **11-Judge Council Loop (5 Opus 5.5 + 5 Neon + 1 Grok 4.7 Outside Calibrator):** Render full chunked 1920×1080 48-sample MP4s, generate 2 fps + 4 fps contact sheets & full-res stills of contact, collapse, and final pose, and iterate until **all judges score ≥90/100 on all 8 bosses (including Novel Accuracy)**.

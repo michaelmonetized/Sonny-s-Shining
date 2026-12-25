@@ -373,33 +373,38 @@ def create_cartoon_glove(
             ink_target=False,
         )
 
-    curl = fist * 1.18
+    curl = fist * 1.45
     for fi, (fx, fz, flen, fan) in enumerate(
-        [(-0.058, 0.175, 0.125, 0.18), (0.0, 0.19, 0.14, 0.0), (0.058, 0.172, 0.12, -0.18)]
+        [(-0.056, 0.165, 0.125, 0.14), (0.0, 0.178, 0.138, 0.0), (0.056, 0.162, 0.12, -0.14)]
     ):
-        tip = (
-            (fx + math.sin(fan) * 0.035) * s,
-            -math.sin(curl) * 0.11 * s,
-            (fz + flen * (1.0 - 0.52 * fist)) * s,
-        )
-        pts = [
-            (fx * s, 0.0, fz * s),
-            ((fx + math.sin(fan) * 0.02) * s, -math.sin(curl) * 0.055 * s, (fz + flen * 0.56) * s),
-            tip,
-        ]
+        if fist >= 0.80:
+            # TRUE TIGHT CLOSED-FIST GRIP wrapping completely around weapon handle (-Y side)!
+            mid = (fx * 0.92 * s, -0.095 * s, (fz + 0.055) * s)
+            tip = (fx * 0.82 * s, -0.048 * s, (fz - 0.032) * s)
+            pts = [(fx * s, 0.01 * s, (fz - 0.01) * s), mid, tip]
+        else:
+            tip = (
+                (fx + math.sin(fan) * 0.035) * s,
+                -math.sin(curl) * 0.11 * s,
+                (fz + flen * (1.0 - 0.52 * fist)) * s,
+            )
+            pts = [
+                (fx * s, 0.0, fz * s),
+                ((fx + math.sin(fan) * 0.02) * s, -math.sin(curl) * 0.055 * s, (fz + flen * 0.56) * s),
+                tip,
+            ]
         create_rubber_hose_tube(
             f"{name}_Finger{fi}",
             pts,
-            radii=[0.030 * s, 0.028 * s, 0.027 * s],
+            radii=[0.032 * s, 0.030 * s, 0.028 * s],
             mat=mat_glove,
             outline=0.007 * s,
             parent=root,
             cap_round=True,
         )
-        # Sculpted rounded fingertip cap
         create_sculpted_sphere(
             f"{name}_Fingertip{fi}",
-            radius=0.028 * s,
+            radius=0.029 * s,
             mat=mat_glove,
             subsurf=0,
             outline=0.0,
@@ -409,12 +414,17 @@ def create_cartoon_glove(
         )
 
     tx = side * 0.096 * s
-    t_tip = (tx * (1.35 - 0.55 * fist), -0.08 * s, 0.155 * s)
-    t_pts = [
-        (tx * 0.72, -0.01 * s, 0.07 * s),
-        (tx * 1.24, -0.04 * s, 0.125 * s),
-        t_tip,
-    ]
+    if fist >= 0.80:
+        # Thumb locks securely across the curled knuckles/handle!
+        t_tip = (tx * 0.15, -0.108 * s, 0.145 * s)
+        t_pts = [(tx * 0.78, -0.02 * s, 0.075 * s), (tx * 0.95, -0.088 * s, 0.135 * s), t_tip]
+    else:
+        t_tip = (tx * (1.35 - 0.55 * fist), -0.08 * s, 0.155 * s)
+        t_pts = [
+            (tx * 0.72, -0.01 * s, 0.07 * s),
+            (tx * 1.24, -0.04 * s, 0.125 * s),
+            t_tip,
+        ]
     create_rubber_hose_tube(
         f"{name}_Thumb",
         t_pts,

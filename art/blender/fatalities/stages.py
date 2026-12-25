@@ -162,33 +162,36 @@ def build_stage(
     rim_rgb = hex_to_linear(rim_hex)[:3]
     props: dict[str, bpy.types.Object] = {}
 
-    if boss_id in ("bertie", "bessie"):
-        floor_tex = os.path.join(tex_dir, "floor_checker.png")
+    if boss_id == "bertie":
+        floor_tex = os.path.join(tex_dir, "floor_checker_warm.png")
         floor_rough = 0.44
-        repeat = 4.2
-        val = 0.58
+        repeat = 3.6
+        val = 0.62
+    elif boss_id == "bessie":
+        floor_tex = os.path.join(tex_dir, "floor_checker_plum.png")
+        floor_rough = 0.42
+        repeat = 3.6
+        val = 0.62
     elif boss_id == "charlie":
-        # Wet 1930s moonlit alley cobblestones (NEVER indoor wood planks!)
         floor_tex = os.path.join(tex_dir, "floor_cobble.png")
         floor_rough = 0.38
-        repeat = 4.8
+        repeat = 4.6
         val = 0.62
     elif boss_id == "desi":
-        # Tar-and-gravel 1930s urban rooftop deck!
         floor_tex = os.path.join(tex_dir, "floor_roof.png")
         floor_rough = 0.54
         repeat = 4.4
         val = 0.62
     elif boss_id in ("harry", "kewpie"):
         floor_tex = os.path.join(tex_dir, "floor_metal.png")
-        floor_rough = 0.46
+        floor_rough = 0.86
         repeat = 4.2
         val = 0.62
     else:
         floor_tex = os.path.join(tex_dir, "floor_wood.png")
         floor_rough = 0.48
         repeat = 4.4
-        val = 0.62
+        val = 0.64
 
     _create_floor(floor_tex, repeat=repeat, roughness=floor_rough, val=val)
 
@@ -207,36 +210,59 @@ def build_stage(
     bg_mat = make_backdrop_material(f"Mat_Backdrop_{boss_id}", backdrop_abs_path, brightness=bg_bright, tint_rgb=bg_tint)
     _create_curved_cyclorama(f"Cyclorama_{boss_id}", bg_mat)
 
-    # Soft curved atmospheric horizon mist skirt hiding the 3D-floor-to-2D-cyclorama seam cleanly!
-    fog_skirt_mat = make_horizon_fog_material(f"Mat_HorizonMist_{boss_id}", fog_hex, alpha=0.58)
-    fog_skirt = _create_curved_cyclorama(f"HorizonMist_{boss_id}", fog_skirt_mat, radius=8.6, height=1.85)
+    # Taller curved atmospheric horizon mist skirt seamlessly dissolving the 3D-floor-to-2D-cyclorama seam!
+    fog_skirt_mat = make_horizon_fog_material(f"Mat_HorizonMist_{boss_id}", fog_hex, alpha=0.68)
+    fog_skirt = _create_curved_cyclorama(f"HorizonMist_{boss_id}", fog_skirt_mat, radius=8.2, height=2.25)
     fog_skirt.location = (0.0, 0.0, 0.0)
 
-    # Shared venue materials
-    mat_steel = make_toon_material("Stage_Steel", "#566270", metallic=0.78, cel_blend=0.66, spec_step=0.55, rim_tint=rim_rgb)
-    mat_brass = make_toon_material("Stage_Brass", "#e4aa38", metallic=0.80, cel_blend=0.64, spec_step=0.65, rim_tint=rim_rgb)
-    mat_copper = make_toon_material("Stage_Copper", "#ca6230", metallic=0.72, cel_blend=0.68, spec_step=0.58, rim_tint=rim_rgb)
+    # Shared venue materials (matte hammered copper — ZERO glossy white plastic pot highlight!)
+    mat_steel = make_toon_material("Stage_Steel", "#566270", metallic=0.72, cel_blend=0.72, spec_step=0.45, rim_tint=rim_rgb)
+    mat_iron = make_toon_material("Stage_CastIron", "#24262e", metallic=0.55, cel_blend=0.82, spec_step=0.25, rim_tint=rim_rgb)
+    mat_brass = make_toon_material("Stage_Brass", "#e4aa38", metallic=0.78, cel_blend=0.68, spec_step=0.58, rim_tint=rim_rgb)
+    mat_copper = make_toon_material("Stage_Copper", "#b85428", metallic=0.18, cel_blend=0.96, spec_step=0.22, rim_tint=(1.0, 0.65, 0.35), rim_strength=0.45)
     mat_oak = make_toon_material("Stage_Oak", tex_path=os.path.join(tex_dir, "barrel_oak.png"), rim_tint=rim_rgb)
+    mat_rope = make_toon_material("Stage_BraidedRope", "#c8a46e", rim_tint=(0.82, 0.90, 1.0), rim_strength=0.55)
     mat_velvet = make_toon_material("Stage_Velvet", "#7a1428", rim_tint=(1.0, 0.52, 0.65), rim_strength=0.45)
-    mat_brick = make_toon_material("Stage_BrickParapet", tex_path=os.path.join(tex_dir, "roof_brick.png"), rim_tint=(0.62, 0.78, 1.0), rim_strength=0.35)
 
     if boss_id == "bertie":
-        # Interactive speakeasy oak-stave keg barrel + chrome-ringed barstools
-        barrel = create_empty("Prop_BertieBarrel", loc=(1.92, 0.55, 0.0), parent=stage_root)
-        create_loft_mesh(
-            "Prop_OakBarrelBody",
-            [(0.0, 0.48, 0.48, 0, 0), (0.50, 0.56, 0.56, 0, 0), (1.02, 0.48, 0.48, 0, 0)],
-            segments=28, mat=mat_oak, subsurf=1, outline=0.009, parent=barrel
+        # NOVEL.md:245-267 ("Taking Out the Trash"): Galvanized corrugated industrial metal TRASH CAN + popping metal lid!
+        mat_trash = make_toon_material(
+            "Stage_TrashCanMetal", tex_path=os.path.join(tex_dir, "trash_can_metal.png"),
+            metallic=0.65, cel_blend=0.78, spec_step=0.55, rim_tint=(1.0, 0.82, 0.45), rim_strength=0.45
         )
-        for hz in (0.18, 0.50, 0.82):
-            r_h = 0.565 if hz == 0.50 else 0.532
-            create_loft_mesh(
-                f"Prop_BarrelHoop_{hz}",
-                [(hz, r_h, r_h, 0, 0), (hz + 0.065, r_h, r_h, 0, 0)],
-                segments=28, mat=mat_brass, subsurf=0, outline=0.006, parent=barrel
+        trash_can = create_empty("Prop_BertieTrashCan", loc=(1.92, 0.55, 0.0), parent=stage_root)
+        # Wide heavy ribbed galvanized steel industrial trash can (comfortably holds Bertie's bear body inside!)
+        create_loft_mesh(
+            "Prop_TrashCanBody",
+            [
+                (0.0, 0.58, 0.56, 0, 0),
+                (0.32, 0.64, 0.62, 0, 0),
+                (0.76, 0.70, 0.68, 0, 0),
+                (1.18, 0.76, 0.74, 0, 0),
+                (1.26, 0.80, 0.78, 0, 0),
+                (1.24, 0.72, 0.70, 0, 0),
+                (1.02, 0.68, 0.66, 0, 0),
+            ],
+            segments=32, mat=mat_trash, cap_top=False, subsurf=0, outline=0.010, parent=trash_can
+        )
+        # Rolled heavy steel rim collar + twin side grab handles
+        create_loft_mesh("Prop_TrashCanRim", [(1.18, 0.81, 0.79, 0, 0), (1.27, 0.81, 0.79, 0, 0)], segments=32, mat=mat_steel, cap_top=False, cap_bottom=False, subsurf=0, outline=0.007, parent=trash_can)
+        for hx in (-1.0, 1.0):
+            create_rubber_hose_tube(
+                f"Prop_TrashHandle_{hx}",
+                [(hx * 0.70, 0, 0.96), (hx * 0.88, 0, 1.00), (hx * 0.88, 0, 0.76), (hx * 0.68, 0, 0.74)],
+                radii=0.032, mat=mat_iron, outline=0.007, parent=trash_can
             )
-        props["barrel"] = barrel
-        # Classic burgundy leather speakeasy barstools with chrome base & footrest ring
+        # Separate animated corrugated metal trash-can LID (slams/clangs crooked onto Bertie's head as Shot 6 button gag!)
+        trash_lid = create_empty("Prop_TrashCanLid", loc=(2.78, 0.12, 0.08), rot=(0.0, 0.18, 0.2), parent=stage_root)
+        create_loft_mesh(
+            "Prop_TrashLidDisc",
+            [(0.0, 0.78, 0.78, 0, 0), (0.07, 0.76, 0.76, 0, 0), (0.16, 0.28, 0.28, 0, 0), (0.20, 0.05, 0.05, 0, 0)],
+            segments=28, mat=mat_trash, subsurf=0, outline=0.009, parent=trash_lid
+        )
+        create_rubber_hose_tube("Prop_TrashLidHandle", [(-0.14, 0, 0.14), (-0.10, 0, 0.26), (0.10, 0, 0.26), (0.14, 0, 0.14)], radii=0.022, mat=mat_iron, outline=0.006, parent=trash_lid)
+        props["barrel"] = trash_can
+        props["trash_lid"] = trash_lid
         for bx in (-2.9, 3.1):
             create_loft_mesh(f"Prop_StoolBase_{bx}", [(0.0, 0.24, 0.24, 0, 0), (0.04, 0.12, 0.12, 0, 0)], segments=16, mat=mat_steel, loc=(bx, 2.2, 0), parent=stage_root)
             create_loft_mesh(f"Prop_StoolPost_{bx}", [(0.03, 0.055, 0.055, 0, 0), (0.72, 0.048, 0.048, 0, 0)], segments=12, mat=mat_brass, loc=(bx, 2.2, 0), parent=stage_root)
@@ -244,117 +270,215 @@ def build_stage(
             create_loft_mesh(f"Prop_StoolSeat_{bx}", [(0.72, 0.28, 0.28, 0, 0), (0.86, 0.28, 0.28, 0, 0)], segments=20, mat=mat_velvet, loc=(bx, 2.2, 0), parent=stage_root)
 
     elif boss_id == "charlie":
-        # High-poly riveted bubbling copper boiling pot over glowing kitchen embers!
-        pot = create_empty("Prop_CopperPot", loc=(1.95, 0.42, 0.0), parent=stage_root)
+        # Cast-iron tripod fire-hearth raising the matte hammered copper stockpot cleanly above Shot 6 FATALITY stamp!
+        create_loft_mesh("Prop_FireRing", [(0.0, 0.88, 0.88, 0, 0), (0.28, 0.82, 0.82, 0, 0)], segments=24, mat=mat_iron, subsurf=0, outline=0.009, loc=(1.95, 0.42, 0.0), parent=stage_root)
+        create_sculpted_sphere("Prop_PotEmbers", radius=0.62, scale=(1.1, 1.1, 0.24), mat=make_emissive_material("Mat_Embers", "#ff6818", 3.6), subsurf=0, outline=0.0, loc=(1.95, 0.42, 0.24), parent=stage_root, ink_target=False)
+        pot = create_empty("Prop_CopperPot", loc=(1.95, 0.42, 0.26), parent=stage_root)
         create_loft_mesh(
             "Prop_CopperPotBody",
-            [(0.0, 0.62, 0.62, 0, 0), (0.24, 0.72, 0.72, 0, 0), (0.50, 0.77, 0.77, 0, 0), (0.86, 0.68, 0.68, 0, 0), (0.94, 0.79, 0.79, 0, 0), (0.98, 0.76, 0.76, 0, 0)],
-            segments=36, mat=mat_copper, subsurf=1, outline=0.010, parent=pot
+            [(0.0, 0.64, 0.64, 0, 0), (0.24, 0.74, 0.74, 0, 0), (0.50, 0.79, 0.79, 0, 0), (0.86, 0.70, 0.70, 0, 0), (0.94, 0.81, 0.81, 0, 0), (0.98, 0.76, 0.76, 0, 0), (0.84, 0.68, 0.68, 0, 0)],
+            segments=36, mat=mat_copper, cap_top=False, subsurf=1, outline=0.010, parent=pot
         )
-        # Riveted brass loop handles flanking pot!
+        create_loft_mesh("Prop_PotRimBand", [(0.88, 0.815, 0.815, 0, 0), (0.96, 0.815, 0.815, 0, 0)], segments=36, mat=mat_brass, cap_top=False, cap_bottom=False, subsurf=0, outline=0.007, parent=pot)
         for hx in (-1.0, 1.0):
             create_rubber_hose_tube(
                 f"Prop_PotHandle_{hx}",
-                [(hx * 0.70, 0, 0.72), (hx * 0.88, 0, 0.78), (hx * 0.88, 0, 0.56), (hx * 0.74, 0, 0.52)],
-                radii=0.028, mat=mat_brass, outline=0.006, parent=pot
+                [(hx * 0.72, 0, 0.72), (hx * 0.92, 0, 0.78), (hx * 0.92, 0, 0.56), (hx * 0.76, 0, 0.52)],
+                radii=0.032, mat=mat_brass, outline=0.007, parent=pot
             )
-        # Deep bubbling crimson-orange bisque surface inside pot
-        mat_broth = make_emissive_material("Mat_BoilingBroth", "#c92418", strength=1.2)
-        create_loft_mesh("Prop_PotBroth", [(0.82, 0.65, 0.65, 0, 0), (0.85, 0.65, 0.65, 0, 0)], segments=28, mat=mat_broth, subsurf=0, outline=0.0, parent=pot, ink_target=False)
-        create_sculpted_sphere("Prop_PotEmbers", radius=0.46, scale=(1.2, 1.2, 0.16), mat=make_emissive_material("Mat_Embers", "#ff6a1a", 3.2), subsurf=0, outline=0.0, loc=(0, 0, 0.03), parent=pot, ink_target=False)
+        mat_broth = make_toon_material("Mat_BoilingBroth", "#c82e14", emission_strength=0.42, rim_tint=(1.0, 0.68, 0.28))
+        create_loft_mesh("Prop_PotBroth", [(0.80, 0.68, 0.68, 0, 0), (0.85, 0.68, 0.68, 0, 0)], segments=28, mat=mat_broth, subsurf=0, outline=0.0, parent=pot, ink_target=False)
+        bubbles = []
+        for bi, (bx, by, br) in enumerate(((-0.28, -0.22, 0.088), (0.30, -0.18, 0.075), (-0.10, -0.34, 0.068), (0.18, 0.24, 0.082))):
+            b_obj = create_sculpted_sphere(f"Prop_BrothBubble_{bi}", radius=br, scale=(1.0, 1.0, 0.68), mat=make_toon_material(f"Mat_Bub_{bi}", "#f26a28", emission_strength=0.35), subsurf=0, outline=0.005, loc=(bx, by, 0.86), parent=pot)
+            bubbles.append(b_obj)
+        # Boiling broth foam drips spilling over the copper rim!
+        boil_over = create_empty("Prop_BrothBoilOver", loc=(0.0, -0.78, 0.88), parent=pot)
+        for di, (dx, dz, dh) in enumerate(((-0.24, -0.16, 0.26), (0.04, -0.22, 0.36), (0.28, -0.14, 0.22))):
+            create_sculpted_sphere(f"Prop_BrothDrip_{di}", radius=0.048, scale=(1.1, 0.42, dh / 0.048), mat=make_toon_material(f"Mat_BoilDrip_{di}", "#e0481e"), subsurf=0, outline=0.005, loc=(dx, 0.0, dz), parent=boil_over)
+        boil_over.scale = (0.001, 0.001, 0.001)
+        # Heavy copper lid resting nearby then rattling crooked on top as Shot 6 button gag!
+        pot_lid = create_empty("Prop_CopperPotLid", loc=(2.95, 0.95, 0.06), rot=(0.0, 0.0, 0.0), parent=stage_root)
+        create_loft_mesh("Prop_PotLidBody", [(0.0, 0.72, 0.72, 0, 0), (0.08, 0.64, 0.64, 0, 0), (0.14, 0.22, 0.22, 0, 0)], segments=28, mat=mat_copper, subsurf=0, outline=0.009, parent=pot_lid)
+        create_rubber_hose_tube("Prop_PotLidHandle", [(-0.14, 0, 0.13), (-0.10, 0, 0.26), (0.10, 0, 0.26), (0.14, 0, 0.13)], radii=0.024, mat=mat_brass, outline=0.006, parent=pot_lid)
         props["pot"] = pot
-        # Textured butcher chopping block on left midground
+        props["pot_lid"] = pot_lid
+        props["boil_over"] = boil_over
+        props["bubbles"] = bubbles  # type: ignore[assignment]
         _create_box_prop("Prop_ChopBlock", (0.76, 0.76, 0.82), (-2.65, 1.75, 0.41), mat_oak, rot=(0, 0, 0.22), parent=stage_root)
 
     elif boss_id == "desi":
-        # Low weathered dark brick rooftop curb (aligned flush below skyline, NEVER a smooth grey plastic bar!)
-        _create_box_prop("Prop_RoofCurb", (11.0, 0.42, 0.46), (0.0, 3.40, 0.23), mat_brick, parent=stage_root)
-        for px in (-2.75, 2.75):
-            create_loft_mesh(f"Prop_LinePost_{px}", [(0, 0.065, 0.065, 0, 0), (3.35, 0.055, 0.055, 0, 0)], segments=14, mat=mat_steel, loc=(px, 0.55, 0.0), parent=stage_root)
-            _create_box_prop(f"Prop_LineCrossbar_{px}", (0.12, 1.15, 0.09), (px, 0.55, 3.25), mat_steel, parent=stage_root)
-        # Overhead clothesline wire stretching cleanly between T-posts
-        wire = create_rubber_hose_tube(
+        # NOVEL.md:655-665: Taut overhead CLOTHESLINE wire that visibly SAGS & SNAPS when coat hanger rips free (ZERO hangman's noose!)
+        for px in (-3.45, 3.25):
+            create_loft_mesh(f"Prop_LinePost_{px}", [(0, 0.070, 0.070, 0, 0), (3.45, 0.060, 0.060, 0, 0)], segments=14, mat=mat_steel, loc=(px, 0.55, 0.0), parent=stage_root)
+            _create_box_prop(f"Prop_LineCrossbar_{px}", (0.12, 1.15, 0.09), (px, 0.55, 3.35), mat_steel, parent=stage_root)
+        wire_intact = create_rubber_hose_tube(
             "Prop_ClotheslineWire",
-            [(-2.75, 0.55, 2.82), (-0.8, 0.40, 2.66), (1.32, 0.30, 2.58), (2.75, 0.55, 2.82)],
-            radii=0.026, mat=mat_steel, outline=0.006, parent=stage_root
+            [(-3.45, 0.55, 2.95), (-0.8, 0.42, 2.78), (1.32, 0.30, 2.66), (3.25, 0.55, 2.95)],
+            radii=0.026, mat=mat_steel, outline=0.008, parent=stage_root
         )
-        # Visible taut steel vertical drop-noose loop suspending Desi from clothesline in Shots 5B..6!
-        noose = create_empty("Prop_ClotheslineNoose", loc=(1.32, 0.30, 2.58), parent=stage_root)
-        create_rubber_hose_tube("Prop_NooseDrop", [(0, 0, 0.0), (0, 0, -0.42)], radii=0.022, mat=mat_steel, outline=0.005, parent=noose)
-        create_rubber_hose_tube(
-            "Prop_NooseCollar",
-            [(-0.14, -0.06, -0.44), (0.0, -0.14, -0.46), (0.14, -0.06, -0.44), (0.0, 0.10, -0.44), (-0.14, -0.06, -0.44)],
-            radii=0.020, mat=mat_steel, outline=0.005, parent=noose
+        # Snapped dangling clothesline ends (shown after Beat 4 SNAP while Desi plummets flat onto the roof!)
+        wire_snap_l = create_empty("Prop_WireSnapL", loc=(-3.45, 0.55, 2.95), parent=stage_root)
+        create_rubber_hose_tube("Prop_SnapSegL", [(0, 0, 0), (0.85, -0.06, -0.68), (1.45, -0.10, -1.65)], radii=0.024, mat=mat_steel, outline=0.007, parent=wire_snap_l)
+        wire_snap_l.scale = (0.001, 0.001, 0.001)
+        wire_snap_r = create_empty("Prop_WireSnapR", loc=(3.25, 0.55, 2.95), parent=stage_root)
+        create_rubber_hose_tube("Prop_SnapSegR", [(0, 0, 0), (-0.75, -0.08, -0.74), (-1.28, -0.12, -1.72)], radii=0.024, mat=mat_steel, outline=0.007, parent=wire_snap_r)
+        wire_snap_r.scale = (0.001, 0.001, 0.001)
+        # Lone golden-rust rooster feather that drifts down onto Desi's X-eyed head in Shot 6!
+        mat_tail_f = make_toon_material("Stage_LoneFeather", "#e68e24", rim_tint=(1.0, 0.72, 0.28), rim_strength=0.48)
+        lone_feather = create_loft_mesh(
+            "Prop_LoneFeather",
+            [(0.0, 0.018, 0.008, 0, 0), (0.14, 0.068, 0.012, 0.02, 0), (0.28, 0.056, 0.010, -0.01, 0), (0.38, 0.012, 0.006, 0, 0)],
+            segments=10, mat=mat_tail_f, subsurf=0, outline=0.006, loc=(1.32, 0.20, -5.0), parent=stage_root
         )
-        noose.scale = (0.001, 0.001, 0.001)
-        props["clothesline"] = wire
-        props["noose"] = noose
+        lone_feather.scale = (0.001, 0.001, 0.001)
+        props["clothesline"] = wire_intact
+        props["wire_snap_l"] = wire_snap_l
+        props["wire_snap_r"] = wire_snap_r
+        props["lone_feather"] = lone_feather
 
     elif boss_id == "tippi":
-        # Grounded full-height fluted red velvet cabaret proscenium curtains (touch floor at z=-0.05 — NEVER floating!)
+        # Grounded full-height fluted velvet curtains anchored by weighted GOLD FRINGE HEM flat on z=0.0 (ZERO floating!)
+        curtains = []
         for cx in (-3.65, 3.65):
+            c_grp = create_empty(f"Prop_CurtainGroup_{cx}", loc=(cx, 2.0, 4.8), parent=stage_root)
             for fi in range(3):
                 create_loft_mesh(
                     f"Prop_Curtain_{cx}_{fi}",
-                    [(-0.08, 0.38, 0.34, 0, 0), (1.8, 0.30, 0.28, 0, 0), (4.8, 0.38, 0.34, 0, 0)],
-                    segments=16, mat=mat_velvet, loc=(cx + (fi - 1) * 0.42, 2.0 + fi * 0.14, 0.0), parent=stage_root
+                    [(-4.94, 0.40, 0.36, 0, 0), (-4.72, 0.39, 0.35, 0, 0), (-3.0, 0.31, 0.28, 0, 0), (0.0, 0.39, 0.35, 0, 0)],
+                    segments=16, mat=mat_velvet, subsurf=1, loc=((fi - 1) * 0.40, fi * 0.14, 0.0), parent=c_grp
                 )
-        # Glowing golden Art Deco brass footlights along the FOREGROUND stage apron (motivating warm theatrical uplight!)
+                create_loft_mesh(
+                    f"Prop_CurtainHem_{cx}_{fi}",
+                    [(-4.80, 0.42, 0.38, 0, 0), (-4.66, 0.41, 0.37, 0, 0)],
+                    segments=16, mat=mat_brass, subsurf=0, outline=0.007, loc=((fi - 1) * 0.40, fi * 0.14, 0.0), parent=c_grp
+                )
+            curtains.append(c_grp)
+        props["curtains"] = curtains  # type: ignore[assignment]
+        # Lone drifting purple-black raven feather for Tippi Shot 6 button gag!
+        mat_r_feath = make_toon_material("Stage_RavenFeather", "#483878", rim_tint=(1.0, 0.90, 1.0), rim_strength=0.75)
+        lone_rf = create_loft_mesh(
+            "Prop_RavenFeather",
+            [(0.0, 0.018, 0.008, 0, 0), (0.14, 0.062, 0.010, 0.02, 0), (0.30, 0.048, 0.008, -0.01, 0), (0.40, 0.010, 0.005, 0, 0)],
+            segments=10, mat=mat_r_feath, subsurf=0, outline=0.006, loc=(1.38, 0.20, -5.0), parent=stage_root
+        )
+        lone_rf.scale = (0.001, 0.001, 0.001)
+        props["lone_feather"] = lone_rf
+        # Golden Art Deco brass footlights brought forward onto apron (visible in wide/finale shots!)
         mat_foot = make_emissive_material("Mat_Footlight", "#ffd470", strength=3.4)
-        for fx in (-2.4, -1.2, 0.0, 1.2, 2.4):
-            create_sculpted_sphere(f"Prop_FootHood_{fx}", radius=0.14, scale=(1.15, 0.78, 0.62), mat=mat_brass, loc=(fx, -2.45, 0.05), parent=stage_root)
-            create_sculpted_sphere(f"Prop_FootBulb_{fx}", radius=0.065, mat=mat_foot, subsurf=0, outline=0.0, loc=(fx, -2.35, 0.07), parent=stage_root, ink_target=False)
+        for fx in (-2.2, -1.1, 0.0, 1.1, 2.2):
+            create_sculpted_sphere(f"Prop_FootHood_{fx}", radius=0.14, scale=(1.15, 0.78, 0.62), mat=mat_brass, loc=(fx, -1.95, 0.05), parent=stage_root)
+            create_sculpted_sphere(f"Prop_FootBulb_{fx}", radius=0.065, mat=mat_foot, subsurf=0, outline=0.0, loc=(fx, -1.85, 0.07), parent=stage_root, ink_target=False)
 
     elif boss_id == "bessie":
-        # Iconic "Bessie's BOUNCING BALLROOM" DJ booth with dual spinning 78-RPM turntables & glowing magenta neon!
-        mat_dj_panel = make_toon_material("Stage_DJPanel", tex_path=os.path.join(tex_dir, "bessie_dj_sign.png"), rim_tint=(0.95, 0.42, 1.0))
-        mat_dj_top = make_toon_material("Stage_DJTop", "#281628", rim_tint=(0.95, 0.42, 1.0))
+        # NOVEL.md:975-1008 ("Chelsea Smile" + "Strike"): DJ booth + wobbling scratched turntable vinyl + shatterable Art Deco glass doors!
+        mat_dj_panel = make_toon_material("Stage_DJPanel", tex_path=os.path.join(tex_dir, "bessie_dj_sign.png"), rim_tint=(1.0, 0.88, 0.78))
+        mat_dj_top = make_toon_material("Stage_DJTop", "#281628", rim_tint=(1.0, 0.85, 0.95))
         mat_vinyl = make_toon_material("Stage_DJVinyl", "#16141e", spec_step=0.65)
         mat_neon = make_emissive_material("Mat_BallroomNeon", "#ee48ff", strength=3.8)
+        mat_glass_door = make_toon_material("Stage_ArtDecoGlass", "#7ae0e8", roughness=0.12, cel_blend=0.72, spec_step=0.75, rim_tint=(1.0, 0.95, 0.85))
 
-        booth = create_empty("Prop_BessieDJBooth", loc=(1.35, 1.38, 0.0), parent=stage_root)
-        _create_box_prop("Prop_DJBase", (2.65, 0.92, 1.02), (0, 0, 0.51), mat_dj_panel, parent=booth)
-        _create_box_prop("Prop_DJCounter", (2.78, 1.04, 0.09), (0, 0, 1.05), mat_dj_top, parent=booth)
-        _create_box_prop("Prop_DJNeonStrip", (2.76, 0.06, 0.065), (0, -0.52, 1.03), mat_neon, parent=booth, ink_target=False)
-        for tx in (-0.72, 0.72):
-            create_loft_mesh(f"Prop_Turntable_{tx}", [(1.10, 0.34, 0.34, 0, 0), (1.13, 0.34, 0.34, 0, 0)], segments=24, mat=mat_vinyl, subsurf=0, outline=0.007, loc=(tx, 0, 0), parent=booth)
+        booth = create_empty("Prop_BessieDJBooth", loc=(2.35, 1.65, 0.0), rot=(0.0, 0.0, -0.22), parent=stage_root)
+        _create_box_prop("Prop_DJBase", (2.40, 0.86, 1.12), (0, 0, 0.56), mat_dj_panel, parent=booth)
+        _create_box_prop("Prop_DJCounter", (2.52, 0.96, 0.08), (0, 0, 1.16), mat_dj_top, parent=booth)
+        _create_box_prop("Prop_DJNeonStrip", (2.50, 0.06, 0.065), (0, -0.48, 1.14), mat_neon, parent=booth, ink_target=False)
+        for tx in (-0.66, 0.66):
+            create_loft_mesh(f"Prop_Turntable_{tx}", [(1.21, 0.32, 0.32, 0, 0), (1.24, 0.32, 0.32, 0, 0)], segments=24, mat=mat_vinyl, subsurf=0, outline=0.007, loc=(tx, 0, 0), parent=booth)
+        # Wobbling scratched vinyl disc on turntable for Shot 6 DJ booth needle-scratch button gag!
+        wobble_vinyl = create_empty("Prop_BoothWobbleVinyl", loc=(-0.66, 0.0, 1.28), parent=booth)
+        create_loft_mesh("Prop_WobbleDisc", [(0.0, 0.31, 0.31, 0, 0), (0.016, 0.31, 0.31, 0, 0)], segments=28, mat=mat_vinyl, subsurf=0, outline=0.007, parent=wobble_vinyl)
+        create_sculpted_sphere("Prop_WobbleLabel", radius=0.11, scale=(1.0, 1.0, 0.18), mat=make_toon_material("Stage_WobLabel", "#de243c"), subsurf=0, outline=0.0, loc=(0, 0, 0.016), parent=wobble_vinyl, ink_target=False)
+        # Upright HOLLOW 4-BAR brass Art Deco glass double-doors framing bright turquoise glass panes (ESTABLISHED in Shot 1..3 then SHATTERED/SWUNG OPEN on Beat 4!)
+        def _build_art_deco_door(name: str, hinge_loc, side_sign: float) -> bpy.types.Object:
+            dr = create_empty(name, loc=hinge_loc, parent=stage_root)
+            cx = side_sign * 0.43
+            # 4-bar hollow brass frame (outer stile, inner stile, top rail, bottom rail)
+            _create_box_prop(f"{name}_StileIn", (0.07, 0.07, 2.50), (side_sign * 0.04, 0, 1.25), mat_brass, parent=dr)
+            _create_box_prop(f"{name}_StileOut", (0.07, 0.07, 2.50), (side_sign * 0.82, 0, 1.25), mat_brass, parent=dr)
+            _create_box_prop(f"{name}_RailTop", (0.86, 0.07, 0.09), (cx, 0, 2.48), mat_brass, parent=dr)
+            _create_box_prop(f"{name}_RailBot", (0.86, 0.07, 0.14), (cx, 0, 0.07), mat_brass, parent=dr)
+            _create_box_prop(f"{name}_MidBar", (0.76, 0.06, 0.05), (cx, 0, 1.18), mat_brass, parent=dr)
+            # Bright turquoise Art Deco stained glass inset pane
+            _create_box_prop(f"{name}_Pane", (0.72, 0.025, 2.28), (cx, 0, 1.28), mat_glass_door, parent=dr)
+            return dr
+
+        door_l = _build_art_deco_door("Prop_ArtDecoDoorL", (0.55, 1.85, 0.0), 1.0)
+        door_r = _build_art_deco_door("Prop_ArtDecoDoorR", (2.30, 1.85, 0.0), -1.0)
+        # Shatterable Art Deco glass door frame chunks scattered when Bessie bowls through!
+        glass_wreck = create_empty("Prop_GlassDoorWreck", loc=(1.55, 0.72, 0.0), parent=stage_root)
+        for gi, (gx, gy, gr) in enumerate(((-0.55, 0.35, 0.4), (0.48, 0.42, -0.6), (-0.18, 0.78, 1.1), (0.66, 0.12, 0.8), (-0.72, -0.10, -0.3))):
+            _create_box_prop(f"Prop_GlassPane_{gi}", (0.38, 0.24, 0.022), (gx, gy, 0.018), mat_glass_door, rot=(0.04, 0.05, gr), parent=glass_wreck)
+        glass_wreck.scale = (0.001, 0.001, 0.001)
         props["dj_booth"] = booth
+        props["wobble_vinyl"] = wobble_vinyl
+        props["glass_wreck"] = glass_wreck
+        props["glass_door_l"] = door_l
+        props["glass_door_r"] = door_r
 
     elif boss_id == "harry":
-        # Wide overhead chop-shop steel I-beam gantry (x=+-4.2 so pillars NEVER crowd camera frame edges!)
-        _create_box_prop("Prop_GantryBeam", (9.4, 0.38, 0.38), (0.0, 0.05, 3.65), mat_steel, parent=stage_root)
-        for px in (-4.25, 4.25):
-            _create_box_prop(f"Prop_GantryPillar_{px}", (0.30, 0.30, 3.7), (px, 0.05, 1.85), mat_steel, parent=stage_root)
-        # Animated winch hoist assembly with VISIBLE CHUNKY STEEL MEAT HOOK directly above Harry!
-        winch = create_empty("Prop_WinchHoist", loc=(1.22, -0.02, 3.55), parent=stage_root)
-        _create_box_prop("Prop_WinchTrolley", (0.48, 0.44, 0.30), (0, 0, -0.05), mat_brass, parent=winch)
-        winch_chain = create_rubber_hose_tube("Prop_WinchChain", [(0, 0, -0.18), (0, 0, -1.85)], radii=0.048, mat=mat_steel, outline=0.008, parent=winch)
-        # Chunky visible bloody tow-hook lodged into Harry's chest/overall straps!
+        # Extra-wide overhead chop-shop steel I-beam gantry + animated winch + 5 COILING STEEL CABLE RINGS (NOVEL.md:1143-1155!)
+        _create_box_prop("Prop_GantryBeam", (10.8, 0.38, 0.38), (0.0, 0.05, 4.15), mat_steel, parent=stage_root)
+        for px in (-4.95, 4.95):
+            _create_box_prop(f"Prop_GantryPillar_{px}", (0.30, 0.30, 4.2), (px, 0.05, 2.10), mat_steel, parent=stage_root)
+        winch = create_empty("Prop_WinchHoist", loc=(1.22, -0.10, 4.05), parent=stage_root)
+        _create_box_prop("Prop_WinchTrolley", (0.52, 0.46, 0.32), (0, 0, -0.05), mat_brass, parent=winch)
+        for ci in range(15):
+            create_loft_mesh(
+                f"Prop_WinchLink_{ci}",
+                [(0.0, 0.068, 0.032, 0, 0), (0.08, 0.072, 0.036, 0, 0), (0.16, 0.068, 0.032, 0, 0)],
+                segments=12, mat=mat_iron if ci % 2 == 0 else mat_steel, subsurf=0, outline=0.008,
+                loc=(0, 0, -0.22 - ci * 0.13), rot=(0, 0, (ci % 2) * 1.57), parent=winch
+            )
         winch_hook = create_rubber_hose_tube(
             "Prop_WinchHook",
-            [(0, 0, -1.80), (0, -0.06, -2.02), (0.14, -0.14, -2.18), (0.0, -0.18, -2.32), (-0.16, -0.12, -2.14)],
-            radii=[0.056, 0.052, 0.046, 0.036, 0.016], mat=mat_steel, outline=0.008, parent=winch
+            [(0, 0, -2.05), (0, -0.06, -2.26), (0.16, -0.18, -2.42), (0.02, -0.26, -2.56), (-0.18, -0.18, -2.38), (-0.14, -0.12, -2.26)],
+            radii=[0.068, 0.064, 0.056, 0.044, 0.028, 0.012], mat=mat_steel, outline=0.010, parent=winch
         )
+        # 5 gleaming steel cable coils that visibly tighten around Harry as he spins on the winch!
+        coils = create_empty("Prop_WinchCoils", loc=(1.28, 0.02, 0.95), parent=stage_root)
+        for ci, cz in enumerate((-0.26, -0.06, 0.14, 0.34, 0.54)):
+            pts_c = [(math.cos(a) * 0.58, math.sin(a) * 0.48, cz + (a / math.tau) * 0.08) for a in [k * math.tau / 16.0 for k in range(17)]]
+            create_rubber_hose_tube(f"Prop_CableCoil_{ci}", pts_c, radii=0.024, mat=mat_steel, outline=0.007, parent=coils, cap_round=False)
+        coils.scale = (0.001, 0.001, 0.001)
         props["winch"] = winch
-        props["winch_chain"] = winch_chain
         props["winch_hook"] = winch_hook
-        # Stacked treaded rubber tires with steel wheel hubs on left midground
-        mat_tire = make_toon_material("Stage_Tire", "#22242a", rim_tint=(1.0, 0.62, 0.28), rim_strength=0.45)
+        props["winch_coils"] = coils
+        mat_tire = make_toon_material("Stage_Tire", "#22242a", rim_tint=(1.0, 0.68, 0.28), rim_strength=0.45)
         for tz in (0.16, 0.46):
-            create_loft_mesh(f"Prop_Tire_{tz}", [(tz - 0.14, 0.42, 0.42, 0, 0), (tz, 0.46, 0.46, 0, 0), (tz + 0.14, 0.42, 0.42, 0, 0)], segments=24, mat=mat_tire, loc=(-2.8, 1.85, 0), parent=stage_root)
-            create_loft_mesh(f"Prop_TireRim_{tz}", [(tz - 0.11, 0.20, 0.20, 0, 0), (tz + 0.15, 0.20, 0.20, 0, 0)], segments=18, mat=mat_steel, loc=(-2.8, 1.85, 0), parent=stage_root)
+            create_loft_mesh(f"Prop_Tire_{tz}", [(tz - 0.14, 0.42, 0.42, 0, 0), (tz, 0.46, 0.46, 0, 0), (tz + 0.14, 0.42, 0.42, 0, 0)], segments=24, mat=mat_tire, loc=(-2.9, 1.85, 0), parent=stage_root)
+            create_loft_mesh(f"Prop_TireRim_{tz}", [(tz - 0.11, 0.22, 0.22, 0, 0), (tz + 0.15, 0.22, 0.22, 0, 0)], segments=18, mat=mat_steel, loc=(-2.9, 1.85, 0), parent=stage_root)
 
     elif boss_id == "ivy":
-        # Hand-inked stenciled "IMPORTS" wooden wharf crates (FIXED UVs: NEVER "STROPMI"!) + iron-caged lanterns!
-        mat_crate = make_toon_material("Stage_ImportsCrate", tex_path=os.path.join(tex_dir, "crate_imports.png"), rim_tint=(0.45, 0.95, 0.92), rim_strength=0.38)
+        mat_crate = make_toon_material("Stage_ImportsCrate", tex_path=os.path.join(tex_dir, "crate_imports.png"), rim_tint=(0.45, 0.95, 0.92), rim_strength=0.10)
         _create_box_prop("Prop_CrateL", (1.02, 1.02, 1.02), (-2.55, 1.55, 0.51), mat_crate, rot=(0, 0, 0.24), parent=stage_root)
-        _create_box_prop("Prop_CrateR1", (0.98, 0.98, 0.98), (2.45, 1.35, 0.49), mat_crate, rot=(0, 0, -0.28), parent=stage_root)
-        _create_box_prop("Prop_CrateR2", (0.76, 0.76, 0.76), (2.52, 1.42, 1.36), mat_crate, rot=(0, 0, 0.18), parent=stage_root)
-        # Low foreground-right crate platform so Ivy's collapsed body sits cleanly ABOVE the Shot 6 FATALITY stamp!
-        _create_box_prop("Prop_CrateHero", (1.35, 1.05, 0.44), (1.42, 0.45, 0.22), mat_crate, rot=(0, 0, -0.10), parent=stage_root)
-        # 1930s iron-caged brass wharf lanterns seated SQUARELY on top of crates (NEVER floating cyan eggs!)
+        _create_box_prop("Prop_CrateR1", (0.98, 0.98, 0.98), (2.85, 1.55, 0.49), mat_crate, rot=(0, 0, -0.28), parent=stage_root)
+        _create_box_prop("Prop_CrateR2", (0.76, 0.76, 0.76), (2.92, 1.62, 1.36), mat_crate, rot=(0, 0, 0.18), parent=stage_root)
+        # Wide solid oak hero crate platform (1.92m wide so charred Ivy lies cleanly GROUNDED atop the lid — NEVER floating off the edge!)
+        hero_crate = create_empty("Prop_CrateHeroGroup", loc=(1.42, 0.52, 0.0), rot=(0, 0, -0.05), parent=stage_root)
+        _create_box_prop("Prop_CrateHero", (1.88, 1.14, 0.68), (0.0, 0.0, 0.34), mat_crate, parent=hero_crate)
+        _create_box_prop("Prop_CrateHeroTop", (1.92, 1.18, 0.06), (0.0, 0.0, 0.71), mat_crate, parent=hero_crate)
+        # NOVEL.md:1237-1247: Wharf-post electrical OUTLET BOX + 2 dark vertical socket slots + transformer spark burst!
+        outlet = create_empty("Prop_WharfOutlet", loc=(0.24, 0.58, 0.0), parent=stage_root)
+        _create_box_prop("Prop_OutletPost", (0.20, 0.20, 1.18), (0, 0, 0.59), mat_oak, parent=outlet)
+        _create_box_prop("Prop_OutletBox", (0.26, 0.16, 0.30), (0, -0.10, 0.96), mat_iron, parent=outlet)
+        _create_box_prop("Prop_OutletPlate", (0.20, 0.04, 0.24), (0, -0.19, 0.96), mat_brass, parent=outlet)
+        for sx_o in (-0.036, 0.036):
+            _create_box_prop(f"Prop_OutletSlot_{sx_o}", (0.018, 0.02, 0.062), (sx_o, -0.21, 0.97), mat_iron, parent=outlet, ink_target=False)
+        outlet_spark = create_sculpted_sphere("Prop_OutletSpark", radius=0.22, mat=make_emissive_material("Mat_OutletSpark", "#c684ff", 4.6), subsurf=0, outline=0.0, loc=(0, -0.24, 0.96), parent=outlet, ink_target=False)
+        outlet_spark.scale = (0.001, 0.001, 0.001)
+        # Scattered white pearls across crate & dock floor after Ivy's electrocution!
+        mat_p_drop = make_toon_material("Stage_DroppedPearl", "#fcf8f0", spec_step=0.68)
+        dropped_pearls = create_empty("Prop_DroppedPearls", loc=(1.35, 0.20, 0.04), parent=stage_root)
+        for pi, (px, py) in enumerate(((-0.52, -0.28), (-0.34, -0.44), (-0.10, -0.32), (0.22, -0.46), (0.48, -0.25), (0.64, -0.38), (-0.25, -0.14), (0.36, -0.12))):
+            create_sculpted_sphere(f"Prop_DropPearl_{pi}", radius=0.032, mat=mat_p_drop, subsurf=0, outline=0.005, loc=(px, py, 0.0), parent=dropped_pearls)
+        dropped_pearls.scale = (0.001, 0.001, 0.001)
+        props["hero_crate"] = hero_crate
+        props["outlet"] = outlet
+        props["outlet_spark"] = outlet_spark
+        props["dropped_pearls"] = dropped_pearls
+
         mat_lan = make_emissive_material("Mat_WharfLantern", "#58f0e4", strength=3.4)
-        for idx_l, (lx, ly, lz_base) in enumerate(((-2.45, 1.48, 1.02), (2.48, 1.36, 1.74))):
+        for idx_l, (lx, ly, lz_base) in enumerate(((-2.45, 1.48, 1.02), (2.88, 1.56, 1.74))):
             l_root = create_empty(f"Prop_Lantern_{idx_l}", loc=(lx, ly, lz_base), parent=stage_root)
             create_loft_mesh(f"Prop_LanBase_{idx_l}", [(0.0, 0.15, 0.15, 0, 0), (0.06, 0.12, 0.12, 0, 0)], segments=14, mat=mat_brass, subsurf=0, parent=l_root)
             create_sculpted_sphere(f"Prop_LanGlow_{idx_l}", radius=0.105, scale=(0.88, 0.88, 1.18), mat=mat_lan, subsurf=0, outline=0.0, loc=(0, 0, 0.18), parent=l_root, ink_target=False)
@@ -364,9 +488,7 @@ def build_stage(
                 create_rubber_hose_tube(f"Prop_LanRib_{idx_l}_{ri}", [(math.cos(ra)*0.11, math.sin(ra)*0.11, 0.05), (math.cos(ra)*0.12, math.sin(ra)*0.12, 0.30)], radii=0.012, mat=mat_steel, parent=l_root)
 
     elif boss_id == "kewpie":
-        # Boiler-room 6 INTERACTIVE RED-STRIPED BOWLING PINS in a clean triangular rack 0.85m behind Kewpie!
-        mat_pin = make_toon_material("Mat_StripedPin", tex_path=os.path.join(tex_dir, "bowling_pin.png"), spec_step=0.40, rim_tint=(1.0, 0.55, 0.22))
-
+        mat_pin = make_toon_material("Mat_StripedPin", tex_path=os.path.join(tex_dir, "bowling_pin.png"), spec_step=0.40, rim_tint=(0.86, 0.94, 1.0))
         pins: list[bpy.types.Object] = []
         pin_coords = [(2.12, 0.36), (2.40, 0.14), (2.40, 0.58), (2.68, -0.06), (2.68, 0.36), (2.68, 0.78)]
         for idx, (px, py) in enumerate(pin_coords):
@@ -376,11 +498,17 @@ def build_stage(
                 segments=16, mat=mat_pin, subsurf=1, outline=0.008, loc=(px, py, 0.0), parent=stage_root
             )
             pins.append(p_obj)
+        # Hero 7th "STRIKE!" last standing pin that wobbles left-right & topples over in Shot 6!
+        last_pin = create_loft_mesh(
+            "Prop_LastStandingPin",
+            [(0.0, 0.072, 0.072, 0, 0), (0.19, 0.124, 0.124, 0, 0), (0.38, 0.055, 0.055, 0, 0), (0.50, 0.076, 0.076, 0, 0), (0.57, 0.024, 0.024, 0, 0)],
+            segments=16, mat=mat_pin, subsurf=1, outline=0.0085, loc=(0.44, 0.14, 0.0), parent=stage_root
+        )
         props["pins"] = pins  # type: ignore[assignment]
-        # Riveted background boiler steam pipes grounding midground architecture
-        for px in (-3.2, 3.4):
-            create_loft_mesh(f"Prop_BoilerPipe_{px}", [(0, 0.16, 0.16, 0, 0), (4.2, 0.16, 0.16, 0, 0)], segments=16, mat=mat_steel, loc=(px, 2.4, 0), parent=stage_root)
-            create_loft_mesh(f"Prop_PipeCollar_{px}", [(1.6, 0.22, 0.22, 0, 0), (1.76, 0.22, 0.22, 0, 0)], segments=16, mat=mat_brass, loc=(px, 2.4, 0), parent=stage_root)
+        props["last_pin"] = last_pin
+        for px in (-4.85, 4.85):
+            create_loft_mesh(f"Prop_BoilerPipe_{px}", [(0, 0.18, 0.18, 0, 0), (4.4, 0.18, 0.18, 0, 0)], segments=16, mat=mat_iron, loc=(px, 3.8, 0), parent=stage_root)
+            create_loft_mesh(f"Prop_PipeCollar_{px}", [(1.6, 0.24, 0.24, 0, 0), (1.78, 0.24, 0.24, 0, 0)], segments=16, mat=mat_brass, loc=(px, 3.8, 0), parent=stage_root)
 
     # --- MOODY NOIR WORLD ---
     world = bpy.context.scene.world
@@ -395,32 +523,33 @@ def build_stage(
     w_bg = wn.new("ShaderNodeBackground")
     fog_lin = hex_to_linear(fog_hex)
     w_bg.inputs["Color"].default_value = (
-        max(0.032, fog_lin[0] * 1.25),
-        max(0.025, fog_lin[1] * 1.25),
-        max(0.038, fog_lin[2] * 1.45),
+        max(0.024, fog_lin[0] * 1.10),
+        max(0.020, fog_lin[1] * 1.10),
+        max(0.030, fog_lin[2] * 1.28),
         1.0,
     )
-    w_bg.inputs["Strength"].default_value = 0.24
+    w_bg.inputs["Strength"].default_value = 0.18
     wl.new(w_bg.outputs["Background"], w_out.inputs["Surface"])
 
-    # --- PER-VENUE MOTIVATED 50/50 FILM-NOIR LIGHTING + 3D VOLUMETRIC SPOTLIGHT SHAFTS! ---
+    # --- PER-VENUE PRACTICAL MOTIVATED 50/50 NOIR LIGHTING (UNIQUE POSITIONS PER VENUE, ZERO FLAT FRONT FILL!) ---
     lights: dict[str, bpy.types.Object] = {}
 
-    def add_light(name, ltype, loc, rot, color, energy, size=0.8, spot_deg=54.0, spec=0.18):
+    def add_light(name, ltype, loc, rot, color, energy, size=0.8, spot_deg=54.0, spec=0.16, cast_shadow=False):
         ldata = bpy.data.lights.new(name, type=ltype)
         ldata.color = color
         ldata.energy = energy
+        ldata.use_shadow = cast_shadow
         if hasattr(ldata, "specular_factor"):
             ldata.specular_factor = spec
         if ltype == "SPOT":
             ldata.spot_size = math.radians(spot_deg)
-            ldata.spot_blend = 0.52
-            ldata.shadow_soft_size = 0.30
+            ldata.spot_blend = 0.35
+            ldata.shadow_soft_size = 0.06  # Crisp cast shadows under grounded bodies!
         elif ltype == "AREA":
             ldata.size = size
             ldata.shape = "DISK"
         elif ltype == "POINT":
-            ldata.shadow_soft_size = 0.42
+            ldata.shadow_soft_size = 0.14
         lobj = bpy.data.objects.new(name, ldata)
         lobj.location = loc
         lobj.rotation_euler = rot
@@ -429,45 +558,66 @@ def build_stage(
         return lobj
 
     palettes = {
-        "bertie":  {"key": (1.0, 0.84, 0.56), "rim": (1.0, 0.22, 0.20), "fill": (0.38, 0.74, 0.94), "acc": (1.0, 0.16, 0.14)},
-        "charlie": {"key": (0.68, 0.84, 1.0), "rim": (1.0, 0.54, 0.20), "fill": (0.34, 0.56, 0.98), "acc": (1.0, 0.40, 0.12)},
-        "desi":    {"key": (0.72, 0.86, 1.0), "rim": (1.0, 0.32, 0.24), "fill": (0.96, 0.72, 0.44), "acc": (1.0, 0.22, 0.22)},
-        "tippi":   {"key": (1.0, 0.88, 0.64), "rim": (0.92, 0.46, 1.0), "fill": (0.62, 0.48, 1.0),  "acc": (1.0, 0.26, 0.48)},
-        "bessie":  {"key": (0.98, 0.62, 1.0), "rim": (1.0, 0.28, 0.82), "fill": (0.34, 0.86, 1.0),  "acc": (0.95, 0.24, 0.85)},
-        "harry":   {"key": (1.0, 0.80, 0.48), "rim": (1.0, 0.40, 0.16), "fill": (0.42, 0.64, 1.0),  "acc": (1.0, 0.36, 0.12)},
-        "ivy":     {"key": (0.76, 0.94, 1.0), "rim": (0.32, 0.98, 0.94), "fill": (0.96, 0.78, 0.50), "acc": (0.30, 0.96, 1.0)},
-        "kewpie":  {"key": (1.0, 0.72, 0.38), "rim": (1.0, 0.24, 0.16), "fill": (0.44, 0.64, 0.98), "acc": (1.0, 0.48, 0.14)},
+        "bertie":  {"key": (1.0, 0.84, 0.56), "rim": (0.28, 0.92, 0.94), "fill": (0.36, 0.72, 0.92), "acc": (1.0, 0.24, 0.18)},
+        "charlie": {"key": (0.64, 0.82, 1.0), "rim": (1.0, 0.52, 0.18), "fill": (0.30, 0.52, 0.96), "acc": (1.0, 0.42, 0.12)},
+        "desi":    {"key": (0.68, 0.84, 1.0), "rim": (1.0, 0.44, 0.28), "fill": (0.96, 0.70, 0.40), "acc": (1.0, 0.22, 0.22)},
+        "tippi":   {"key": (1.0, 0.94, 0.80), "rim": (1.0, 0.92, 0.98), "fill": (0.72, 0.56, 1.0),  "acc": (1.0, 0.84, 0.54)},
+        "bessie":  {"key": (1.0, 0.84, 0.96), "rim": (1.0, 0.92, 0.76), "fill": (0.42, 0.88, 1.0),  "acc": (1.0, 0.38, 0.92)},
+        "harry":   {"key": (1.0, 0.82, 0.48), "rim": (1.0, 0.72, 0.32), "fill": (0.42, 0.64, 1.0),  "acc": (1.0, 0.52, 0.18)},
+        "ivy":     {"key": (0.74, 0.90, 1.0), "rim": (0.76, 0.54, 1.0), "fill": (0.94, 0.76, 0.46), "acc": (0.74, 0.42, 1.0)},
+        "kewpie":  {"key": (1.0, 0.76, 0.42), "rim": (0.86, 0.94, 1.0), "fill": (0.48, 0.68, 1.0),  "acc": (1.0, 0.48, 0.14)},
     }
     pal = palettes.get(boss_id, palettes["bertie"])
 
-    # 1. Off-axis Motivated Overhead Key Spotlight (32 deg off-axis for crisp 50/50 film-noir chiaroscuro!)
-    add_light("Light_KeySpot", "SPOT", (-1.55, -2.35, 4.55), (0.48, -0.34, 0.22), pal["key"], 1380.0, spot_deg=60.0, spec=0.16)
-    # 2. High-Contrast Silhouette Rim Spotlight (carves dark bosses cleanly off dark backdrops!)
-    rim_boost = 1520.0 if boss_id in ("tippi", "bessie", "harry", "desi") else 1080.0
-    add_light("Light_CrimsonRim", "SPOT", (2.75, 2.55, 3.15), (1.06, 0.0, 2.38), pal["rim"], rim_boost, spot_deg=66.0, spec=0.20)
-    # 3. Motivated Venue Cool/Accent Side Fill (zero specular!)
-    add_light("Light_CoolFill", "AREA", (-3.8, -2.2, 2.3), (1.20, 0.0, -0.82), pal["fill"], 210.0, size=3.2, spec=0.0)
-    # 4. Subtle Expression Catch Fill (dropped 95 -> 24 so noir shadow terminator stays sharp!)
-    add_light("Light_FaceFill", "POINT", (-0.35, -2.85, 1.85), (0, 0, 0), pal["key"], 24.0, spec=0.0)
-    # 5. Dynamic Kill/Voltage/Furnace Accent Light (diffuse-only: ZERO mirror orb!)
-    add_light("Light_GoreUnder", "POINT", (1.15, -0.35, 1.35), (0, 0, 0), pal["acc"], 42.0, spec=0.0)
-    # 6. Rear Horizon Floor Bounce (kills the Round 2 pitch-black mid-floor chasm!)
-    add_light("Light_HorizonFill", "AREA", (0.0, 3.8, 2.6), (0.65, 0.0, 3.14), pal["fill"], 260.0, size=6.5, spec=0.0)
+    # Per-venue motivated key & rim geometry (real dramatic 45-deg noir shadow splits!)
+    rig_geom = {
+        "bertie":  ((-2.15, -2.05, 4.45), (0.46, -0.44, 0.28), (2.95, 2.35, 3.05), (1.04, 0.0, 2.42)),
+        "charlie": ((-2.45, -1.85, 4.70), (0.42, -0.48, 0.24), (2.40, 1.65, 1.65), (1.30, 0.0, 2.55)),
+        "desi":    ((2.65, 1.65, 4.55),   (0.54, 0.52, 2.58),  (-2.65, -2.05, 2.65), (0.96, 0.0, -0.78)),
+        "tippi":   ((-1.65, -2.45, 4.65), (0.50, -0.34, 0.22), (2.65, 2.45, 3.25), (1.06, 0.0, 2.38)),
+        "bessie":  ((-2.10, -2.15, 4.35), (0.48, -0.42, 0.26), (2.60, 2.15, 2.85), (1.08, 0.0, 2.38)),
+        "harry":   ((-1.35, -1.45, 4.10), (0.34, -0.34, 0.18), (2.85, 2.35, 3.15), (1.06, 0.0, 2.38)),
+        "ivy":     ((-2.35, -1.95, 4.60), (0.44, -0.46, 0.24), (2.75, 2.35, 3.05), (1.04, 0.0, 2.42)),
+        "kewpie":  ((-2.05, -2.15, 4.25), (0.48, -0.42, 0.24), (1.85, 2.95, 1.25), (1.42, 0.0, 2.82)),
+    }
+    k_loc, k_rot, r_loc, r_rot = rig_geom.get(boss_id, rig_geom["bertie"])
 
-    # 7. Visible 3D Volumetric Spotlight Cones (authentic 1930s smoky speakeasy / Broadway / harbor / furnace shafts!)
-    beam_mat_key = make_volumetric_beam_material(f"Mat_VolKey_{boss_id}", pal["key"], alpha=0.085)
+    # 1. Crisp 45-degree Off-Axis Noir Key Spot (ONLY shadow-casting light -> ZERO Shadow Buffer Overflow 3386/2048 & 2x faster!)
+    add_light("Light_KeySpot", "SPOT", k_loc, k_rot, pal["key"], 1520.0, spot_deg=60.0, spec=0.14, cast_shadow=True)
+    # 2. Motivated Rim Spot (strong separation on dark/purple/navy/pink bosses!)
+    rim_boost = 2200.0 if boss_id in ("tippi", "bessie", "harry", "kewpie", "desi") else 1280.0
+    add_light("Light_CrimsonRim", "SPOT", r_loc, r_rot, pal["rim"], rim_boost, spot_deg=66.0, spec=0.18, cast_shadow=False)
+    # 3. Cut Side Fill -> true film-noir contrast!
+    add_light("Light_CoolFill", "AREA", (-3.8, -2.2, 2.2), (1.20, 0.0, -0.82), pal["fill"], 95.0, size=3.0, spec=0.0, cast_shadow=False)
+    # 4. Dynamic Practical Accent Light positioned at each venue's REAL light source!
+    acc_loc = {
+        "kewpie": (1.45, 2.55, 0.72),   # Fiery rear boiler furnace uplight!
+        "bessie": (1.35, 0.72, 1.14),   # Magenta DJ booth neon bar uplight!
+        "charlie": (1.95, 0.42, 0.45),  # Glowing copper pot fire-ring embers!
+        "tippi": (0.25, -1.75, 0.30),   # Foreground apron theatrical footlight uplight!
+        "ivy": (1.25, -0.15, 1.65),     # Tiffany purple-wisteria voltage bounce!
+        "harry": (1.28, -0.25, 3.65),   # Overhead garage work cage lamp!
+        "desi": (-1.25, -1.65, 1.85),   # Warm apartment window bounce!
+    }.get(boss_id, (1.15, -0.35, 1.35))
+    acc_energy = {"kewpie": 340.0, "bessie": 320.0, "charlie": 260.0, "tippi": 260.0, "ivy": 140.0, "harry": 220.0}.get(boss_id, 75.0)
+    add_light("Light_GoreUnder", "POINT", acc_loc, (0, 0, 0), pal["acc"], acc_energy, spec=0.0, cast_shadow=False)
+    # 5. Subtle Rear Horizon Floor Bounce
+    add_light("Light_HorizonFill", "AREA", (0.0, 4.2, 2.4), (0.65, 0.0, 3.14), pal["fill"], 140.0, size=6.0, spec=0.0, cast_shadow=False)
+
+    # 6. Smoky 3D Volumetric Spotlight Cones (depth-faded near camera so f2 close-ups stay velvety black!)
+    beam_mat_key = make_volumetric_beam_material(f"Mat_VolKey_{boss_id}", pal["key"], alpha=0.095)
     beam_key = create_loft_mesh(
         f"VolBeam_Key_{boss_id}",
-        [(0.0, 2.15, 2.15, 0, 0), (4.8, 0.22, 0.22, 0, 0)],
+        [(0.0, 2.25, 2.25, 0, 0), (4.8, 0.24, 0.24, 0, 0)],
         segments=24, mat=beam_mat_key, cap_bottom=False, cap_top=False, subsurf=0, outline=0.0,
         loc=(-0.25, 0.55, 0.15), rot=(0.12, -0.26, 0.0), parent=stage_root, ink_target=False
     )
     beam_key.visible_shadow = False
 
-    beam_mat_rim = make_volumetric_beam_material(f"Mat_VolRim_{boss_id}", pal["rim"], alpha=0.065)
+    beam_mat_rim = make_volumetric_beam_material(f"Mat_VolRim_{boss_id}", pal["rim"], alpha=0.072)
     beam_rim = create_loft_mesh(
         f"VolBeam_Rim_{boss_id}",
-        [(0.0, 1.85, 1.85, 0, 0), (4.4, 0.18, 0.18, 0, 0)],
+        [(0.0, 1.95, 1.95, 0, 0), (4.4, 0.20, 0.20, 0, 0)],
         segments=24, mat=beam_mat_rim, cap_bottom=False, cap_top=False, subsurf=0, outline=0.0,
         loc=(1.55, 1.15, 0.20), rot=(-0.18, 0.34, 0.0), parent=stage_root, ink_target=False
     )

@@ -69,10 +69,10 @@ def configure_render(
     scene.eevee.shadow_step_count = 6
     scene.eevee.use_raytracing = False
 
-    # Real centered shutter motion blur (crisp 0.18 shutter + 4 steps -> dynamic streaks, RAZOR-SHARP faces/climaxes!)
+    # START-aligned shutter motion blur (NEVER CENTER -> 100% eliminates ghosted crossfades on cut frames like f146!)
     scene.render.use_motion_blur = use_motion_blur
-    scene.render.motion_blur_shutter = 0.18
-    scene.render.motion_blur_position = "CENTER"
+    scene.render.motion_blur_shutter = 0.16
+    scene.render.motion_blur_position = "START"
     if hasattr(scene.eevee, "motion_blur_steps"):
         scene.eevee.motion_blur_steps = 4
 
@@ -179,6 +179,8 @@ def main() -> None:
     setup_compositor(scene, args.boss)
 
     cut_frames = {int(round(s["startSf"] / 2.0)) for s in manifest["shots"] if s["startSf"] > 0}
+    # Explicitly union EVERY choreography shot boundary so ZERO camera cut can ever ghost/double-expose!
+    cut_frames.update({21, 28, 36, 53, 76, 98, 115, 130, 146})
 
     if args.render and not args.save_blend and not args.preview_stills:
         kf_start = max(0, render_start - 2)
@@ -187,29 +189,60 @@ def main() -> None:
         kf_start = 0
         kf_end = total_frames - 1
 
+    configure_render(scene, args.width, args.height, fps, args.samples, use_motion_blur=True)
+
     t_build = time.time()
+    iris_node = scene.compositing_node_group.nodes.get("IrisOutMask") if scene.compositing_node_group else None
     for frame in range(kf_start, kf_end + 1):
         sf = min(float(fatal_frames), frame * 2.0)
         eval_and_apply_frame(frame, sf, args.boss, fatal_frames, cam, sonny, boss, stage, gore)
+        # Subtle 1930s celluloid projector gate weave (stepped on 2s, WCAG-safe!)
+        g_step = (frame // 2)
+        cam.data.shift_x = (((g_step * 37 + boss_seed(args.boss)) % 11) - 5) * 0.00024
+        cam.data.shift_y = (((g_step * 53 + boss_seed(args.boss)) % 11) - 5) * 0.00020
+        cam.data.keyframe_insert("shift_x", frame=frame)
+        cam.data.keyframe_insert("shift_y", frame=frame)
+
+        # ZERO shutter on cut frames (cut & cut-1) and hitstop holds -> 100% RAZOR-SHARP HARD CUTS (zero f146 ghosting!)
+        is_cut_edge = (frame in cut_frames) or ((frame + 1) in cut_frames)
+        in_hitstop = any(a <= sf <= b for a, b in ((106.0, 114.0), (202.0, 208.0), (236.0, 242.0), (266.0, 272.0)))
+        scene.render.motion_blur_shutter = 0.0 if (is_cut_edge or in_hitstop) else (0.04 if sf >= 292.0 else 0.16)
+        scene.render.keyframe_insert("motion_blur_shutter", frame=frame)
+
+        # Classic 1930s Fleischer circular iris-out closing cleanly over final 8 frames (fr=188..195)!
+        if iris_node:
+            if frame <= 187:
+                iris_node.inputs["Size"].default_value = (1.65, 2.95)
+            else:
+                it = min(1.0, (frame - 187) / 8.0)
+                rem = max(0.001, (1.0 - it) ** 1.45)
+                iris_node.inputs["Size"].default_value = (1.65 * rem, 2.95 * rem)
+            iris_node.inputs["Size"].keyframe_insert("default_value", frame=frame)
 
     set_cut_interpolation_constant(cut_frames)
-    configure_render(scene, args.width, args.height, fps, args.samples, use_motion_blur=True)
     print(f"[{args.boss}] AAA Scene built & keyframed ({kf_start}..{kf_end}) in {time.time() - t_build:.2f}s", flush=True)
 
     if args.qa_safezone:
         from bpy_extras.object_utils import world_to_camera_view
-        check_frames = [24, 31, 46, 56, 74, 104, 120, 135, 178]
+        check_frames = [24, 31, 46, 56, 74, 92, 104, 120, 135, 178]
         for fr in check_frames:
             scene.frame_set(fr)
             deps = bpy.context.evaluated_depsgraph_get()
             sh = sonny["head"].evaluated_get(deps).matrix_world.translation
             bh = boss["head"].evaluated_get(deps).matrix_world.translation
+            bp = boss["pelvis"].evaluated_get(deps).matrix_world.translation
             sc = world_to_camera_view(scene, cam, sh)
             bc = world_to_camera_view(scene, cam, bh)
-            # Note: world_to_camera_view y=0 is bottom, y=1 is top -> screen_top_pct = (1 - y) * 100
+            bpc = world_to_camera_view(scene, cam, bp)
             sy_pct = (1.0 - sc.y) * 100.0
             by_pct = (1.0 - bc.y) * 100.0
-            print(f"[QA {args.boss} fr={fr:03d}] sonny_head=({sc.x*100:5.1f}%, y={sy_pct:5.1f}%)  boss_head=({bc.x*100:5.1f}%, y={by_pct:5.1f}%)", flush=True)
+            bpy_pct = (1.0 - bpc.y) * 100.0
+            flag = ""
+            if fr == 178 and (bpy_pct > 58.0 or sy_pct < 14.0 or sy_pct > 42.0):
+                flag = "  <-- CHECK STAMP/HEAD!"
+            elif fr in (56, 74, 92, 135) and (by_pct < 13.0 or by_pct > 86.0):
+                flag = "  <-- CHECK 2.39:1 HEAD!"
+            print(f"[QA {args.boss} fr={fr:03d}] sonny_head=({sc.x*100:5.1f}%, y={sy_pct:5.1f}%)  boss_head=({bc.x*100:5.1f}%, y={by_pct:5.1f}%)  boss_pelv_y={bpy_pct:5.1f}%{flag}", flush=True)
 
     if args.save_blend:
         blend_path = os.path.join(build_dir, f"{args.boss}_fatality.blend")
