@@ -113,32 +113,32 @@ function addGouacheTexture(
     ctx.stroke();
   }
 
-  // Left chest pocket (character's left = viewer's right = x=575..715)
+  // Left chest pocket (character's left = viewer's right = x=560..720, clear of suspender!)
   ctx.fillStyle = "#efe0be";
   ctx.strokeStyle = "#140c09";
   ctx.lineWidth = 8;
   ctx.beginPath();
-  ctx.moveTo(572, 390);
-  ctx.lineTo(718, 390);
-  ctx.lineTo(718, 515);
-  ctx.quadraticCurveTo(645, 550, 572, 515);
+  ctx.moveTo(566, 412);
+  ctx.lineTo(724, 412);
+  ctx.lineTo(724, 535);
+  ctx.quadraticCurveTo(645, 570, 566, 535);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
   // Burgundy pocket piping
   ctx.fillStyle = "#6e1c2b";
-  ctx.fillRect(574, 392, 142, 24);
-  ctx.strokeRect(574, 392, 142, 24);
+  ctx.fillRect(568, 414, 154, 24);
+  ctx.strokeRect(568, 414, 154, 24);
 
-  // "Sonny" vintage script above pocket (reads left-to-right cleanly!)
+  // "Sonny" vintage script prominently above pocket (reads left-to-right cleanly, clear of suspender!)
   ctx.fillStyle = "#241014";
-  ctx.font = "italic bold 56px Georgia, serif";
+  ctx.font = "italic bold 66px Georgia, serif";
   ctx.textAlign = "center";
-  ctx.fillText("Sonny", 645, 368);
+  ctx.fillText("Sonny", 648, 386);
 
-  // Charcoal-burgundy suspenders front & back
-  for (const sx of [388, 638, 125, 899]) {
+  // Charcoal-burgundy suspenders front & back (offset clear of pocket script!)
+  for (const sx of [384, 742, 125, 899]) {
     ctx.fillStyle = "#521926";
     ctx.fillRect(sx - 18, 110, 36, 914);
     ctx.strokeStyle = "#120a08";
@@ -425,16 +425,16 @@ function addGouacheTexture(
     ctx.stroke();
   }
 
-  // "HARRY" white mechanic name patch (viewer-right chest)
+  // "HARRY" white mechanic name patch (centered cleanly on viewer-right front chest — never clips to HARR!)
   ctx.fillStyle = "#f5ecd8";
   ctx.strokeStyle = "#110d0b";
   ctx.lineWidth = 9;
-  ctx.fillRect(572, 270, 198, 82);
-  ctx.strokeRect(572, 270, 198, 82);
+  ctx.fillRect(552, 276, 186, 82);
+  ctx.strokeRect(552, 276, 186, 82);
   ctx.fillStyle = "#141010";
-  ctx.font = "bold 50px monospace";
+  ctx.font = "bold 48px monospace";
   ctx.textAlign = "center";
-  ctx.fillText("HARRY", 671, 329);
+  ctx.fillText("HARRY", 645, 333);
 
   // Leather tool belt waist
   ctx.fillStyle = "#624028";
@@ -742,4 +742,169 @@ function addGouacheTexture(
   savePng("bowling_pin.png", c);
 }
 
-console.log(`ok generated 17 hand-inked 1024x1024 UV textures in ${outDir}`);
+// 18. NEW (Round 3): Plain stained navy mechanic coveralls (NO text — prevents YRRAH sleeve/leg bleed!)
+{
+  const c = createCanvas(1024, 1024);
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#2b4166";
+  ctx.fillRect(0, 0, 1024, 1024);
+  addGouacheTexture(ctx, 1024, 1024, 1818, 0.05);
+  ctx.strokeStyle = "#162238";
+  ctx.lineWidth = 8;
+  for (const x of [256, 768]) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, 1024);
+    ctx.stroke();
+  }
+  const rng = mkRng(1819);
+  for (let i = 0; i < 24; i++) {
+    ctx.beginPath();
+    ctx.ellipse(rng() * 1024, rng() * 1024, 18 + rng() * 34, 12 + rng() * 22, rng() * 3, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(18, 15, 14, 0.38)";
+    ctx.fill();
+  }
+  savePng("harry_coveralls_plain.png", c);
+}
+
+// 19. NEW (Round 3): Plain teal silk smoking robe fabric (NO DDD. — prevents sleeve/skirt duplication!)
+{
+  const c = createCanvas(1024, 1024);
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#187684";
+  ctx.fillRect(0, 0, 1024, 1024);
+  addGouacheTexture(ctx, 1024, 1024, 1919, 0.05);
+  // Gold front lapel hem strip only down skirt center
+  ctx.fillStyle = "#eab636";
+  ctx.fillRect(486, 0, 52, 1024);
+  ctx.strokeStyle = "#100a08";
+  ctx.lineWidth = 9;
+  ctx.strokeRect(486, 0, 52, 1024);
+  // Subtle silk drapery lines
+  ctx.strokeStyle = "rgba(12, 46, 54, 0.35)";
+  ctx.lineWidth = 6;
+  for (const x of [160, 320, 700, 860]) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.quadraticCurveTo(x + 18, 512, x - 12, 1024);
+    ctx.stroke();
+  }
+  savePng("desi_robe_plain.png", c);
+}
+
+// 20. NEW (Round 3): Wet 1930s moonlit alley cobblestones (Charlie!)
+{
+  const c = createCanvas(1024, 1024);
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#1c222e";
+  ctx.fillRect(0, 0, 1024, 1024);
+  const rng = mkRng(2020);
+  const rows = 10;
+  const cols = 7;
+  const rh = 1024 / rows;
+  const cw = 1024 / cols;
+  for (let r = 0; r < rows; r++) {
+    const xOff = (r % 2) * (cw * 0.5);
+    for (let col = -1; col <= cols; col++) {
+      const shade = 48 + Math.floor(rng() * 32);
+      ctx.fillStyle = `rgb(${shade}, ${shade + 8}, ${shade + 22})`;
+      ctx.strokeStyle = "#0e1218";
+      ctx.lineWidth = 8;
+      const x = col * cw + xOff + 4;
+      const y = r * rh + 4;
+      const w = cw - 8;
+      const h = rh - 8;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, 14);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+  addGouacheTexture(ctx, 1024, 1024, 2021, 0.06);
+  savePng("floor_cobble.png", c);
+}
+
+// 21. NEW (Round 3): Tar-and-gravel 1930s urban rooftop surface (Desi!)
+{
+  const c = createCanvas(1024, 1024);
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#2d323e";
+  ctx.fillRect(0, 0, 1024, 1024);
+  // Tar paper seams
+  ctx.strokeStyle = "#161a24";
+  ctx.lineWidth = 9;
+  for (let y = 0; y < 1024; y += 256) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(1024, y);
+    ctx.stroke();
+  }
+  const rng = mkRng(2121);
+  for (let i = 0; i < 1400; i++) {
+    const shade = 34 + Math.floor(rng() * 44);
+    ctx.fillStyle = `rgba(${shade}, ${shade + 6}, ${shade + 14}, 0.45)`;
+    ctx.fillRect(rng() * 1024, rng() * 1024, 4 + rng() * 8, 4 + rng() * 8);
+  }
+  addGouacheTexture(ctx, 1024, 1024, 2122, 0.05);
+  savePng("floor_roof.png", c);
+}
+
+// 22. NEW (Round 3): Weathered dark brick rooftop parapet & trim (Desi!)
+{
+  const c = createCanvas(1024, 1024);
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#221a1c";
+  ctx.fillRect(0, 0, 1024, 1024);
+  const rng = mkRng(2222);
+  const rows = 12;
+  const cols = 6;
+  const rh = 1024 / rows;
+  const cw = 1024 / cols;
+  for (let r = 0; r < rows; r++) {
+    const xOff = (r % 2) * (cw * 0.5);
+    for (let col = -1; col <= cols; col++) {
+      const shade = 52 + Math.floor(rng() * 26);
+      ctx.fillStyle = `rgb(${shade + 22}, ${shade - 4}, ${shade - 8})`;
+      ctx.fillRect(col * cw + xOff + 4, r * rh + 4, cw - 8, rh - 8);
+      ctx.strokeStyle = "#120c0e";
+      ctx.lineWidth = 6;
+      ctx.strokeRect(col * cw + xOff + 4, r * rh + 4, cw - 8, rh - 8);
+    }
+  }
+  // Stone coping cap along top edge
+  ctx.fillStyle = "#565a68";
+  ctx.fillRect(0, 0, 1024, 92);
+  ctx.strokeStyle = "#120f14";
+  ctx.lineWidth = 10;
+  ctx.strokeRect(0, 0, 1024, 92);
+  savePng("roof_brick.png", c);
+}
+
+// 23. NEW (Round 3): Hand-inked dark oak stave barrel texture (Bertie & Charlie chop block!)
+{
+  const c = createCanvas(1024, 1024);
+  const ctx = c.getContext("2d");
+  const rng = mkRng(2323);
+  const staves = 10;
+  const sw = 1024 / staves;
+  for (let i = 0; i < staves; i++) {
+    const shade = 68 + Math.floor(rng() * 26);
+    ctx.fillStyle = `rgb(${shade + 32}, ${shade + 4}, ${shade - 26})`;
+    ctx.fillRect(i * sw, 0, sw, 1024);
+    ctx.strokeStyle = "#1a0e08";
+    ctx.lineWidth = 8;
+    ctx.strokeRect(i * sw, 0, sw, 1024);
+    for (let g = 0; g < 6; g++) {
+      ctx.strokeStyle = `rgba(26, 12, 6, ${0.22 + rng() * 0.14})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      const gx = i * sw + 10 + rng() * (sw - 20);
+      ctx.moveTo(gx, 0);
+      ctx.quadraticCurveTo(gx + (rng() - 0.5) * 16, 512, gx, 1024);
+      ctx.stroke();
+    }
+  }
+  savePng("barrel_oak.png", c);
+}
+
+console.log(`ok generated 23 hand-inked 1024x1024 UV textures in ${outDir}`);

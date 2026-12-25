@@ -202,8 +202,10 @@ def create_loft_mesh(
         obj.data.materials.append(mat)
     set_smooth(obj)
     add_subsurf(obj, subsurf)
+    # Clean inverted-hull SOLIDIFY gives buttery-smooth bold Cuphead outer silhouettes (ZERO gaps!)
+    # while GPv3 LineArt handles strictly interior creases & material borders (ZERO double-outline z-fighting!).
     if outline > 0:
-        apply_ink_outline(obj, outline)
+        apply_ink_outline(obj, outline * 0.85)
     return link_obj(obj, parent=parent, ink_target=ink_target)
 
 
@@ -247,8 +249,10 @@ def create_sculpted_sphere(
         obj.data.materials.append(mat)
     set_smooth(obj)
     add_subsurf(obj, subsurf)
+    # Clean inverted-hull SOLIDIFY gives buttery-smooth bold Cuphead outer silhouettes (ZERO gaps!)
+    # while GPv3 LineArt handles strictly interior creases & material borders (ZERO double-outline z-fighting!).
     if outline > 0:
-        apply_ink_outline(obj, outline)
+        apply_ink_outline(obj, outline * 0.85)
     return link_obj(obj, parent=parent, ink_target=ink_target)
 
 
@@ -312,7 +316,7 @@ def create_rubber_hose_tube(
         obj.data.materials.append(mat)
     set_smooth(obj)
     if outline > 0:
-        apply_ink_outline(obj, outline)
+        apply_ink_outline(obj, outline * 0.85)
     return link_obj(obj, parent=parent, ink_target=ink_target)
 
 
@@ -516,10 +520,11 @@ def create_cartoon_eye(
     return {"root": root, "sclera": sclera, "pupil": pupil, "lid": lid_pivot}
 
 
-def setup_lineart_gp(scene: bpy.types.Scene, radius: float = 0.0055) -> bpy.types.Object:
+def setup_lineart_gp(scene: bpy.types.Scene, radius: float = 0.0052) -> bpy.types.Object:
     """
     Creates a Blender 5.1 Grease Pencil v3 LineArt object targeting the `HeroInk` collection
-    for authentic 1930s hand-inked contours, creases, and material boundaries across all shots!
+    as the SINGLE unified 1930s hand-inked outline system (contours + creases + material borders + intersections,
+    with ZERO Solidify z-fighting and ZERO black-hull rim-light occlusion!).
     """
     col = get_ink_collection("HeroInk")
     gp_data = bpy.data.grease_pencils.new("Cuphead_LineArt_GP")
@@ -528,7 +533,7 @@ def setup_lineart_gp(scene: bpy.types.Scene, radius: float = 0.0055) -> bpy.type
 
     ink_mat = bpy.data.materials.new("GP_CupheadInk")
     bpy.data.materials.create_gpencil_data(ink_mat)
-    ink_mat.grease_pencil.color = (0.012, 0.007, 0.009, 1.0)
+    ink_mat.grease_pencil.color = (0.010, 0.006, 0.008, 1.0)
     gp_data.materials.append(ink_mat)
 
     gp_obj = bpy.data.objects.new("Cuphead_LineArt", gp_data)
@@ -539,10 +544,11 @@ def setup_lineart_gp(scene: bpy.types.Scene, radius: float = 0.0055) -> bpy.type
     la.source_collection = col
     la.target_layer = "InkLines"
     la.target_material = ink_mat
-    la.radius = radius
-    la.use_contour = True
+    la.radius = radius * 0.85
+    # Contours are handled smoothly by SOLIDIFY (zero double-outline fighting); GPv3 draws crisp interior creases & material ink!
+    la.use_contour = False
     la.use_crease = True
-    la.crease_threshold = 2.05
+    la.crease_threshold = 1.95
     la.use_material = True
     la.use_intersection = False
     return gp_obj

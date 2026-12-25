@@ -69,18 +69,20 @@ def configure_render(
     scene.eevee.shadow_step_count = 6
     scene.eevee.use_raytracing = False
 
-    # Real centered shutter motion blur (cuts stay razor-clean via CONSTANT interpolation!)
+    # Real centered shutter motion blur (crisp 0.18 shutter + 4 steps -> dynamic streaks, RAZOR-SHARP faces/climaxes!)
     scene.render.use_motion_blur = use_motion_blur
-    scene.render.motion_blur_shutter = 0.36
+    scene.render.motion_blur_shutter = 0.18
     scene.render.motion_blur_position = "CENTER"
+    if hasattr(scene.eevee, "motion_blur_steps"):
+        scene.eevee.motion_blur_steps = 4
 
-    # Punchy 1930s graphic cel AgX grading (never muddies dark characters!)
+    # Standard view transform for pure 1930s Cuphead ink-and-paint (true paper whites p99~240, ZERO AgX grey veil!)
     try:
-        scene.view_settings.view_transform = "AgX"
-        scene.view_settings.look = "AgX - Punchy"
+        scene.view_settings.view_transform = "Standard"
+        scene.view_settings.look = "None"
     except Exception:
         pass
-    scene.view_settings.exposure = 0.08
+    scene.view_settings.exposure = 0.04
     scene.view_settings.gamma = 1.0
 
 
@@ -124,7 +126,8 @@ def main() -> None:
     parser.add_argument("--save-blend", action="store_true", help="Save .blend file to _build/")
     parser.add_argument("--width", type=int, default=1920)
     parser.add_argument("--height", type=int, default=1080)
-    parser.add_argument("--samples", type=int, default=32)
+    parser.add_argument("--samples", type=int, default=48)
+    parser.add_argument("--qa-safezone", action="store_true", help="Print 2.39:1 & FATALITY stamp safe-zone projections")
     parser.add_argument("--frame-start", type=int, default=0)
     parser.add_argument("--frame-end", type=int, default=-1)
     parser.add_argument("--skip-existing", action="store_true")
@@ -192,6 +195,21 @@ def main() -> None:
     set_cut_interpolation_constant(cut_frames)
     configure_render(scene, args.width, args.height, fps, args.samples, use_motion_blur=True)
     print(f"[{args.boss}] AAA Scene built & keyframed ({kf_start}..{kf_end}) in {time.time() - t_build:.2f}s", flush=True)
+
+    if args.qa_safezone:
+        from bpy_extras.object_utils import world_to_camera_view
+        check_frames = [24, 31, 46, 56, 74, 104, 120, 135, 178]
+        for fr in check_frames:
+            scene.frame_set(fr)
+            deps = bpy.context.evaluated_depsgraph_get()
+            sh = sonny["head"].evaluated_get(deps).matrix_world.translation
+            bh = boss["head"].evaluated_get(deps).matrix_world.translation
+            sc = world_to_camera_view(scene, cam, sh)
+            bc = world_to_camera_view(scene, cam, bh)
+            # Note: world_to_camera_view y=0 is bottom, y=1 is top -> screen_top_pct = (1 - y) * 100
+            sy_pct = (1.0 - sc.y) * 100.0
+            by_pct = (1.0 - bc.y) * 100.0
+            print(f"[QA {args.boss} fr={fr:03d}] sonny_head=({sc.x*100:5.1f}%, y={sy_pct:5.1f}%)  boss_head=({bc.x*100:5.1f}%, y={by_pct:5.1f}%)", flush=True)
 
     if args.save_blend:
         blend_path = os.path.join(build_dir, f"{args.boss}_fatality.blend")

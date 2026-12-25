@@ -228,100 +228,100 @@ class GoreSystem:
         # Against Charlie's crimson shell, use extra-deep dark maroon blood so gore pops cleanly!
         mat_blood = make_blood_material("Mat_ArterialBlood", dark=(boss_id == "charlie"))
         mat_blood_dark = make_blood_material("Mat_ArterialDark", dark=True)
-        self.mat_pool = make_blood_pool_material("Mat_WetBloodPool")
+        self.mat_pool = make_blood_pool_material(f"Mat_WetBloodPool_{boss_id}", seed_offset=float(seed % 17))
         mat_bone = make_bone_material()
+        # Bessie gets grooved black vinyl shards instead of cyan glass!
+        deb_color = "#1a1826" if boss_id == "bessie" else debris_hex
         mat_debris = make_toon_material(
             f"Mat_Debris_{boss_id}",
-            debris_hex,
-            spec_step=0.65 if boss_id in ("bertie", "ivy", "harry", "bessie") else 0.25,
+            deb_color,
+            spec_step=0.65 if boss_id in ("bertie", "ivy", "harry", "bessie") else 0.0,
             rim_tint=rim_rgb,
-            rim_strength=0.42,
+            rim_strength=0.52,
         )
 
-        # 1. Fixed-quad shader-animated wet blood pool (NO UV stretching, ZERO white specular orb!)
+        # 1. Fixed-quad pure cel-inked organic blood pool (unique per boss!)
         self.pool = _make_blood_pool_plane(self.mat_pool)
         self.pool.parent = self.root
         self.pool_rad_node = self.mat_pool.node_tree.nodes.get("PoolRadius")
 
-        # 2. 5 Organic curved 1930s liquid arterial arcs fanning RIGHT/UP/BACK (NEVER giant pink tulips or into Sonny's nose!)
+        # 2. Asymmetric, staggered 1930s Cuphead comic-ink splash fan petals (ZERO identical V-fork noodle tubes!)
+        petal_mesh_a = _make_splash_petal_mesh("Gore_SplashPetalA", mat_blood)
+        petal_mesh_b = _make_splash_petal_mesh("Gore_SplashPetalB", mat_blood_dark)
         self.splashes: list[bpy.types.Object] = []
-        arc_specs = [
-            [(0, 0, 0), (0.24, 0.14, 0.30), (0.52, 0.22, 0.40), (0.76, 0.28, 0.14)],
-            [(0, 0, 0), (0.30, -0.14, 0.22), (0.64, -0.24, 0.26), (0.90, -0.30, -0.02)],
-            [(0, 0, 0), (0.14, 0.24, 0.36), (0.36, 0.42, 0.48), (0.60, 0.56, 0.18)],
-            [(0, 0, 0), (0.28, 0.04, 0.42), (0.58, 0.08, 0.50), (0.84, 0.12, 0.20)],
-            [(0, 0, 0), (0.20, -0.20, 0.34), (0.44, -0.34, 0.38), (0.68, -0.44, 0.08)],
-        ]
-        for idx, pts in enumerate(arc_specs):
-            obj = create_rubber_hose_tube(
-                f"Gore_SplashArc_{idx}",
-                pts,
-                radii=[0.014, 0.036, 0.022, 0.005],
-                mat=mat_blood if idx % 2 == 0 else mat_blood_dark,
-                outline=0.006,
-                resolution=12,
-                bevel_res=6,
-                parent=self.root,
-                ink_target=False,
-            )
+        self.splash_offsets: list[tuple[float, float, float]] = []
+        self.splash_base_rots: list[tuple[float, float, float]] = []
+        for idx in range(7):
+            s0 = det_hash(idx * 19 + 3, seed)
+            s1 = det_hash(idx * 19 + 7, seed)
+            s2 = det_hash(idx * 19 + 11, seed)
+            mesh_p = petal_mesh_a if idx % 2 == 0 else petal_mesh_b
+            obj = bpy.data.objects.new(f"Gore_SplashCrown_{idx}", mesh_p)
             obj.location = (1.0, 0.0, -5.0)
             obj.scale = (0.001, 0.001, 0.001)
+            link_obj(obj, parent=self.root, ink_target=True)
             self.splashes.append(obj)
+            # Staggered wound-cluster offsets (+-0.08m) so splashes NEVER converge to a mechanical V-point!
+            self.splash_offsets.append(((s0 - 0.35) * 0.14, (s1 - 0.5) * 0.14, (s2 - 0.4) * 0.14))
+            # Fan predominantly +X (right/behind boss) and +Z (up), unique per boss!
+            pitch = -0.35 - s0 * 0.95
+            roll_p = (s1 - 0.5) * 1.15
+            yaw_p = (s2 - 0.5) * 1.4
+            self.splash_base_rots.append((pitch, roll_p, yaw_p))
 
-        # 3. 200 crisp cel-shaded blood droplets (chunky enough to read on phone viewports!)
+        # 3. 160 crisp cel-shaded blood droplets (chunky on mobile, SETTLE into floor splats before Shot 6!)
         drop_mesh = _make_droplet_mesh("Gore_DropletMesh", mat_blood)
         self.droplets: list[bpy.types.Object] = []
-        for i in range(200):
+        for i in range(160):
             obj = bpy.data.objects.new(f"Gore_Drop_{i:03d}", drop_mesh)
             obj.location = (1.0, 0.0, -5.0)
             obj.scale = (0.001, 0.001, 0.001)
             link_obj(obj, parent=self.root)
             self.droplets.append(obj)
 
-        # 4. 44 boss-specific shattering 3D debris pieces (glass, chitin, feathers, vinyl, bolts, pins)
+        # 4. 36 ink-outlined boss-specific shattering 3D debris pieces (settle onto floor cleanly!)
         deb_mesh = _make_debris_mesh(boss_id, mat_debris)
         self.debris: list[bpy.types.Object] = []
-        for i in range(44):
+        for i in range(36):
             obj = bpy.data.objects.new(f"Gore_Debris_{i:02d}", deb_mesh)
             obj.location = (1.0, 0.0, -5.0)
             obj.scale = (0.001, 0.001, 0.001)
-            link_obj(obj, parent=self.root, ink_target=False)
+            link_obj(obj, parent=self.root, ink_target=True)
             self.debris.append(obj)
 
         # 5. Boss-specific Hero VFX:
-        # 5a. Ivy jagged crackling cyan-white electric bolts (thin, forked, subtle Bloom!)
+        # 5a. Ivy jagged crackling cyan-white electric bolts (blooming core + outer electric sleeve!)
         self.voltage_bolts: list[bpy.types.Object] = []
         if boss_id == "ivy":
-            mat_volt = make_emissive_material("Mat_VoltageBolt", "#78f6ff", strength=3.4)
+            mat_volt = make_emissive_material("Mat_VoltageBolt", "#92fcff", strength=4.6)
             for vi in range(8):
                 bolt = _make_jagged_bolt(f"Ivy_Bolt_{vi}", seed + vi * 29, mat_volt, self.root)
                 bolt.location = (1.10, -0.05, -5.0)
                 bolt.scale = (0.001, 0.001, 0.001)
                 self.voltage_bolts.append(bolt)
 
-        # 5b. Soft translucent steam / smoke wisps (NEVER solid white tennis balls!)
+        # 5b. Opaque 1930s Cuphead INK-OUTLINED scalloped cartoon smoke/steam billow clusters (NEVER translucent ping-pong balls!)
         self.puffs: list[bpy.types.Object] = []
         if boss_id in ("charlie", "ivy", "kewpie", "harry"):
-            mat_puff = bpy.data.materials.new(f"Mat_SteamWisp_{boss_id}")
-            mat_puff.use_nodes = True
-            pn = mat_puff.node_tree.nodes
-            pl = mat_puff.node_tree.links
-            pn.clear()
-            p_out = pn.new("ShaderNodeOutputMaterial")
-            p_bsdf = pn.new("ShaderNodeBsdfPrincipled")
             is_steam = boss_id in ("charlie", "kewpie")
-            p_bsdf.inputs["Base Color"].default_value = (0.85, 0.80, 0.72, 1.0) if is_steam else (0.14, 0.12, 0.16, 1.0)
-            p_bsdf.inputs["Roughness"].default_value = 0.95
-            p_bsdf.inputs["Alpha"].default_value = 0.28 if is_steam else 0.34
-            pl.new(p_bsdf.outputs["BSDF"], p_out.inputs["Surface"])
-            for pi in range(8):
-                p_obj = create_sculpted_sphere(
-                    f"VFX_Puff_{pi}", radius=0.11, scale=(1.15, 0.95, 0.85), mat=mat_puff, subsurf=1, outline=0.0,
-                    loc=(1.1, 0.0, -5.0), parent=self.root, ink_target=False
-                )
-                p_obj.visible_shadow = False
-                p_obj.scale = (0.001, 0.001, 0.001)
-                self.puffs.append(p_obj)
+            mat_puff = make_toon_material(
+                f"Mat_CartoonCloud_{boss_id}",
+                "#f2e8d4" if is_steam else "#34303a",
+                rim_tint=rim_rgb,
+                rim_strength=0.35,
+                shadow_tint=(0.62, 0.56, 0.52) if is_steam else (0.14, 0.12, 0.18),
+            )
+            for pi in range(6):
+                cloud_root = create_empty(f"VFX_CloudCluster_{pi}", loc=(1.1, 0.0, -5.0), parent=self.root)
+                # 3 overlapping scalloped cloud lobes -> unmistakable hand-inked 1930s Cuphead puff!
+                for li, (lx, ly, lz, lr) in enumerate(((0.0, 0.0, 0.0, 0.12), (0.09, -0.03, 0.04, 0.088), (-0.08, 0.02, -0.02, 0.082))):
+                    lobe = create_sculpted_sphere(
+                        f"VFX_Cloud_{pi}_{li}", radius=lr, scale=(1.15, 0.92, 0.88), mat=mat_puff,
+                        subsurf=1, outline=0.006, loc=(lx, ly, lz), parent=cloud_root, ink_target=True
+                    )
+                    lobe.visible_shadow = False
+                cloud_root.scale = (0.001, 0.001, 0.001)
+                self.puffs.append(cloud_root)
 
         # 5c. Harry & Bessie bright orange metallic sparks!
         self.sparks: list[bpy.types.Object] = []
@@ -383,19 +383,27 @@ class GoreSystem:
         vz0 = math.sin(elev) * speed + 2.15
 
         eff_t = (1.0 - math.exp(-drag * local_t)) / drag
+        z_raw = origin[2] + vz0 * eff_t - 0.5 * g * local_t * local_t
+
+        # Solve exact landing time so particles FREEZE cleanly on floor as resting splats/litter (ZERO mid-air confetti!)
+        if z_raw <= 0.018:
+            # Approximate landing time t_land via quadratic root
+            disc = max(0.0, vz0 * vz0 + 2.0 * g * max(0.01, origin[2] - 0.018))
+            t_land = min(local_t, (vz0 + math.sqrt(disc)) / max(0.1, g))
+            eff_land = (1.0 - math.exp(-drag * t_land)) / drag
+            x = origin[0] + vx0 * eff_land
+            y = origin[1] + vy0 * eff_land
+            z = 0.014
+            vx, vy, vz = 0.0, 0.0, 0.0
+            rot = (0.0, 0.0, s2 * math.tau)
+            return True, (x, y, z), (vx, vy, vz), rot, base_scale
+
         x = origin[0] + vx0 * eff_t
         y = origin[1] + vy0 * eff_t
-        z = origin[2] + vz0 * eff_t - 0.5 * g * local_t * local_t
-
+        z = z_raw
         vx = vx0 * math.exp(-drag * local_t)
         vy = vy0 * math.exp(-drag * local_t)
         vz = vz0 * math.exp(-drag * local_t) - g * local_t
-
-        if z < 0.03:
-            z = 0.03
-            vx *= 0.06
-            vy *= 0.06
-            vz = 0.0
 
         rot = (
             s0 * math.tau + local_t * (s3 - 0.5) * 11.0,
@@ -430,37 +438,35 @@ class GoreSystem:
                 node.outputs[0].default_value = val
                 node.outputs[0].keyframe_insert("default_value", frame=frame)
 
-        # 1. Fixed-quad shader-animated blood pool (ZERO UV scaling!)
+        # 1. Fixed-quad cel-inked blood pool (capped cleanly inside frame, stops short of Sonny's shoes!)
         self.pool.location = (pool_origin[0], pool_origin[1], 0.005)
         self.pool.keyframe_insert("location", frame=frame)
         if self.pool_rad_node:
-            # Map pool_radius [0..2.5] -> shader UV radius [0.001..0.46]
-            uv_rad = 0.001 if pool_radius <= 0.02 else min(0.47, 0.06 + pool_radius * 0.165)
+            uv_rad = 0.001 if pool_radius <= 0.02 else min(0.35, 0.05 + pool_radius * 0.135)
             self.pool_rad_node.outputs[0].default_value = uv_rad
             self.pool_rad_node.outputs[0].keyframe_insert("default_value", frame=frame)
 
-        # 2. Organic curved 1930s liquid arterial arcs anchored cleanly at wound origin
+        # 2. Asymmetric staggered 1930s Cuphead comic-ink splash crowns anchored to wound cluster!
         for idx, sp in enumerate(self.splashes):
-            sp.location = origin
-            if splash_strength <= 0.01:
+            ox, oy, oz = self.splash_offsets[idx]
+            sp.location = (origin[0] + ox, origin[1] + oy, origin[2] + oz)
+            if splash_strength <= 0.01 or sf >= 296.0:
                 sp.scale = (0.001, 0.001, 0.001)
             else:
-                pulse = 0.86 + 0.18 * math.sin(warped_sec * 8.0 + idx * 1.4)
-                s = splash_strength * (0.78 + 0.18 * (idx % 3)) * pulse
-                sp.scale = (s, s, s)
-                sp.rotation_euler = (
-                    0.08 * math.sin(warped_sec * 3.5 + idx),
-                    0.10 * math.cos(warped_sec * 2.8 + idx),
-                    idx * 0.14 + warped_sec * 0.22,
-                )
+                # Staggered growth waves so splashes billow & burst organically rather than pulsing in unison!
+                wave_phase = ((warped_sec * 3.4) + idx * 0.37) % 1.0
+                s_grow = splash_strength * (0.45 + 0.72 * math.sin(wave_phase * math.pi)) * (0.72 + 0.16 * (idx % 3))
+                sp.scale = (s_grow, s_grow * 0.85, s_grow * 1.15)
+                bp, br, by = self.splash_base_rots[idx]
+                sp.rotation_euler = (bp + 0.14 * wave_phase, br, by + 0.12 * math.sin(warped_sec * 2.5 + idx))
             sp.keyframe_insert("location", frame=frame)
             sp.keyframe_insert("scale", frame=frame)
             sp.keyframe_insert("rotation_euler", frame=frame)
 
-        # 3. Crisp cel-shaded blood droplets
+        # 3. Crisp cel-shaded blood droplets (settle onto floor cleanly by sf=302 — ZERO mid-air finale confetti!)
         for i, obj in enumerate(self.droplets):
             active, pos, vel, _, sc = self._eval_particle("droplet", i, warped_sec, origin)
-            if not active:
+            if not active or (sf >= 302.0 and pos[2] > 0.03):
                 obj.location = (origin[0], origin[1], -5.0)
                 obj.scale = (0.001, 0.001, 0.001)
             else:
@@ -469,19 +475,20 @@ class GoreSystem:
                 spd = vvec.length
                 if spd > 0.35:
                     obj.rotation_euler = vvec.normalized().to_track_quat("Z", "Y").to_euler()
-                    stretch = min(1.85, 1.0 + spd * 0.10)
+                    stretch = min(1.80, 1.0 + spd * 0.10)
+                    obj.scale = (sc, sc, sc * stretch)
                 else:
+                    # Settled floor splat decal!
                     obj.rotation_euler = (0.0, 0.0, 0.0)
-                    stretch = 0.38
-                obj.scale = (sc, sc, sc * stretch)
+                    obj.scale = (sc * 1.45, sc * 1.45, 0.14)
             obj.keyframe_insert("location", frame=frame)
             obj.keyframe_insert("rotation_euler", frame=frame)
             obj.keyframe_insert("scale", frame=frame)
 
-        # 4. Boss-specific shattering 3D debris
+        # 4. Boss-specific shattering 3D debris (settles neatly as floor litter by sf=302!)
         for i, obj in enumerate(self.debris):
             active, pos, _, rot, sc = self._eval_particle("debris", i, warped_sec, origin)
-            if not active:
+            if not active or (sf >= 302.0 and pos[2] > 0.04):
                 obj.location = (origin[0], origin[1], -5.0)
                 obj.scale = (0.001, 0.001, 0.001)
             else:
