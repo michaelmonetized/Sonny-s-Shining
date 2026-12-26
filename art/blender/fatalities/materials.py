@@ -231,19 +231,17 @@ def make_toon_material(
     links.new(sat_damp.outputs["Value"], comb_chroma.inputs["Green"])
     comb_chroma.inputs["Blue"].default_value = 1.0
 
-    # ULTRA-CRISP 3-band 1930s film-noir graphic cel ramp (razor-hard 0.008 steps -> authentic 50/50 chiaroscuro, ZERO soft blotches!)
+    # ULTRA-CRISP 3-band CONSTANT 1930s Cuphead graphic gouache cel ramp (ZERO smooth clay CG shading on Sonny/props!)
     ramp = nodes.new("ShaderNodeValToRGB")
     ramp.location = (180, 240)
     cr = ramp.color_ramp
-    cr.interpolation = "LINEAR"
-    cr.elements[0].position = 0.265
-    cr.elements[0].color = (shadow_tint[0], shadow_tint[1], shadow_tint[2], 1.0)
-    cr.elements[1].position = 0.276
-    cr.elements[1].color = (0.76, 0.74, 0.72, 1.0)
-    e2 = cr.elements.new(0.610)
-    e2.color = (0.80, 0.78, 0.76, 1.0)
-    e3 = cr.elements.new(0.622)
-    e3.color = (1.10, 1.08, 1.04, 1.0)
+    cr.interpolation = "CONSTANT"
+    cr.elements[0].position = 0.0
+    cr.elements[0].color = (max(0.32, shadow_tint[0]), max(0.26, shadow_tint[1]), max(0.34, shadow_tint[2]), 1.0)
+    cr.elements[1].position = 0.255
+    cr.elements[1].color = (0.82, 0.80, 0.78, 1.0)
+    e2 = cr.elements.new(0.625)
+    e2.color = (1.08, 1.06, 1.02, 1.0)
     links.new(sep_hsv.outputs["Blue"], ramp.inputs["Fac"])
 
     # Multiply cel bands by motivated venue light chroma (75% blend -> unmistakable per-venue lighting!)
@@ -1010,11 +1008,11 @@ def make_floor_material(
     links.new(sub.outputs["Vector"], rad.inputs[0])
 
     vig = nodes.new("ShaderNodeValToRGB")
-    vig.color_ramp.elements[0].position = 0.22
+    vig.color_ramp.elements[0].position = 0.24
     vig.color_ramp.elements[0].color = (1.0, 1.0, 1.0, 1.0)
-    vig.color_ramp.elements[1].position = 0.48
-    # Soft darkened gouache outer vignette blending smoothly into cyclorama mist!
-    vig.color_ramp.elements[1].color = (0.36, 0.34, 0.40, 1.0)
+    vig.color_ramp.elements[1].position = 0.50
+    # Lifted gentle outer vignette so ZERO dark circular trench ring separates 3D floor from cyclorama!
+    vig.color_ramp.elements[1].color = (0.78, 0.76, 0.80, 1.0)
     links.new(rad.outputs["Value"], vig.inputs["Fac"])
 
     hsv = nodes.new("ShaderNodeHueSaturation")
@@ -1080,8 +1078,8 @@ def setup_compositor(scene: bpy.types.Scene, boss_id: str) -> None:
     glare.location = (-280, 0)
     glare.inputs["Type"].default_value = "Bloom"
     glare.inputs["Quality"].default_value = "High"
-    glare.inputs["Threshold"].default_value = 0.96 if boss_id not in ("ivy", "bessie") else 0.84
-    glare.inputs["Strength"].default_value = 0.24 if boss_id not in ("ivy", "bessie") else 0.40
+    glare.inputs["Threshold"].default_value = 1.08 if boss_id == "bessie" else (0.98 if boss_id != "ivy" else 0.88)
+    glare.inputs["Strength"].default_value = 0.24 if boss_id not in ("ivy", "bessie") else 0.34
     glare.inputs["Size"].default_value = 0.50
 
     cb = ng.nodes.new("CompositorNodeColorBalance")
@@ -1124,20 +1122,20 @@ def setup_compositor(scene: bpy.types.Scene, boss_id: str) -> None:
     vig_mix.inputs["Factor"].default_value = 0.26
     vig_mix.location = (280, 0)
 
-    # AUTHENTIC 1930s ANIMATED CELLULOID FILM GRAIN (on-2s vintage stock grain -> keyframed in build_fatality.py!)
+    # AUTHENTIC 1930s ANIMATED CELLULOID FILM GRAIN (on-2s vintage stock grain -> clearly legible on 1080p!)
     grain = ng.nodes.new("ShaderNodeTexNoise")
     grain.name = "FilmGrainNoise"
     grain.location = (260, -260)
     grain.noise_dimensions = "4D"
-    grain.inputs["Scale"].default_value = 420.0
-    grain.inputs["Detail"].default_value = 1.6
-    grain.inputs["Roughness"].default_value = 0.58
+    grain.inputs["Scale"].default_value = 340.0
+    grain.inputs["Detail"].default_value = 1.8
+    grain.inputs["Roughness"].default_value = 0.62
     grain.inputs["W"].default_value = 0.0
 
     grain_mix = ng.nodes.new("ShaderNodeMix")
     grain_mix.data_type = "RGBA"
     grain_mix.blend_type = "SOFT_LIGHT"
-    grain_mix.inputs["Factor"].default_value = 0.145
+    grain_mix.inputs["Factor"].default_value = 0.21
     grain_mix.location = (440, 0)
 
     # CRISP 1-FRAME WHITE/CREAM GRAPHIC IMPACT FLASH (WCAG-safe: max 2 beats per 1s window!)

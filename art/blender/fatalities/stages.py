@@ -46,7 +46,7 @@ def _create_curved_cyclorama(
     name: str,
     mat: bpy.types.Material,
     radius: float = 11.5,
-    height: float = 8.4,
+    height: float = 14.5,
 ) -> bpy.types.Object:
     mesh = bpy.data.meshes.new(name)
     bm = bmesh.new()
@@ -164,14 +164,14 @@ def build_stage(
 
     if boss_id == "bertie":
         floor_tex = os.path.join(tex_dir, "floor_checker_warm.png")
-        floor_rough = 0.44
+        floor_rough = 0.94
         repeat = 3.6
-        val = 0.62
+        val = 0.45
     elif boss_id == "bessie":
         floor_tex = os.path.join(tex_dir, "floor_checker_plum.png")
-        floor_rough = 0.42
+        floor_rough = 0.94
         repeat = 3.6
-        val = 0.62
+        val = 0.45
     elif boss_id == "charlie":
         floor_tex = os.path.join(tex_dir, "floor_cobble.png")
         floor_rough = 0.38
@@ -218,7 +218,7 @@ def build_stage(
     # Shared venue materials (matte hammered copper — ZERO glossy white plastic pot highlight!)
     mat_steel = make_toon_material("Stage_Steel", "#566270", metallic=0.72, cel_blend=0.72, spec_step=0.45, rim_tint=rim_rgb)
     mat_iron = make_toon_material("Stage_CastIron", "#24262e", metallic=0.55, cel_blend=0.82, spec_step=0.25, rim_tint=rim_rgb)
-    mat_brass = make_toon_material("Stage_Brass", "#e4aa38", metallic=0.78, cel_blend=0.68, spec_step=0.58, rim_tint=rim_rgb)
+    mat_brass = make_toon_material("Stage_Brass", "#e4aa38", metallic=0.72, cel_blend=0.82, spec_step=0.35, rim_tint=rim_rgb)
     mat_copper = make_toon_material("Stage_Copper", "#b85428", metallic=0.18, cel_blend=0.96, spec_step=0.22, rim_tint=(1.0, 0.65, 0.35), rim_strength=0.45)
     mat_oak = make_toon_material("Stage_Oak", tex_path=os.path.join(tex_dir, "barrel_oak.png"), rim_tint=rim_rgb)
     mat_rope = make_toon_material("Stage_BraidedRope", "#c8a46e", rim_tint=(0.82, 0.90, 1.0), rim_strength=0.55)
@@ -350,13 +350,13 @@ def build_stage(
         for si, (sy, sz, sl) in enumerate(((-0.22, 0.45, 18.0), (-0.18, 0.15, 24.0), (-0.25, -0.15, 20.0), (-0.20, -0.45, 16.0))):
             create_sculpted_sphere(f"Prop_SpeedLine_{si}", radius=0.018, scale=(sl, 0.5, 0.55), mat=mat_spd, subsurf=0, outline=0.0, loc=(-0.75 - si * 0.12, sy, sz), parent=speed_lines, ink_target=False)
         speed_lines.scale = (0.001, 0.001, 0.001)
-        # Lush broad curving golden-rust rooster feather that see-saws down onto Desi's flat face-down head in Shot 6!
+        # Lush hand-inked 1930s golden rooster feather with central quill shaft & scalloped notched plume (ZERO flat polygon!)
         mat_tail_f = make_toon_material("Stage_LoneFeather", "#f09c28", rim_tint=(1.0, 0.80, 0.35), rim_strength=0.62)
-        lone_feather = create_loft_mesh(
-            "Prop_LoneFeather",
-            [(0.0, 0.024, 0.012, 0, 0), (0.14, 0.118, 0.018, 0.03, 0), (0.30, 0.102, 0.016, -0.02, 0), (0.46, 0.014, 0.008, 0, 0)],
-            segments=12, mat=mat_tail_f, subsurf=1, outline=0.009, loc=(1.32, 0.20, -5.0), parent=stage_root
-        )
+        mat_quill = make_toon_material("Stage_FeatherQuill", "#5e3010")
+        lone_feather = create_empty("Prop_LoneFeather", loc=(1.32, 0.20, -5.0), parent=stage_root)
+        create_rubber_hose_tube("Prop_FeatherQuill", [(0, 0, -0.06), (0.01, 0, 0.16), (-0.01, 0, 0.40)], radii=[0.010, 0.008, 0.004], mat=mat_quill, outline=0.005, parent=lone_feather)
+        for fi, (fz, fw, fx_o) in enumerate(((0.08, 0.068, 0.0), (0.18, 0.095, 0.01), (0.28, 0.082, -0.01), (0.37, 0.048, 0.0))):
+            create_sculpted_sphere(f"Prop_FeatherBarb_{fi}", radius=fw, scale=(1.15, 0.18, 0.72), mat=mat_tail_f, subsurf=0, outline=0.007, loc=(fx_o, 0.0, fz), parent=lone_feather)
         lone_feather.scale = (0.001, 0.001, 0.001)
         props["clothesline"] = wire_intact
         props["wire_snap_l"] = wire_snap_l
@@ -403,7 +403,7 @@ def build_stage(
         mat_dj_top = make_toon_material("Stage_DJTop", "#281628", rim_tint=(1.0, 0.88, 0.95))
         mat_vinyl = make_toon_material("Stage_DJVinyl", "#16141e", spec_step=0.65)
         mat_neon = make_emissive_material("Mat_BallroomNeon", "#ee48ff", strength=3.8)
-        mat_glass_door = make_toon_material("Stage_ArtDecoGlass", "#7ae4ee", roughness=0.10, cel_blend=0.68, spec_step=0.82, rim_tint=(1.0, 0.96, 0.88))
+        mat_glass_door = make_toon_material("Stage_ArtDecoGlass", "#7ae4ee", roughness=0.22, cel_blend=0.88, spec_step=0.42, rim_tint=(1.0, 0.96, 0.88))
         mat_wall_plum = make_toon_material("Stage_ArtDecoWall", "#34183d", rim_tint=(1.0, 0.86, 0.56), rim_strength=0.42)
 
         # Splinterable DJ Booth positioned right in the bowling lane (left & right halves BLAST APART when Bessie rolls through!)
@@ -500,9 +500,9 @@ def build_stage(
             c_obj = create_rubber_hose_tube(f"Prop_CableCoil_{ci}", pts_c, radii=0.028, mat=mat_steel, outline=0.0085, parent=coils, cap_round=False)
             c_obj.scale = (0.001, 0.001, 0.001)
             coil_list.append(c_obj)
-        # BIG RED INDUSTRIAL WINCH CONTROL LEVER (dedicated Shot 4B-Insert where Sonny yanks it down!)
-        mat_red_lever = make_toon_material("Stage_WinchRed", "#dc1e26", spec_step=0.65, rim_tint=(1.0, 0.78, 0.45), rim_strength=0.55)
-        lever_box = create_empty("Prop_WinchLeverBox", loc=(-1.62, 0.22, 1.02), parent=stage_root)
+        # BIG RED INDUSTRIAL WINCH CONTROL LEVER (clear left of Sonny's Shot 6 shoulder/ear!)
+        mat_red_lever = make_toon_material("Stage_WinchRed", "#dc1e26", spec_step=0.45, rim_tint=(1.0, 0.78, 0.45), rim_strength=0.55)
+        lever_box = create_empty("Prop_WinchLeverBox", loc=(-1.78, 0.24, 1.02), parent=stage_root)
         _create_box_prop("Prop_WinchBoxPost", (0.14, 0.14, 1.15), (0.0, 0.0, -0.45), mat_iron, parent=lever_box)
         _create_box_prop("Prop_WinchBoxCase", (0.34, 0.28, 0.44), (0.0, 0.0, 0.12), mat_iron, parent=lever_box)
         _create_box_prop("Prop_WinchBoxPlate", (0.24, 0.04, 0.34), (0.0, -0.15, 0.12), mat_brass, parent=lever_box)
@@ -533,8 +533,11 @@ def build_stage(
         hero_crate = create_empty("Prop_CrateHeroGroup", loc=(1.42, 0.52, 0.0), rot=(0, 0, -0.05), parent=stage_root)
         _create_box_prop("Prop_CrateHero", (1.88, 1.14, 0.68), (0.0, 0.0, 0.34), mat_crate, parent=hero_crate)
         _create_box_prop("Prop_CrateHeroTop", (1.92, 1.18, 0.06), (0.0, 0.0, 0.71), mat_crate, parent=hero_crate)
-        # NOVEL.md:1237-1247: Wharf-post electrical OUTLET BOX + 2 dark vertical socket slots + transformer spark burst!
-        outlet = create_empty("Prop_WharfOutlet", loc=(0.24, 0.58, 0.0), parent=stage_root)
+        # Charred soot scorch burn ring atop the hero crate lid!
+        mat_soot_top = make_toon_material("Stage_CrateScorch", "#16151a", rim_strength=0.05)
+        create_sculpted_sphere("Prop_CrateScorchPatch", radius=0.68, scale=(1.22, 0.78, 0.02), mat=mat_soot_top, subsurf=0, outline=0.006, loc=(0.05, 0.0, 0.745), parent=hero_crate)
+        # NOVEL.md:1237-1247: Wharf-post electrical OUTLET BOX shifted slightly left so post NEVER forms a tangent behind Ivy's beak!
+        outlet = create_empty("Prop_WharfOutlet", loc=(0.04, 0.62, 0.0), parent=stage_root)
         _create_box_prop("Prop_OutletPost", (0.20, 0.20, 1.18), (0, 0, 0.59), mat_oak, parent=outlet)
         _create_box_prop("Prop_OutletBox", (0.26, 0.16, 0.30), (0, -0.10, 0.96), mat_iron, parent=outlet)
         _create_box_prop("Prop_OutletPlate", (0.20, 0.04, 0.24), (0, -0.19, 0.96), mat_brass, parent=outlet)

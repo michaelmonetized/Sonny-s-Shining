@@ -267,8 +267,8 @@ class GoreSystem:
         )
         self.mat_pool = make_blood_pool_material(f"Mat_WetBloodPool_{boss_id}", seed_offset=float(seed % 17), mode=pool_mode)
         mat_bone = make_bone_material()
-        # Bessie gets cool Art Deco turquoise glass shards; Harry gets crimson meat-chip gore (ZERO grey hex nuts!)
-        deb_color = "#8cf0f8" if boss_id == "bessie" else ("#b41826" if boss_id == "harry" else debris_hex)
+        # Bessie: Art Deco turquoise glass; Harry: crimson meat-chip gore; Ivy: purple-wisteria Tiffany stained glass!
+        deb_color = "#8cf0f8" if boss_id == "bessie" else ("#b41826" if boss_id == "harry" else ("#a855f7" if boss_id == "ivy" else debris_hex))
         mat_debris = make_toon_material(
             f"Mat_Debris_{boss_id}",
             deb_color,
@@ -554,13 +554,19 @@ class GoreSystem:
             sp.keyframe_insert("scale", frame=frame)
             sp.keyframe_insert("rotation_euler", frame=frame)
 
-        # 2b. Crisp drawn comic starburst on beat contact (tight 0.92 so contact anatomy stays clear; HUGE 2.45 KABOOM on Kewpie pop sf=262..276!)
+        # 2b. Crisp drawn comic starburst on beat contact (HUGE 2.45 KABOOM on Kewpie pop; skip on Ivy X-ray so skeleton shines unobstructed; fire on Desi ground splat sf=282!)
         if self.boss_id == "kewpie" and 262.0 <= sf <= 276.0:
             star_on = True
             star_sc = 2.45
+        elif self.boss_id == "ivy" and 196.0 <= sf <= 258.0:
+            star_on = False
+            star_sc = 0.001
+        elif self.boss_id == "desi":
+            star_on = any(0.0 <= (sf - bt) <= 4.0 for bt in (106.0, 202.0, 282.0))
+            star_sc = 0.92 if star_on else 0.001
         else:
             star_on = any(0.0 <= (sf - bt) <= 4.0 for bt in (106.0, 202.0, 236.0, 266.0))
-            star_sc = 0.92 if star_on else 0.001
+            star_sc = 0.88 if star_on else 0.001
         self.impact_star.location = (origin[0], origin[1] - 0.16, origin[2])
         self.impact_star.scale = (star_sc, star_sc, star_sc)
         self.impact_star.rotation_euler = (0.0, sf * 0.14, 0.0)
