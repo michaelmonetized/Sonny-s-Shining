@@ -169,10 +169,10 @@ def _make_blood_pool_plane(mat: bpy.types.Material) -> bpy.types.Object:
     bm = bmesh.new()
     uv_layer = bm.loops.layers.uv.new("UVMap")
     s = 3.4
-    v0 = bm.verts.new((-s, -s, 0.006))
-    v1 = bm.verts.new((s, -s, 0.006))
-    v2 = bm.verts.new((s, s, 0.006))
-    v3 = bm.verts.new((-s, s, 0.006))
+    v0 = bm.verts.new((-s, -s, 0.012))
+    v1 = bm.verts.new((s, -s, 0.012))
+    v2 = bm.verts.new((s, s, 0.012))
+    v3 = bm.verts.new((-s, s, 0.012))
     f = bm.faces.new((v0, v1, v2, v3))
     for loop, uv in zip(f.loops, [(0, 0), (1, 0), (1, 1), (0, 1)]):
         loop[uv_layer].uv = uv
@@ -398,14 +398,17 @@ class GoreSystem:
                 spk.scale = (0.001, 0.001, 0.001)
                 self.sparks.append(spk)
 
-        # Cache splatter Value nodes from Sonny & Boss materials for progressive blood soak!
+        # Cache splatter & charring Value nodes from Sonny & Boss materials!
         self.splatter_nodes: dict[str, list] = {"sonny_body": [], "sonny_cheek": [], "weapon_blood": [], "boss_blood": []}
+        self.char_nodes: list = []
         for mat in bpy.data.materials:
             if not mat.use_nodes:
                 continue
             for n in mat.node_tree.nodes:
                 if n.type == "VALUE" and n.name == "SplatterAmount" and n.label in self.splatter_nodes:
                     self.splatter_nodes[n.label].append(n)
+                elif n.type == "VALUE" and n.name == "CharAmount":
+                    self.char_nodes.append(n)
 
     def _eval_particle(
         self,
@@ -503,8 +506,15 @@ class GoreSystem:
                 node.outputs[0].default_value = val
                 node.outputs[0].keyframe_insert("default_value", frame=frame)
 
-        # 1. Fixed-quad organic cel-inked blood puddle (hugs corpse/stack organically, NEVER a giant oval floor rug!)
-        self.pool.location = (pool_origin[0], pool_origin[1], 0.005)
+        # 0b. Progressive electrocution charring on Ivy's gown & feathers!
+        if self.char_nodes:
+            char_v = 0.0 if sf < 202.0 else min(0.86, (sf - 202.0) / 56.0)
+            for node in self.char_nodes:
+                node.outputs[0].default_value = char_v
+                node.outputs[0].keyframe_insert("default_value", frame=frame)
+
+        # 1. Fixed-quad organic cel-inked blood puddle (elevated 0.012m -> ZERO floor z-fighting holes!)
+        self.pool.location = (pool_origin[0], pool_origin[1], 0.008)
         self.pool.keyframe_insert("location", frame=frame)
         if self.pool_rad_node:
             max_uv = 0.28 if self.boss_id == "bessie" else 0.23
@@ -544,10 +554,14 @@ class GoreSystem:
             sp.keyframe_insert("scale", frame=frame)
             sp.keyframe_insert("rotation_euler", frame=frame)
 
-        # 2b. Crisp 2-3 frame drawn comic starburst right on beat contact (bigger on Kewpie's explosive pop!)
-        star_on = any(0.0 <= (sf - bt) <= 5.0 for bt in (106.0, 202.0, 236.0, 266.0))
-        star_sc = (2.15 if (self.boss_id == "kewpie" and 264.0 <= sf <= 274.0) else 1.28) if star_on else 0.001
-        self.impact_star.location = (origin[0], origin[1] - 0.24, origin[2])
+        # 2b. Crisp drawn comic starburst on beat contact (tight 0.92 so contact anatomy stays clear; HUGE 2.45 KABOOM on Kewpie pop sf=262..276!)
+        if self.boss_id == "kewpie" and 262.0 <= sf <= 276.0:
+            star_on = True
+            star_sc = 2.45
+        else:
+            star_on = any(0.0 <= (sf - bt) <= 4.0 for bt in (106.0, 202.0, 236.0, 266.0))
+            star_sc = 0.92 if star_on else 0.001
+        self.impact_star.location = (origin[0], origin[1] - 0.16, origin[2])
         self.impact_star.scale = (star_sc, star_sc, star_sc)
         self.impact_star.rotation_euler = (0.0, sf * 0.14, 0.0)
         self.impact_star.keyframe_insert("location", frame=frame)

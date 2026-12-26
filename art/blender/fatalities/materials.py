@@ -74,6 +74,7 @@ def make_toon_material(
     shadow_tint: tuple[float, float, float] = (0.26, 0.20, 0.30),
     spec_step: float = 0.0,
     splatter_group: str | None = None,
+    char_group: str | None = None,
     venue_tint: tuple[float, float, float] | None = None,
 ) -> bpy.types.Material:
     """
@@ -166,6 +167,21 @@ def make_toon_material(
         links.new(sp_mask.outputs["Value"], sp_mix.inputs["Factor"])
         links.new(base_out, sp_mix.inputs["A"])
         base_out = sp_mix.outputs["Result"]
+
+    # Optional progressive animated electrocution charring (Ivy gown & feathers visibly darken into smoky soot!)
+    if char_group:
+        ch_val = nodes.new("ShaderNodeValue")
+        ch_val.name = "CharAmount"
+        ch_val.label = char_group
+        ch_val.outputs[0].default_value = 0.0
+        ch_val.location = (-680, 560)
+
+        ch_mix = nodes.new("ShaderNodeMix")
+        ch_mix.data_type = "RGBA"
+        ch_mix.inputs["B"].default_value = (0.11, 0.10, 0.13, 1.0)
+        links.new(ch_val.outputs[0], ch_mix.inputs["Factor"])
+        links.new(base_out, ch_mix.inputs["A"])
+        base_out = ch_mix.outputs["Result"]
 
     # Subtle hand-painted gouache paper grain bump
     bump_out = None
@@ -813,13 +829,13 @@ def make_horizon_fog_material(name: str, fog_hex: str, alpha: float = 0.24) -> b
     sep = nodes.new("ShaderNodeSeparateXYZ")
     links.new(tc.outputs["UV"], sep.inputs["Vector"])
 
-    # Soft bell-curve vertically: thick at base seam, transparent at top edge
+    # Soft bell-curve vertically: thick at base seam, 100% transparent well before top edge (ZERO mid-frame horizontal seam!)
     ramp = nodes.new("ShaderNodeValToRGB")
     ramp.color_ramp.elements[0].position = 0.0
     ramp.color_ramp.elements[0].color = (alpha, alpha, alpha, 1.0)
-    e1 = ramp.color_ramp.elements.new(0.35)
-    e1.color = (alpha * 0.65, alpha * 0.65, alpha * 0.65, 1.0)
-    ramp.color_ramp.elements[1].position = 1.0
+    e1 = ramp.color_ramp.elements.new(0.28)
+    e1.color = (alpha * 0.45, alpha * 0.45, alpha * 0.45, 1.0)
+    ramp.color_ramp.elements[1].position = 0.72
     ramp.color_ramp.elements[1].color = (0.0, 0.0, 0.0, 1.0)
     links.new(sep.outputs["Y"], ramp.inputs["Fac"])
 
@@ -994,11 +1010,11 @@ def make_floor_material(
     links.new(sub.outputs["Vector"], rad.inputs[0])
 
     vig = nodes.new("ShaderNodeValToRGB")
-    vig.color_ramp.elements[0].position = 0.18
+    vig.color_ramp.elements[0].position = 0.22
     vig.color_ramp.elements[0].color = (1.0, 1.0, 1.0, 1.0)
-    vig.color_ramp.elements[1].position = 0.50
-    # Lifted outer vignette (0.56 instead of 0.20) so ZERO pitch-black abyss trench splits floor from backdrop!
-    vig.color_ramp.elements[1].color = (0.56, 0.52, 0.60, 1.0)
+    vig.color_ramp.elements[1].position = 0.48
+    # Soft darkened gouache outer vignette blending smoothly into cyclorama mist!
+    vig.color_ramp.elements[1].color = (0.36, 0.34, 0.40, 1.0)
     links.new(rad.outputs["Value"], vig.inputs["Fac"])
 
     hsv = nodes.new("ShaderNodeHueSaturation")
@@ -1010,11 +1026,12 @@ def make_floor_material(
     mul.blend_type = "MULTIPLY"
     mul.inputs["Factor"].default_value = 1.0
 
+    # Pure matte 1930s painted gouache stage floor (ZERO blinding white/orange/cyan specular hotspot orbs!)
     pbr = nodes.new("ShaderNodeBsdfPrincipled")
-    pbr.inputs["Roughness"].default_value = roughness
-    pbr.inputs["Specular IOR Level"].default_value = 0.24
-    pbr.inputs["Coat Weight"].default_value = 0.12
-    pbr.inputs["Coat Roughness"].default_value = 0.34
+    pbr.inputs["Roughness"].default_value = 0.96
+    pbr.inputs["Specular IOR Level"].default_value = 0.0
+    pbr.inputs["Coat Weight"].default_value = 0.0
+    pbr.inputs["Coat Roughness"].default_value = 1.0
 
     links.new(tc.outputs["UV"], mapping.inputs["Vector"])
     links.new(mapping.outputs["Vector"], tex.inputs["Vector"])
@@ -1112,15 +1129,15 @@ def setup_compositor(scene: bpy.types.Scene, boss_id: str) -> None:
     grain.name = "FilmGrainNoise"
     grain.location = (260, -260)
     grain.noise_dimensions = "4D"
-    grain.inputs["Scale"].default_value = 540.0
-    grain.inputs["Detail"].default_value = 1.4
-    grain.inputs["Roughness"].default_value = 0.55
+    grain.inputs["Scale"].default_value = 420.0
+    grain.inputs["Detail"].default_value = 1.6
+    grain.inputs["Roughness"].default_value = 0.58
     grain.inputs["W"].default_value = 0.0
 
     grain_mix = ng.nodes.new("ShaderNodeMix")
     grain_mix.data_type = "RGBA"
     grain_mix.blend_type = "SOFT_LIGHT"
-    grain_mix.inputs["Factor"].default_value = 0.115
+    grain_mix.inputs["Factor"].default_value = 0.145
     grain_mix.location = (440, 0)
 
     # CRISP 1-FRAME WHITE/CREAM GRAPHIC IMPACT FLASH (WCAG-safe: max 2 beats per 1s window!)
@@ -1132,11 +1149,11 @@ def setup_compositor(scene: bpy.types.Scene, boss_id: str) -> None:
     flash_mix.inputs["B"].default_value = (1.0, 0.99, 0.94, 1.0)
     flash_mix.location = (580, 0)
 
-    # CLASSIC 1930s FLEISCHER / CUPHEAD CIRCULAR IRIS-OUT ON FINAL 7 FRAMES (fr=189..195, ZERO side-matte bars!)
+    # CLASSIC 1930s FLEISCHER / CUPHEAD CIRCULAR IRIS-OUT ON FINAL 10 FRAMES (fr=186..195, ZERO side-matte bars!)
     iris = ng.nodes.new("CompositorNodeEllipseMask")
     iris.name = "IrisOutMask"
     iris.location = (560, -280)
-    iris.inputs["Size"].default_value = (0.58, 1.03)
+    iris.inputs["Size"].default_value = (1.02, 1.02)
     iris.inputs["Position"].default_value = (0.50, 0.50)
 
     iris_mix = ng.nodes.new("ShaderNodeMix")

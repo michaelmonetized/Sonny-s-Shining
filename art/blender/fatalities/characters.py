@@ -199,11 +199,11 @@ def build_sonny(tex_dir: str, boss_id: str, rim_rgb: tuple[float, float, float])
         ],
         segments=28, mat=mat_shirt, subsurf=2, outline=0.0095, parent=torso
     )
-    # Signature slipping suspender strap loop (GDD.md:25, sonny-color-turnaround.jpeg!)
+    # Signature slipping suspender strap hugging Sonny's shoulder/torso cleanly (ZERO floating rigid hoop!)
     create_rubber_hose_tube(
         "Sonny_SlipSuspender",
-        [(-0.16, -0.15, 0.08), (-0.26, -0.04, 0.22), (-0.30, 0.14, 0.18), (-0.18, 0.16, 0.06)],
-        radii=0.016, mat=mat_burgundy, outline=0.005, parent=torso
+        [(-0.15, -0.15, 0.14), (-0.21, -0.05, 0.24), (-0.22, 0.10, 0.22), (-0.15, 0.15, 0.12)],
+        radii=0.015, mat=mat_burgundy, outline=0.005, parent=torso
     )
 
     # Sculpted neck + open turned-down burgundy bowling camp-collar wings (ZERO solid V-bandana!)
@@ -503,7 +503,15 @@ def build_weapon(
             [(0.34, 0.012, 0.008, -0.078, -0.068), (0.64, 0.010, 0.008, -0.078, -0.068)],
             segments=8, mat=make_emissive_material("Mat_GlassStreak", "#f2fff4", 2.2), subsurf=0, outline=0.0, parent=w_root, ink_target=False
         )
-        # Separate broken bottle neck prop shown AFTER forehead smash!
+        # Hand-gripped broken bottle neck parented directly to hand_r (same mount as w_root -> stays visible when whole bottle hides!)
+        broken_neck_hand = create_empty("Weapon_BrokenNeckHand", loc=(0.0, -0.02, 0.13), parent=parent)
+        create_loft_mesh("BrokenHand_Foil", [(-0.08, 0.040, 0.040, 0, 0), (0.12, 0.044, 0.044, 0, 0)], segments=18, mat=mat_brass, subsurf=0, outline=0.006, parent=broken_neck_hand)
+        create_loft_mesh("BrokenHand_Glass", [(0.12, 0.044, 0.044, 0, 0), (0.24, 0.072, 0.072, 0, 0)], segments=18, mat=mat_glass, subsurf=0, outline=0.007, parent=broken_neck_hand)
+        for si, ang in enumerate((0.0, 1.5, 3.1, 4.7)):
+            create_loft_mesh(f"BrokenHand_Tooth_{si}", [(0.22, 0.024, 0.010, 0, 0), (0.36 + (si % 2) * 0.05, 0.004, 0.004, 0, 0)], segments=6, mat=mat_glass, subsurf=0, outline=0.004, loc=(math.cos(ang)*0.055, math.sin(ang)*0.055, 0), rot=(0, 0, ang), parent=broken_neck_hand)
+        broken_neck_hand.scale = (0.001, 0.001, 0.001)
+        extra_w["broken_neck_hand"] = broken_neck_hand
+        # Separate world-space broken bottle neck prop for the toss into trash can!
         broken_neck = create_empty("Prop_BrokenBottleNeck", loc=(0.0, 0.0, -5.0))
         create_loft_mesh("BrokenNeck_Foil", [(-0.08, 0.040, 0.040, 0, 0), (0.12, 0.044, 0.044, 0, 0)], segments=18, mat=mat_brass, subsurf=0, outline=0.006, parent=broken_neck)
         create_loft_mesh("BrokenNeck_Glass", [(0.12, 0.044, 0.044, 0, 0), (0.24, 0.072, 0.072, 0, 0)], segments=18, mat=mat_glass, subsurf=0, outline=0.007, parent=broken_neck)
@@ -511,6 +519,10 @@ def build_weapon(
             create_loft_mesh(f"BrokenNeck_Tooth_{si}", [(0.22, 0.024, 0.010, 0, 0), (0.36 + (si % 2) * 0.05, 0.004, 0.004, 0, 0)], segments=6, mat=mat_glass, subsurf=0, outline=0.004, loc=(math.cos(ang)*0.055, math.sin(ang)*0.055, 0), rot=(0, 0, ang), parent=broken_neck)
         broken_neck.scale = (0.001, 0.001, 0.001)
         extra_w["weapon_proj"] = broken_neck
+        # Flying glinting gold tooth popped out of Bertie's mouth on bottle smash (NOVEL-AUDIT.md!)
+        fly_tooth = create_sculpted_sphere("Prop_BertieFlyingTooth", radius=0.036, scale=(0.85, 0.72, 1.38), mat=mat_brass, subsurf=1, outline=0.006, loc=(0, 0, -5.0))
+        fly_tooth.scale = (0.001, 0.001, 0.001)
+        extra_w["flying_tooth"] = fly_tooth
         glint.location = (0.08, -0.12, 0.52)
 
     elif boss_id == "charlie":
@@ -702,21 +714,37 @@ def build_weapon(
         glint.location = (0.14, -0.22, 0.54)
 
     elif boss_id == "kewpie":
-        # Heavy smoking steel Bowling Ball Launcher cannon + SPIKED BOWLING BALL projectile (ZERO flat yellow square muzzle cone!)
+        # Heavy 1930s brass-trimmed cartoon Bowling Ball Launcher cannon (flared brass bell, breech collar, wooden handle & sight — ZERO plain grey stovepipe!)
         create_loft_mesh(
             "Weapon_LauncherBarrel",
             [
-                (-0.24, 0.14, 0.14, 0, 0),
-                (0.42, 0.16, 0.16, 0, 0),
-                (0.84, 0.185, 0.185, 0, 0),
-                (0.94, 0.205, 0.205, 0, 0),
+                (-0.24, 0.135, 0.135, 0, 0),
+                (0.06, 0.155, 0.155, 0, 0),
+                (0.42, 0.145, 0.145, 0, 0),
+                (0.74, 0.175, 0.175, 0, 0),
+                (0.88, 0.225, 0.225, 0, 0),
             ],
             segments=24, mat=mat_dark_steel, subsurf=0, outline=0.010, parent=w_root
         )
         create_loft_mesh(
             "Weapon_LauncherRing",
-            [(0.84, 0.208, 0.208, 0, 0), (0.95, 0.218, 0.218, 0, 0)],
+            [(0.78, 0.222, 0.222, 0, 0), (0.90, 0.238, 0.238, 0, 0)],
             segments=24, mat=mat_brass, subsurf=0, outline=0.008, parent=w_root
+        )
+        create_loft_mesh(
+            "Weapon_LauncherMidBand",
+            [(0.26, 0.162, 0.162, 0, 0), (0.36, 0.162, 0.162, 0, 0)],
+            segments=24, mat=mat_brass, subsurf=0, outline=0.007, parent=w_root
+        )
+        create_loft_mesh(
+            "Weapon_LauncherBreech",
+            [(-0.28, 0.148, 0.148, 0, 0), (-0.18, 0.148, 0.148, 0, 0)],
+            segments=20, mat=mat_brass, subsurf=0, outline=0.007, parent=w_root
+        )
+        create_loft_mesh(
+            "Weapon_LauncherStock",
+            [(-0.22, 0.048, 0.056, 0, 0), (-0.02, 0.054, 0.064, 0, 0)],
+            segments=12, mat=mat_wood, subsurf=0, outline=0.007, loc=(0.0, 0.14, 0.02), rot=(0.45, 0, 0), parent=w_root
         )
         mat_bball = make_toon_material("Mat_SpikedBowlingBall", "#1a1e28", spec_step=0.72, rim_tint=(0.86, 0.94, 1.0))
         bball = create_empty("Prop_SpikedBowlingBall", loc=(0.0, 0.0, -5.0))
@@ -764,18 +792,18 @@ def build_boss(boss_id: str, tex_dir: str, rim_rgb: tuple[float, float, float]) 
     jaw = create_empty(f"Boss_{boss_id}_Jaw", loc=(0.0, -0.14, -0.02), parent=head)
 
     def _add_x_eyes(el_loc: tuple[float, float, float], er_loc: tuple[float, float, float], r_eye: float) -> bpy.types.Object:
-        """HUGE bold 1930s cartoon dead X-eyes overlay on crisp cream sclera disc (100% readable from across the room!)."""
+        """HUGE bold 1930s cartoon dead X-eyes fully engulfing eyeballs on crisp cream sclera (ZERO yellow eyeball poke-through!)."""
         x_root = create_empty(f"Boss_{boss_id}_XEyes", parent=head)
         for sn, (ex, ey, ez) in (("L", el_loc), ("R", er_loc)):
             create_sculpted_sphere(
-                f"Boss_{boss_id}_XBg_{sn}", radius=r_eye * 0.96, scale=(0.94, 0.36, 1.18),
-                mat=mat_sclera, subsurf=0, outline=0.007, loc=(ex, ey - r_eye * 0.72, ez),
+                f"Boss_{boss_id}_XBg_{sn}", radius=r_eye * 1.18, scale=(1.04, 0.88, 1.16),
+                mat=mat_sclera, subsurf=0, outline=0.008, loc=(ex, ey - r_eye * 0.28, ez),
                 parent=x_root, ink_target=True
             )
             for ri, rot_y in enumerate((0.78, -0.78)):
                 create_sculpted_sphere(
-                    f"Boss_{boss_id}_XBar_{sn}_{ri}", radius=r_eye * 0.28, scale=(1.05, 0.55, 4.9),
-                    mat=mat_ink, subsurf=0, outline=0.0, loc=(ex, ey - r_eye * 1.12, ez),
+                    f"Boss_{boss_id}_XBar_{sn}_{ri}", radius=r_eye * 0.30, scale=(1.08, 0.70, 5.2),
+                    mat=mat_ink, subsurf=0, outline=0.0, loc=(ex, ey - r_eye * 1.24, ez),
                     rot=(0.0, rot_y, 0.0), parent=x_root, ink_target=False
                 )
         x_root.scale = (0.001, 0.001, 0.001)
@@ -899,8 +927,8 @@ def build_boss(boss_id: str, tex_dir: str, rim_rgb: tuple[float, float, float]) 
                     radii=[0.056, 0.050, 0.040, 0.018], mat=mat_shell, outline=0.0085, parent=h_grp
                 )
 
-        # Butcher's twine ponytail wrap + protruding tied legs bundle sticking cleanly UP out of the stockpot top (ZERO wall clipping!)
-        twine_bundle = create_empty("Crab_BoundLegsPot", loc=(1.95, 0.42, 1.12))
+        # Butcher's twine leg bundle + RIM-DRAPED CRACKED CARAPACE & TWO BOLD X-EYED EYESTALKS + COOKED CLAW GRIPPING WHITE FLAG (ZERO hidden face or floating flag!)
+        twine_bundle = create_empty("Crab_BoundLegsPot", loc=(2.18, 0.62, 1.12))
         for li in range(8):
             ang_l = (li / 8.0) * math.tau
             create_rubber_hose_tube(
@@ -913,10 +941,28 @@ def build_boss(boss_id: str, tex_dir: str, rim_rgb: tuple[float, float, float]) 
         # Thick butcher's twine bow tied around the 8 bound legs!
         for tz in (0.16, 0.22, 0.28):
             create_loft_mesh(f"Crab_TwineLoop_{tz}", [(tz, 0.24, 0.24, 0, 0), (tz + 0.035, 0.24, 0.24, 0, 0)], segments=20, mat=mat_twine, subsurf=0, outline=0.006, parent=twine_bundle)
-        # Tiny white surrender flag waving from a cooked claw sticking out of the pot!
-        white_flag = create_empty("Crab_WhiteFlag", loc=(-0.44, -0.18, 0.32), parent=twine_bundle)
-        create_loft_mesh("Flag_Stick", [(0, 0.012, 0.012, 0, 0), (0.52, 0.010, 0.010, 0, 0)], segments=8, mat=mat_twine, subsurf=0, outline=0.004, parent=white_flag)
-        create_loft_mesh("Flag_Cloth", [(0.26, 0.010, 0.16, 0.14, 0), (0.50, 0.010, 0.16, 0.14, 0)], segments=8, mat=mat_toque, subsurf=0, outline=0.006, parent=white_flag)
+        # Claude's cracked red shell edge + TWO LIMP BOLD X-EYED EYESTALKS draped unmistakably OVER THE FRONT COPPER RIM!
+        create_sculpted_sphere("Crab_RimCarapace", radius=0.34, scale=(1.15, 0.82, 0.52), mat=mat_shell, subsurf=1, outline=0.010, loc=(-0.05, -0.46, 0.06), parent=twine_bundle)
+        for sn, ex in (("L", -0.22), ("R", 0.16)):
+            create_rubber_hose_tube(
+                f"Crab_RimStalk_{sn}",
+                [(ex, -0.58, 0.10), (ex * 1.15, -0.82, 0.08), (ex * 1.18, -0.90, -0.06)],
+                radii=[0.040, 0.034, 0.028], mat=mat_shell, outline=0.008, parent=twine_bundle
+            )
+            create_sculpted_sphere(f"Crab_RimEyeBg_{sn}", radius=0.115, scale=(1.0, 0.92, 1.10), mat=mat_sclera, subsurf=0, outline=0.009, loc=(ex * 1.18, -0.94, -0.08), parent=twine_bundle)
+            for ri, rot_y in enumerate((0.78, -0.78)):
+                create_sculpted_sphere(
+                    f"Crab_RimXBar_{sn}_{ri}", radius=0.032, scale=(1.08, 0.72, 5.2),
+                    mat=mat_ink, subsurf=0, outline=0.0, loc=(ex * 1.18, -1.06, -0.08),
+                    rot=(0.0, rot_y, 0.0), parent=twine_bundle, ink_target=False
+                )
+        # Cooked orange crab claw reaching up-right out of pot rim & PHYSICALLY GRIPPING the tiny white surrender flag!
+        white_flag = create_empty("Crab_WhiteFlag", loc=(0.48, -0.24, 0.22), parent=twine_bundle)
+        create_rubber_hose_tube("Flag_ClawArm", [(-0.22, 0.08, -0.24), (-0.06, 0.02, -0.08), (0.0, 0.0, 0.02)], radii=[0.072, 0.062, 0.054], mat=mat_claw, outline=0.008, parent=white_flag)
+        create_sculpted_sphere("Flag_ClawPincerA", radius=0.082, scale=(1.25, 0.72, 0.78), mat=mat_claw, subsurf=1, outline=0.008, loc=(0.04, -0.02, 0.06), parent=white_flag)
+        create_sculpted_sphere("Flag_ClawPincerB", radius=0.066, scale=(1.15, 0.65, 0.68), mat=mat_claw, subsurf=1, outline=0.007, loc=(0.04, -0.02, -0.04), parent=white_flag)
+        create_loft_mesh("Flag_Stick", [(-0.04, 0.014, 0.014, 0, 0), (0.56, 0.011, 0.011, 0, 0)], segments=8, mat=mat_twine, subsurf=0, outline=0.005, loc=(0.06, -0.02, 0.0), parent=white_flag)
+        create_loft_mesh("Flag_Cloth", [(0.28, 0.012, 0.18, 0.16, 0), (0.54, 0.012, 0.18, 0.16, 0)], segments=8, mat=mat_toque, subsurf=0, outline=0.007, loc=(0.06, -0.02, 0.0), parent=white_flag)
         twine_bundle.scale = (0.001, 0.001, 0.001)
         extra["twine_bundle"] = twine_bundle
         extra["white_flag"] = white_flag
@@ -1058,14 +1104,16 @@ def build_boss(boss_id: str, tex_dir: str, rim_rgb: tuple[float, float, float]) 
         for sx in (-0.08, 0.08):
             create_rubber_hose_tube(f"Desi_SashEnd_{sx}", [(sx, -0.26, 0.34), (sx * 1.5, -0.30, 0.12), (sx * 1.8, -0.31, -0.10)], radii=[0.036, 0.044, 0.032], mat=mat_gold, outline=0.007, parent=torso)
 
-        # Graceful sweeping curved rooster tail plumes anchored low at tailbone (curves smoothly back/down — ZERO stegosaurus back spikes!)
+        # Articulated sweeping curved rooster tail plumes anchored to tail_root (folds FLAT onto tar roof when Desi dies — ZERO 90-deg vertical broom tail!)
+        tail_root = create_empty("Desi_TailRoot", loc=(0.0, 0.24, 0.06), parent=torso)
         for ti in range(5):
             offset = (ti - 2.0) * 0.068
             create_rubber_hose_tube(
                 f"Desi_TailPlume_{ti}",
-                [(offset * 0.5, 0.25, 0.06), (offset * 1.2, 0.62, 0.16 - abs(ti - 2) * 0.04), (offset * 1.8, 0.96, -0.22 - abs(ti - 2) * 0.05)],
-                radii=[0.038, 0.072, 0.014], mat=mat_tail, outline=0.0085, parent=torso
+                [(offset * 0.5, 0.01, 0.0), (offset * 1.2, 0.38, 0.10 - abs(ti - 2) * 0.04), (offset * 1.8, 0.72, -0.28 - abs(ti - 2) * 0.05)],
+                radii=[0.038, 0.072, 0.014], mat=mat_tail, outline=0.0085, parent=tail_root
             )
+        extra["tail_root"] = tail_root
 
         arm_l, forearm_l, wrist_l = _make_jointed_arm("Desi", "L", (-0.34, 0, 0.34), 0.30, 0.30, (0.095, 0.085, 0.075), mat_robe_plain, mat_robe_plain, upper_chest)
         arm_r, forearm_r, wrist_r = _make_jointed_arm("Desi", "R", (0.34, 0, 0.34), 0.30, 0.30, (0.095, 0.085, 0.075), mat_robe_plain, mat_robe_plain, upper_chest)
@@ -1095,6 +1143,13 @@ def build_boss(boss_id: str, tex_dir: str, rim_rgb: tuple[float, float, float]) 
         eye_l = create_cartoon_eye("Desi_EyeL", mat_sclera, mat_pupil, mat_plumage, radius=0.070, lid_droop=0.10, loc=(-0.10, -0.14, 0.23), parent=head)
         eye_r = create_cartoon_eye("Desi_EyeR", mat_sclera, mat_pupil, mat_plumage, radius=0.070, lid_droop=0.10, loc=(0.10, -0.14, 0.23), parent=head)
         extra["x_eyes"] = _add_x_eyes((-0.10, -0.14, 0.23), (0.10, -0.14, 0.23), 0.070)
+        # Head-parented sharpened wire coat hanger protruding directly out of Desi's open yellow beak (NEVER glued on collar!)
+        mat_h_steel = make_toon_material("Desi_BeakHangerSteel", "#dce4ec", metallic=0.88, cel_blend=0.58, spec_step=0.72, rim_tint=rim_rgb)
+        beak_hanger = create_empty("Desi_BeakHanger", loc=(0.0, -0.28, 0.14), rot=(1.35, 0.18, 0.0), parent=head)
+        create_rubber_hose_tube("BeakHanger_Tri", [(0.0, 0.0, 0.26), (-0.30, 0.0, 0.02), (0.30, 0.0, 0.02), (0.0, 0.0, 0.26)], radii=0.016, mat=mat_h_steel, outline=0.007, parent=beak_hanger, cap_round=False)
+        create_rubber_hose_tube("BeakHanger_Hook", [(0.0, 0.0, 0.24), (0.0, 0.0, 0.40), (0.08, 0.0, 0.50), (0.14, 0.0, 0.46), (0.11, 0.0, 0.37)], radii=[0.018, 0.016, 0.015, 0.014, 0.008], mat=mat_h_steel, outline=0.007, parent=beak_hanger)
+        beak_hanger.scale = (0.001, 0.001, 0.001)
+        extra["beak_hanger"] = beak_hanger
 
     elif boss_id == "tippi":
         # Sleek midnight-violet cabaret raven — hourglass continuous corset, tilted MINI cabaret hat, stiletto boots,
@@ -1362,8 +1417,10 @@ def build_boss(boss_id: str, tex_dir: str, rim_rgb: tuple[float, float, float]) 
             # Thin outer overalls/belt cylinder + bold crimson meat edge stripes so EVERY stacked chip reads thin & bloody!
             create_loft_mesh(f"{dname}_Band", [(0.0, drad, drad * 0.88, 0, 0), (dh * 0.58, drad, drad * 0.88, 0, 0)], segments=24, mat=dmat, cap_top=False, subsurf=0, outline=0.008, parent=d_root)
             create_loft_mesh(f"{dname}_RedRim", [(dh * 0.55, drad * 0.99, drad * 0.87, 0, 0), (dh, drad * 0.98, drad * 0.86, 0, 0)], segments=24, mat=mat_chip_red, cap_top=False, subsurf=0, outline=0.007, parent=d_root)
-            # Crisp red-meat + central white spine vertebra top cross-section!
+            # Crisp red-meat + prominent central white spine vertebra ring + marrow dot cross-section!
             create_sculpted_sphere(f"{dname}_MeatTop", radius=drad * 0.96, scale=(1.0, 0.88, 0.032), mat=mat_slice_meat, subsurf=0, outline=0.006, loc=(0, 0, dh), parent=d_root)
+            create_sculpted_sphere(f"{dname}_SpineBone", radius=0.115, scale=(1.05, 0.95, 0.16), mat=mat_bone, subsurf=0, outline=0.006, loc=(0, 0.04, dh + 0.008), parent=d_root)
+            create_sculpted_sphere(f"{dname}_Marrow", radius=0.042, scale=(1.0, 0.95, 0.22), mat=mat_chip_red, subsurf=0, outline=0.0, loc=(0, 0.04, dh + 0.016), parent=d_root, ink_target=False)
             d_root.scale = (0.001, 0.001, 0.001)
             slice_discs.append(d_root)
         # Chip #10 (top): Harry's severed X-eyed bulldog head disc (prominent scar, gleaming pointed GOLD teeth, lolling tongue!)
@@ -1393,10 +1450,10 @@ def build_boss(boss_id: str, tex_dir: str, rim_rgb: tuple[float, float, float]) 
         # Aristocratic great-horned owl with SOLID CONNECTED FEATHERED NECK, heart facial disc,
         # floor-length draped silver gown + plush boa hem, 3-tier pearls, CONNECTED spotted wings & opera gloves,
         # PLUS 1930s Cuphead X-Ray Skeleton overlay for high-voltage electrocution!
-        mat_owl = make_toon_material("Ivy_Feathers", tex_path=_tex(tex_dir, "ivy_feathers.png"), rim_tint=(0.48, 0.96, 0.92), rim_strength=0.42)
-        mat_face_disc = make_toon_material("Ivy_FaceDisc", "#efe2c4", rim_tint=(0.48, 0.96, 0.92), rim_strength=0.28)
-        mat_gown = make_toon_material("Ivy_Gown", "#a4a6b2", rim_tint=(0.55, 0.95, 0.95), rim_strength=0.45, splatter_group="boss_blood")
-        mat_boa = make_toon_material("Ivy_Boa", "#7c7e8c", rim_tint=(0.55, 0.95, 0.95), rim_strength=0.42)
+        mat_owl = make_toon_material("Ivy_Feathers", tex_path=_tex(tex_dir, "ivy_feathers.png"), rim_tint=(0.48, 0.96, 0.92), rim_strength=0.42, char_group="ivy_char")
+        mat_face_disc = make_toon_material("Ivy_FaceDisc", "#efe2c4", rim_tint=(0.48, 0.96, 0.92), rim_strength=0.28, char_group="ivy_char")
+        mat_gown = make_toon_material("Ivy_Gown", "#a4a6b2", rim_tint=(0.55, 0.95, 0.95), rim_strength=0.45, splatter_group="boss_blood", char_group="ivy_char")
+        mat_boa = make_toon_material("Ivy_Boa", "#7c7e8c", rim_tint=(0.55, 0.95, 0.95), rim_strength=0.42, char_group="ivy_char")
         mat_pearl = make_toon_material("Ivy_Pearl", "#fcf8f0", spec_step=0.68, rim_tint=(0.75, 0.95, 1.0), rim_strength=0.35)
         mat_beak = make_toon_material("Ivy_Beak", "#747882")
         mat_glove = make_toon_material("Ivy_OperaGlove", "#f2eee6", rim_tint=(0.55, 0.95, 0.95))
@@ -1427,8 +1484,10 @@ def build_boss(boss_id: str, tex_dir: str, rim_rgb: tuple[float, float, float]) 
         arm_r, forearm_r, wrist_r = _make_jointed_arm("Ivy", "R", (0.26, 0.0, 0.36), 0.32, 0.32, (0.072, 0.062, 0.044), mat_owl, mat_glove, upper_chest)
         for sn, wr in (("L", wrist_l), ("R", wrist_r)):
             create_sculpted_sphere(f"Ivy_GloveHand_{sn}", radius=0.056, scale=(0.9, 0.65, 1.35), mat=mat_glove, loc=(0, 0, -0.05), parent=wr)
+        ivy_wings = []
         for sn, sx in (("L", -1.0), ("R", 1.0)):
             wing_p = create_empty(f"Ivy_WingRoot_{sn}", loc=(sx * 0.22, 0.12, 0.34), parent=upper_chest)
+            ivy_wings.append(wing_p)
             create_sculpted_sphere(f"Ivy_WingShoulder_{sn}", radius=0.11, scale=(1.1, 0.85, 0.90), mat=mat_owl, loc=(0, 0.0, 0.0), parent=wing_p)
             for fi in range(6):
                 create_rubber_hose_tube(
@@ -1436,6 +1495,7 @@ def build_boss(boss_id: str, tex_dir: str, rim_rgb: tuple[float, float, float]) 
                     [(0, 0.0, 0.0), (sx * (0.38 + fi * 0.07), 0.18, 0.02 - fi * 0.09), (sx * (0.70 + fi * 0.06), 0.28, -0.22 - fi * 0.11)],
                     radii=[0.056, 0.072, 0.015], mat=mat_owl, outline=0.008, parent=wing_p
                 )
+        extra["wings"] = ivy_wings  # type: ignore[assignment]
 
         # SOLID CONNECTED OWL NECK + owl skull + heart facial disc + horned tufts + silver pillbox hat!
         head.location = (0.0, -0.02, 0.54)
@@ -1502,25 +1562,27 @@ def build_boss(boss_id: str, tex_dir: str, rim_rgb: tuple[float, float, float]) 
         )
         extra["belly"] = belly
 
-        # Open cream tuxedo back/lapels parented cleanly to BELLY so they stretch & deflate WITH the mustard shirt (ZERO white-box clipping!)
+        # Open cream tuxedo back/lapels parented to tux_group so they cleanly hide during extreme inflation (ZERO white-spike clipping!)
         mat_bow = make_toon_material("Kewpie_BowTie", "#a8182a", rim_tint=rim_rgb)
+        tux_group = create_empty("Kewpie_TuxGroup", parent=belly)
         create_loft_mesh(
             "Kewpie_TuxBack",
             [(-0.16, 0.38, 0.28, 0, 0.22), (0.14, 0.46, 0.32, 0, 0.24), (0.54, 0.38, 0.26, 0, 0.20)],
-            segments=20, mat=mat_tux, subsurf=1, outline=0.008, parent=belly
+            segments=20, mat=mat_tux, subsurf=1, outline=0.008, parent=tux_group
         )
         for sn, sx in (("L", -1.0), ("R", 1.0)):
             create_loft_mesh(
                 f"Kewpie_Lapel_{sn}",
                 [(0.16, 0.068, 0.026, 0, 0), (0.56, 0.098, 0.032, 0, 0)],
-                segments=10, mat=mat_tux, subsurf=0, outline=0.006, loc=(sx * 0.28, -0.44, 0.0), rot=(0, -sx * 0.26, 0), parent=belly
+                segments=10, mat=mat_tux, subsurf=0, outline=0.006, loc=(sx * 0.28, -0.44, 0.0), rot=(0, -sx * 0.26, 0), parent=tux_group
             )
             create_sculpted_sphere(f"Kewpie_BowWing_{sn}", radius=0.072, scale=(1.2, 0.45, 0.72), mat=mat_bow, subsurf=0, outline=0.005, loc=(sx * 0.075, -0.42, 0.58), rot=(0, sx * 0.22, 0), parent=torso)
-        # Shredded mustard shirt rupture flaps & crimson blowout cavity shown AFTER Kewpie explodes!
+        extra["tux_group"] = tux_group
+        # Flat tattered crimson rupture tear + folded shredded mustard shirt flaps hugging Kewpie's deflated belly (ZERO spiky red sea-mine ball!)
         rupture_cavity = create_empty("Kewpie_RuptureCavity", loc=(0.0, -0.34, 0.22), parent=torso)
-        create_sculpted_sphere("Kewpie_BlownGut", radius=0.28, scale=(1.15, 0.45, 1.05), mat=make_blood_material("Kewpie_BlownBlood", dark=True), subsurf=0, outline=0.008, parent=rupture_cavity)
-        for ri, ang in enumerate((0.0, 1.05, 2.1, 3.14, 4.2, 5.25)):
-            create_loft_mesh(f"Kewpie_Shred_{ri}", [(0, 0.07, 0.015, 0, 0), (0.24, 0.012, 0.010, 0, 0)], segments=6, mat=mat_shirt, subsurf=0, outline=0.006, loc=(math.cos(ang)*0.24, -0.02, math.sin(ang)*0.22), rot=(0, -ang + math.pi/2, 0), parent=rupture_cavity)
+        create_sculpted_sphere("Kewpie_BlownGut", radius=0.22, scale=(1.15, 0.14, 0.88), mat=make_blood_material("Kewpie_BlownBlood", dark=True), subsurf=0, outline=0.007, parent=rupture_cavity)
+        for ri, (rx, rz, rrot) in enumerate(((-0.22, 0.14, 0.45), (0.22, 0.14, -0.45), (-0.24, -0.10, 1.15), (0.24, -0.10, -1.15))):
+            create_sculpted_sphere(f"Kewpie_ShredFlap_{ri}", radius=0.105, scale=(1.35, 0.18, 0.65), mat=mat_shirt, subsurf=0, outline=0.006, loc=(rx, -0.02, rz), rot=(0.0, rrot, 0.0), parent=rupture_cavity)
         rupture_cavity.scale = (0.001, 0.001, 0.001)
         extra["rupture_cavity"] = rupture_cavity
 

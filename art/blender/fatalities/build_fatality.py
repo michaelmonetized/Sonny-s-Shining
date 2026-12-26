@@ -202,7 +202,7 @@ def main() -> None:
     boss_flash_frames = {
         "harry":   {53, 68, 129},        # Chest hook hit, back-exit burst, cable whip-yank split!
         "desi":    {53, 128},            # Beak hanger stab, clothesline SNAP!
-        "bessie":  {55, 122, 133},       # Chelsea smile slice, DJ booth crash, glass doors shatter!
+        "bessie":  {54, 121, 133},       # Chelsea smile slice, DJ booth crash, glass doors shatter!
         "bertie":  {53, 101, 133},       # Forehead bottle smash, trash-can slam, final cram!
         "charlie": {53, 118},            # Cleaver crack, stockpot dunk!
         "tippi":   {53, 118},            # Beak pole drive, floor plant!
@@ -237,20 +237,20 @@ def main() -> None:
             grain_node.inputs["W"].default_value = float((frame // 2) * 0.73)
             grain_node.inputs["W"].keyframe_insert("default_value", frame=frame)
 
-        # Crisp 1-frame 1930s graphic white impact flash on key hits (strictly WCAG-safe!)
+        # Crisp 1-frame 1930s graphic white impact flash on key hits (strictly WCAG-safe, ZERO milky washout!)
         if flash_mix_node:
-            flash_mix_node.inputs["Factor"].default_value = 0.62 if (frame in boss_flash_frames) else 0.0
+            flash_mix_node.inputs["Factor"].default_value = 0.44 if (frame in boss_flash_frames) else 0.0
             flash_mix_node.inputs["Factor"].keyframe_insert("default_value", frame=frame)
 
-        # Classic 1930s Fleischer circular iris-out on final 7 frames (fr=189..195, PERFECT CIRCLE: EllipseMask Size X==Y!)
+        # Classic 1930s Fleischer circular iris-out on final 10 frames (fr=186..195, PERFECT CIRCLE: EllipseMask Size X==Y!)
         if iris_node and iris_mix_node:
-            if frame <= 188:
+            if frame <= 185:
                 iris_mix_node.inputs["Factor"].default_value = 0.0
                 iris_node.inputs["Size"].default_value = (1.02, 1.02)
             else:
                 iris_mix_node.inputs["Factor"].default_value = 1.0
-                it = min(1.0, (frame - 189) / 6.0)
-                rem = max(0.001, (1.0 - it) ** 1.25)
+                it = min(1.0, (frame - 186) / 9.0)
+                rem = max(0.001, (1.0 - it) ** 1.22)
                 # Equal X,Y in Blender EllipseMask = 100% true pixel circle (ZERO tall oval or side-matte bars!)
                 iris_node.inputs["Size"].default_value = (1.02 * rem, 1.02 * rem)
             iris_mix_node.inputs["Factor"].keyframe_insert("default_value", frame=frame)

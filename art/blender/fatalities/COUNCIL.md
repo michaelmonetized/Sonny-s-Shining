@@ -405,3 +405,41 @@ Calibration baseline from Michael: **28/100**.
    - Eliminate the thin horizontal 3D-backdrop floor seam cutting mid-frame (`harry`, `kewpie`, `ivy`, `bertie`, `bessie`, `tippi`) with a ground-plane-to-backdrop blend skirt + horizon fog fade.
    - Fix Sonny's floating rigid right-hip suspender hoop and break his repetitive stiff Shot 6 front-facing A-stance into 8 dynamic contrapposto kill-specific poses with bespoke Shot 6 camera angles.
    - Ensure crisp 2.39:1 safe-zone headroom on every shot (`Shot 2A`, `climax`, `Shot 6`) and make film grain + circular iris clearly visible in audit contact sheets (include `fr=192` iris tile in sheets!).
+
+---
+
+## Round 4D Council Audit — Unobstructed Finales, Matte Floors, Circular Iris & Charred Ivy (10-Judge Neon Council, 1920×1080, 48-sample EEVEE, WCAG PASS 8/8)
+
+**Build audited:** Round 4D overhaul (`materials.py`, `stages.py`, `gore.py`, `build_fatality.py`, `characters.py`, `choreography.py`), 1920×1080 30 fps H.264 High@L4.1 (`25.55 MB` total, 8/8 WCAG 2.3.1 PASS), audited from `_build/audit_r4d/` (`{boss}_sheet.png` including `fr=190` circular iris tile 16, `{boss}_hero2x2.png`, `{boss}_finale_1080p.png`).
+
+| Judge | Model | Specialty | Bertie | Charlie | Desi | Tippi | Bessie | Harry | Ivy | Kewpie | Judge Mean |
+| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Judge 1 (Opus-1)** | Gemini 4 Neon (`high`) | Modeling & Novel Fidelity | 66 | 68 | 59 | 55 | 54 | 62 | 65 | 57 | **60.8** |
+| **Judge 2 (Opus-2)** | Gemini 4 Neon (`high`) | Animation & Choreography | 68 | 69 | 64 | 56 | 58 | 74 | 65 | 62 | **64.5** |
+| **Judge 3 (Opus-3)** | Gemini 4 Neon (`high`) | Cinematography & Pacing | 73 | 71 | 61 | 65 | 63 | 76 | 74 | 66 | **68.6** |
+| **Judge 4 (Opus-4)** | Gemini 4 Neon (`high`) | Lighting & Lookdev | 55 | 63 | 53 | 62 | 58 | 64 | 67 | 68 | **61.3** |
+| **Judge 5 (Opus-5)** | Gemini 4 Neon (`high`) | Gore/VFX, Set & Tech QA | 75 | 74 | 70 | 72 | 64 | 74 | 71 | 73 | **71.6** |
+| **Judge 6 (Neon-1)** | Gemini 4 Neon (`high`) | Art Direction & 1930s Style | 67 | 70 | 60 | 64 | 59 | 69 | 71 | 56 | **64.5** |
+| **Judge 7 (Neon-2)** | Gemini 4 Neon (`high`) | Weight & MK Payoff | 72 | 82 | 70 | 62 | 64 | 80 | 76 | 68 | **71.8** |
+| **Judge 8 (Neon-3)** | Gemini 4 Neon (`high`) | Framing & Mobile Readability | 61 | 72 | 53 | 67 | 54 | 64 | 74 | 62 | **63.4** |
+| **Judge 9 (Neon-4)** | Gemini 4 Neon (`high`) | Lighting & Stage Design | 54 | 61 | 50 | 58 | 55 | 66 | 72 | 63 | **59.9** |
+| **Judge 10 (Neon-5)** | Gemini 4 Neon (`high`) | Gore/VFX & Compositing | 63 | 68 | 62 | 67 | 58 | 69 | 74 | 73 | **66.8** |
+| **R4D Internal Mean** | **10 Judges** | — | **65.4** | **69.8** | **60.2** | **62.8** | **58.7** | **69.8** | **70.9** | **64.8** | **65.3** |
+| **Δ vs R4C Internal** | — | — | **-2.3** | **+11.1** | **-2.0** | **+5.8** | **+13.3** | **+0.8** | **+5.6** | **+4.0** | **+4.5** |
+| **Latest Outside Mean** | 11-Bot (+ Grok 4.7) | R4B (`H/D/B`) / R3 (`rest`) | *46.1* | *47.1* | *48.1 (49)* | *37.6* | *45.4 (46)* | *56.5* | *49.0* | *49.3* | — |
+
+**Round 4D Summary:** **Grand Mean = `65.3 / 100`** (**+4.5 pts** vs R4C `60.8`, **+12.7 pts** vs R4B `52.6`; **0/80 cells ≥ 90**, peak cells `charlie 82`, `harry 80`, `ivy 76`, `bertie 75`). Massive jumps on `bessie` (`+13.3`), `charlie` (`+11.1`), `tippi` (`+5.8`), `ivy` (`+5.6`), and `kewpie` (`+4.0`).
+
+### Round 4D Unanimous Consensus Blockers Driving Round 4E
+1. **Tile 16 Circular Iris Centered on `(0.5, 0.5)` (10/10):** Slices Sonny in half on the left rim and clips corpses on the right across all 8 bosses — project each boss's dead X-eyed head to camera UV and track `IrisOutMask` center onto the boss punchline!
+2. **Stage Floor-to-Backdrop Horizon Seams & `desi` Sky-Dome Rim (9/10):** Raise `_create_curved_cyclorama` height `8.4 -> 14.5` (kills `desi` moon rim cut), remove dark circular radial floor trench (`vig` outer lifted), soften `bertie`/`bessie` checker contrast, and add subtle architectural transition bases.
+3. **Hard CONSTANT Cel Shading + Visible 1930s Celluloid Grain (8/10):** Convert soft grey CG gradients on Sonny's muzzle/gloves/trousers and props to crisp `CONSTANT` 2–3 step gouache cel bands and raise `FilmGrainNoise` visibility (`0.22`).
+4. **Per-Boss Zero-Clipping Finale & Contact Fixes (10/10):**
+   - **`kewpie`:** Move fallen `last_pin` further left completely off Kewpie's X-eyed face; sling brass cannon over Sonny's shoulder; drop elevated legs flat; flatten ruptured mustard shirt sprawl.
+   - **`bessie`:** Clear `dj_left` out from behind Sonny's legs; lay `v_proj` vinyl FLAT horizontally (`rot.x = pi/2`); contour Chelsea smile flush to face; kill upper-right door corner specular firefly; fix T11 upright pop & T6-7 black-on-black contrast; keep vinyl visible in Shot 2A.
+   - **`bertie`:** Raise `trash_lid` (`z=1.76`) cleanly ABOVE right bear ear (zero metal-through-ear clipping!); delay bottle break 2f so `f56` shows intact forehead smash; prevent leg/apron can-wall clipping on T9–10.
+   - **`harry`:** Move 3D red facial scar off Harry's left X-eye onto cheek/jaw; flip gold tusks upward into true bulldog underbite; widen T12 headroom; separate `cap_floor` from meat disc; shift lever box left away from Sonny's ear.
+   - **`charlie`:** Offset cleaver blade cleanly behind Claude's eyestalks on T6 (zero eyeball-through-blade!); arch rim eyestalks UP over copper rim; lower `pot_lid` onto rim; fix mouse 50/50 light split.
+   - **`tippi`:** Pull T12 climax camera back so Tippi's head NEVER crops off top; align pole visibly through open beak with blood streaks; unhide opera-gloved arms + silver claws draped on floor; slump torso & wings limp; turn Sonny 3/4 toward `ELEVATOR`.
+   - **`desi`:** Pull T12 climax camera back & move starburst to ground impact; drop rigid 45° yellow legs flat; sculpt barbed quill feather; orient coat hanger broadside into open beak & bring hanger into Shot 2A.
+   - **`ivy`:** Lift charred Ivy cleanly onto crate top (zero dress-through-solid-wood clip!), uncross dog-bone gloves, restore drooping mottled wings, angle purple Tiffany shade in 3/4 bell profile, swap cyan shards to purple-amber stained glass, clear starburst off T9 X-ray skeleton, add curling inked smoke wisp off Sonny's fingers.
