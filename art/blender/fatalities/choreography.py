@@ -182,7 +182,8 @@ def eval_and_apply_frame(
     glint_scale = 0.001
 
     # --- Default Boss Rig State ---
-    b_pos = [0.95, -0.18, 0.0] if boss_id == "charlie" else [1.18, -0.05, 0.0]
+    # Start Claude cleanly LEFT of the copper stockpot (x=0.62 vs pot at x=2.18) -> ZERO pre-slam crab-in-pot clipping!
+    b_pos = [0.62, -0.22, 0.0] if boss_id == "charlie" else [1.18, -0.05, 0.0]
     b_rot = [0.0, 0.0, -1.38]
     b_pelvis_z = 0.80 if boss_id not in ("charlie", "ivy") else (0.68 if boss_id == "charlie" else 0.88)
     b_pelvis_scale = (1.0, 1.0, 1.0)
@@ -374,15 +375,15 @@ def eval_and_apply_frame(
         s_pos = [-1.20, 0.14, 0.0]
         s_snarl = lerp(0.55, 1.0, t)
         if boss_id == "harry":
-            # Worm's-eye right-3/4: Sonny hefts heavy steel tow-hook BELOW chin level so his cold snarl & eyes read 100% UNOBSTRUCTED!
+            # Worm's-eye right-3/4: wider lens so heavy forged steel tow-hook stays cleanly INSIDE bottom frame!
             s_yaw = 0.68
-            s_torso_rot = [-0.06, 0.0, -0.14 + t * 0.18]
-            s_head_rot = [-0.10, 0.0, -0.16]
-            s_arm_r, s_fore_r = [-0.88 + t * 0.14, 0.38, 0.0], [-0.45, 0.0, 0.0]
+            s_torso_rot = [-0.04, 0.0, -0.14 + t * 0.18]
+            s_head_rot = [0.02, 0.0, -0.14]
+            s_arm_r, s_fore_r = [-1.18 + t * 0.14, 0.34, 0.0], [-0.45, 0.0, 0.0]
             s_arm_l, s_fore_l = [-0.48, -0.25, 0.18], [-0.65, 0.0, 0.0]
-            cam_pos = (lerp(-0.08, -0.28, t), lerp(-1.95, -1.68, t), lerp(0.92, 1.06, t))
-            cam_look = (-1.04, 0.10, 1.48)
-            fov = lerp(42.0, 36.0, t)
+            cam_pos = (lerp(-0.04, -0.22, t), lerp(-2.28, -1.98, t), lerp(1.06, 1.18, t))
+            cam_look = (-1.04, 0.10, 1.40)
+            fov = lerp(46.0, 40.0, t)
             roll = -0.14
         elif boss_id == "desi":
             # Crisp front-3/4 rooftop close-up: Sonny snarling cleanly toward camera holding the gleaming triangular wire coat hanger UP in frame beside his snarl!
@@ -451,16 +452,16 @@ def eval_and_apply_frame(
             fov = lerp(34.0, 28.0, t)
             roll = 0.18
         else:
-            # Kewpie: Dramatic barrel-level low angle sighting down the smoking bowling-ball launcher!
+            # Kewpie: Barrel-level low angle pulled wider so launcher muzzle stays 100% INSIDE upper-right frame!
             s_yaw = 1.28
-            s_torso_rot = [0.10, 0.0, -0.08]
-            s_head_rot = [-0.08, 0.0, 0.14]
-            s_arm_r, s_fore_r = [-1.72, 0.12, 0.0], [-0.25, 0.0, 0.0]
-            s_arm_l, s_fore_l = [-1.62, -0.42, 0.35], [-0.42, 0.0, 0.0]
-            cam_pos = (lerp(-0.18, -0.34, t), lerp(-1.68, -1.44, t), lerp(0.98, 1.12, t))
-            cam_look = (-0.95, 0.12, 1.50)
-            fov = lerp(40.0, 34.0, t)
-            roll = -0.22
+            s_torso_rot = [0.08, 0.0, -0.08]
+            s_head_rot = [0.02, 0.0, 0.12]
+            s_arm_r, s_fore_r = [-1.62, 0.12, 0.0], [-0.25, 0.0, 0.0]
+            s_arm_l, s_fore_l = [-1.52, -0.42, 0.35], [-0.42, 0.0, 0.0]
+            cam_pos = (lerp(-0.08, -0.22, t), lerp(-2.12, -1.85, t), lerp(1.12, 1.24, t))
+            cam_look = (-0.82, 0.12, 1.48)
+            fov = lerp(46.0, 40.0, t)
+            roll = -0.20
         fstop = 4.0
         key_e = 1520.0
 
@@ -657,15 +658,14 @@ def eval_and_apply_frame(
                 s_torso_rot = [0.22 - ant_a * 0.35 + p5a * 0.25, 0.0, -0.35]
                 s_arm_r, s_fore_r = [-2.25 + p5a * 0.75, 0.15, 0.0], [-0.25, 0.0, 0.0]
                 s_arm_l, s_fore_l = [-2.15 + p5a * 0.75, -0.20, 0.0], [-0.25, 0.0, 0.0]
-                # GENUINE ACCORDION-FOLD SLAM over the galvanized metal trash-can rim (knees/belly folding hard, NEVER upright elevator!)
-                b_pos = [lerp(1.66, 1.92, p5a), lerp(0.12, 0.55, p5a), lerp(0.18, 0.64, p5a) + math.sin(p5a * math.pi) * 0.48]
-                b_rot = [0.68 * p5a, 0.18 * p5a, -1.05]
-                b_torso_rot = [0.62 * p5a, 0.0, 0.0]
-                b_hip_l, b_hip_r = [-1.25 * p5a, 0.25 * p5a, 0.0], [-1.25 * p5a, -0.25 * p5a, 0.0]
-                b_knee_l, b_knee_r = [1.85 * p5a, 0.0, 0.0], [1.85 * p5a, 0.0, 0.0]
+                # TRUE OVER-THE-RIM HOIST & ACCORDION DROP: lifts Bertie cleanly ABOVE z=1.26 metal rim BEFORE dropping inside (ZERO apron/leg-through-can-wall clip!)
+                b_pos = [lerp(1.66, 1.92, p5a), lerp(0.12, 0.55, p5a), lerp(0.45, 1.32, math.sin(p5a * math.pi * 0.65)) if p5a < 0.72 else lerp(1.32, 0.62, (p5a - 0.72) / 0.28)]
+                b_rot = [0.52 * p5a, 0.14 * p5a, -1.05]
+                b_torso_rot = [0.48 * p5a, 0.0, 0.0]
+                b_hip_l, b_hip_r = [-1.55 * p5a, 0.18 * p5a, 0.0], [-1.55 * p5a, -0.18 * p5a, 0.0]
+                b_knee_l, b_knee_r = [2.15 * p5a, 0.0, 0.0], [2.15 * p5a, 0.0, 0.0]
                 sq = math.exp(-max(0.0, f - 202.0) * 0.22) if f >= 202.0 else 0.0
-                # Taper pelvis tightly into can diameter so legs/apron NEVER clip through solid galvanized steel walls!
-                b_pelvis_scale = (lerp(1.0, 0.72, p5a) + 0.16 * sq, lerp(1.0, 0.66, p5a) + 0.16 * sq, lerp(1.0, 0.88, p5a) - 0.18 * sq)
+                b_pelvis_scale = (lerp(0.88, 0.64, p5a) + 0.14 * sq, lerp(0.84, 0.60, p5a) + 0.14 * sq, lerp(0.96, 0.84, p5a) - 0.16 * sq)
                 if trash_can:
                     _kf_tr(trash_can, frame, loc=(1.92, 0.55, 0.0), rot=(0.0, 0.05 * sq, 0.0), scale=(1.0 + 0.18 * sq, 1.0 + 0.18 * sq, 1.0 - 0.10 * sq))
                 wound_origin = (1.92, 0.55, 1.44)
@@ -724,18 +724,18 @@ def eval_and_apply_frame(
                 fov = 42.0
                 roll = -0.10
             else:
-                # SHOT 6 FINALE: Bertie crammed inside grounded dented galvanized trash can, battered X-eyed head, round ears, lolling tongue & limp paws CLEARLY VISIBLE above rolled rim, crooked metal lid rests CLEANLY ON TOP OF EARS (ZERO ear slicing!), broken bottle neck clatters onto floor beside can!
+                # SHOT 6 FINALE: Bertie crammed inside grounded dented galvanized trash can, metal lid settled PHYSICALLY crooked on skull/rim (z=1.70, ZERO hovering air gap or ear slice!), broken bottle neck tossed cleanly INTO the open can!
                 weapon_scale = (0.001, 0.001, 0.001)
                 if broken_neck:
-                    if f < 314.0:
+                    if f < 312.0:
                         _kf_tr(broken_neck, frame, loc=(-0.72, 0.04, 1.18), rot=(0.45, 0.85, 0.3), scale=(1.12, 1.12, 1.12))
-                    elif f < 344.0:
-                        tt = (f - 314.0) / 30.0
-                        _kf_tr(broken_neck, frame, loc=(lerp(-0.72, 1.18, tt), lerp(0.04, 0.24, tt), lerp(1.18, 0.08, tt * tt) + math.sin(tt * math.pi) * 0.52), rot=(tt * 6.5, tt * 4.2, 0.6), scale=(1.12, 1.12, 1.12))
+                    elif f < 342.0:
+                        tt = (f - 312.0) / 30.0
+                        _kf_tr(broken_neck, frame, loc=(lerp(-0.72, 1.88, tt), lerp(0.04, 0.50, tt), lerp(1.18, 1.28, tt) + math.sin(tt * math.pi) * 0.58), rot=(tt * 6.5, tt * 4.2, 0.6), scale=(1.12, 1.12, 1.12))
                     else:
-                        # Rests cleanly on the saloon floorboards beside the trash can (visible forensic weapon prop in Tiles 14-15!)
-                        bnc_b = math.sin(clamp01((f - 344.0) / 10.0) * math.pi) * 0.06
-                        _kf_tr(broken_neck, frame, loc=(1.18, 0.24, 0.08 + bnc_b), rot=(1.52, 0.75, 0.60), scale=(1.12, 1.12, 1.12))
+                        # Drops cleanly INSIDE the open trash can rim!
+                        dt = clamp01((f - 342.0) / 8.0)
+                        _kf_tr(broken_neck, frame, loc=(1.88, 0.50, lerp(1.28, 0.62, ease_in_cubic(dt))), rot=(6.5 + dt * 1.4, 4.2, 0.6), scale=(1.0, 1.0, 1.0))
                 b_pos = [1.92, 0.56, 0.14]
                 b_pelvis_z = 0.52
                 b_pelvis_scale = (0.72, 0.66, 0.86)
@@ -753,13 +753,13 @@ def eval_and_apply_frame(
                 if trash_lid:
                     if f < 318.0:
                         drop_t = ease_in_cubic((f - 292.0) / 26.0)
-                        _kf_tr(trash_lid, frame, loc=(1.96, 0.60, lerp(2.45, 1.78, drop_t)), rot=(-0.16, lerp(-0.85, -0.26, drop_t), 0.22), scale=(1.0, 1.0, 1.0))
+                        _kf_tr(trash_lid, frame, loc=(1.94, 0.58, lerp(2.28, 1.71, drop_t)), rot=(-0.18, lerp(-0.82, -0.30, drop_t), 0.22), scale=(1.0, 1.0, 1.0))
                     else:
                         dt = f - 318.0
-                        rock = math.sin(dt * 0.45) * 0.12 * math.exp(-dt * 0.025)
-                        bounce_z = abs(math.sin(dt * 0.45)) * 0.05 * math.exp(-dt * 0.05)
-                        # Rests cleanly ON TOP of Bertie's bear ears/crown (z=1.78 -> ZERO ear slicing!)
-                        _kf_tr(trash_lid, frame, loc=(1.96, 0.60, 1.78 + bounce_z), rot=(-0.16 + rock * 0.35, -0.26 + rock, 0.22), scale=(1.0, 1.0, 1.0))
+                        rock = math.sin(dt * 0.45) * 0.10 * math.exp(-dt * 0.025)
+                        bounce_z = abs(math.sin(dt * 0.45)) * 0.04 * math.exp(-dt * 0.05)
+                        # Rests FLUSH crooked right atop Bertie's bear skull/crown (z=1.71 -> ZERO hover, ZERO ear clip!)
+                        _kf_tr(trash_lid, frame, loc=(1.94, 0.58, 1.71 + bounce_z), rot=(-0.18 + rock * 0.32, -0.30 + rock, 0.22), scale=(1.0, 1.0, 1.0))
                 pool_origin = (1.88, 0.48)
 
         # =================================================================
@@ -800,12 +800,12 @@ def eval_and_apply_frame(
                     _kf_tr(reins, frame, scale=(0.001, 0.001, 0.001) if f >= 112.0 else (1.0, 1.0, 1.0))
 
                 if f < 152.0:
-                    # 4A: TIGHT PUNCH-IN — Gleaming steel butcher cleaver VISIBLY CLEAVES cleanly into the left/front red carapace edge (ZERO eyeball-through-blade clip at f56!)
-                    s_pos = [lerp(-0.62, -0.44, p4_a), 0.14, 0.0]
+                    # 4A: TIGHT PUNCH-IN — Claude cleanly LEFT of copper stockpot (ZERO crab-through-pot clip!) & wider top headroom above mouse chef hat!
+                    s_pos = [lerp(-0.92, -0.74, p4_a), 0.14, 0.0]
                     chop_t = ease_out_cubic(min(1.0, p4_a * 2.6))
-                    s_arm_r, s_fore_r = [lerp(-1.92, -1.52, chop_t), -0.18, 0.0], [-0.14, 0.0, 0.0]
+                    s_arm_r, s_fore_r = [lerp(-2.08, -1.52, chop_t), -0.16, 0.0], [-0.14, 0.0, 0.0]
                     s_arm_l, s_fore_l = [-0.85, 0.45, 0.25], [-1.25, 0.0, 0.0]
-                    b_pos = [1.22, -0.05, 0.0]
+                    b_pos = [0.68, -0.18, 0.0]
                     b_rot = [0.0, 0.0, -0.58]
                     b_head_rot = [0.30 * p4_a, 0.0, 0.0]
                     b_pelvis_z = 0.68 - 0.10 * p4_a
@@ -814,51 +814,51 @@ def eval_and_apply_frame(
                         _kf_tr(crab_r, frame, loc=(0.18 * p4_a, 0.0, 0.16), rot=(0.0, 0.34 * p4_a, 0.0))
                         _kf_tr(crab_core, frame, scale=(0.2 + 0.90 * p4_a, 0.2 + 0.90 * p4_a, 0.2 + 0.90 * p4_a))
                     if chef:
-                        _kf_tr(chef, frame, loc=(0.24 * p4_a, 0.08 * p4_a, 0.56 + math.sin(p4_a * math.pi * 0.7) * 0.62), rot=(p4_a * 2.2, p4_a * 1.4, 0.0), scale=(1.0, 1.0, 1.0))
-                    wound_origin = (0.98, -0.05, 1.24)
+                        _kf_tr(chef, frame, loc=(0.24 * p4_a, 0.08 * p4_a, 0.56 + math.sin(p4_a * math.pi * 0.7) * 0.46), rot=(p4_a * 2.2, p4_a * 1.4, 0.0), scale=(1.0, 1.0, 1.0))
+                    wound_origin = (0.52, -0.18, 1.24)
                     splash_strength = 0.92
-                    cam_pos = (lerp(0.05, 0.48, p4_a), lerp(-3.35, -3.05, p4_a), lerp(1.74, 1.92, p4_a))
-                    cam_look = (0.72, -0.02, 1.38)
-                    fov = lerp(40.0, 36.0, p4_a)
+                    cam_pos = (lerp(-0.22, 0.18, p4_a), lerp(-3.75, -3.45, p4_a), lerp(1.78, 1.94, p4_a))
+                    cam_look = (0.36, -0.10, 1.44)
+                    fov = lerp(44.0, 40.0, p4_a)
                     roll = lerp(-0.07, -0.12, p4_a)
                 else:
-                    # 4B: Sonny yanks gleaming cleaver high & launches flour-dusted chef spinning!
-                    s_pos = [lerp(-0.32, -0.58, p4_b), 0.14, 0.0]
+                    # 4B: Sonny yanks cleaver high & launches flour-dusted chef spinning (still cleanly LEFT of copper stockpot!)
+                    s_pos = [lerp(-0.74, -0.92, p4_b), 0.14, 0.0]
                     s_arm_r, s_fore_r = [lerp(-1.58, -2.42, p4_b), -0.18 * p4_b, 0.0], [-0.25, 0.0, 0.0]
                     s_arm_l, s_fore_l = [-0.65, 0.38, 0.0], [-1.15, 0.0, 0.0]
-                    b_pos = [lerp(1.14, 1.36, p4_b), 0.04, 0.0]
+                    b_pos = [lerp(0.68, 0.88, p4_b), -0.10, 0.0]
                     b_rot = [0.0, 0.0, -0.82]
                     if crab_l and crab_r and crab_core:
                         _kf_tr(crab_l, frame, loc=(-0.20 - 0.14 * p4_b, 0.0, 0.16), rot=(0.0, -0.40 - 0.20 * p4_b, 0.0))
                         _kf_tr(crab_r, frame, loc=(0.20 + 0.14 * p4_b, 0.0, 0.16), rot=(0.0, 0.40 + 0.20 * p4_b, 0.0))
                         _kf_tr(crab_core, frame, scale=(1.12, 1.12, 1.12))
                     if chef:
-                        _kf_tr(chef, frame, loc=(0.35 + 0.45 * p4_b, 0.12, lerp(1.10, 0.72, p4_b)), rot=(3.2 + p4_b * 1.8, 1.8, 0.0), scale=(1.0, 1.0, 1.0))
+                        _kf_tr(chef, frame, loc=(0.35 + 0.45 * p4_b, 0.12, lerp(1.02, 0.72, p4_b)), rot=(3.2 + p4_b * 1.8, 1.8, 0.0), scale=(1.0, 1.0, 1.0))
                     wound_origin = (b_pos[0] - 0.10, 0.02, 1.24)
                     splash_strength = 1.15
-                    cam_pos = (lerp(1.55, 1.25, p4_b), lerp(-3.85, -3.55, p4_b), lerp(1.92, 1.76, p4_b))
-                    cam_look = (0.72, 0.02, 1.44)
-                    fov = 44.0
+                    cam_pos = (lerp(1.25, 0.98, p4_b), lerp(-4.15, -3.85, p4_b), lerp(1.92, 1.76, p4_b))
+                    cam_look = (0.58, 0.02, 1.44)
+                    fov = 45.0
                     roll = 0.09
             elif f < 230.0:
-                # BEAT 2: BUTCHER'S TWINE LEG-BINDING BEAT! Sonny cinches all 8 crab legs together & hoists Claude high over steaming copper stockpot!
+                # BEAT 2: VISIBLE BUTCHER'S TWINE LEG-BINDING & OVERHEAD HOIST! Sonny cinches all 8 crab legs tight & hoists Claude HIGH ABOVE the boiling copper pot!
                 if reins:
                     _kf_tr(reins, frame, scale=(0.001, 0.001, 0.001))
                 if chef:
                     _kf_tr(chef, frame, scale=(0.001, 0.001, 0.001))
                 if chef_surv:
-                    _kf_tr(chef_surv, frame, loc=(3.08, 0.42, 0.08), rot=(0.0, 0.0, -0.65), scale=(0.88, 0.88, 0.88))
+                    _kf_tr(chef_surv, frame, loc=(3.28, 0.22, 0.06), rot=(0.0, 0.0, -0.65), scale=(0.88, 0.88, 0.88))
                 s_pos = [-0.28 - ant_a * 0.14, 0.14, 0.0]
-                s_arm_r, s_fore_r = [-1.85 - ant_a * 0.45, -0.25 * p5a, 0.0], [-0.20, 0.0, 0.0]
-                b_pos = [lerp(1.22, 1.88, p5a), lerp(-0.08, 0.44, p5a), lerp(0.0, 0.72, p5a)]
-                b_rot = [lerp(0.0, -1.15, p5a), 0.0, -0.82]
+                s_arm_r, s_fore_r = [-2.25 - ant_a * 0.25, -0.25 * p5a, 0.0], [-0.15, 0.0, 0.0]
+                b_pos = [lerp(0.92, 2.08, p5a), lerp(-0.10, 0.56, p5a), lerp(0.15, 1.48, p5a)]
+                b_rot = [lerp(0.0, -1.65, p5a), 0.0, -0.82]
                 # Pull all 8 jointed legs tight together into a butcher's-twine ponytail bundle!
-                b_hip_l, b_hip_r = [0.0, 0.85 * p5a, 0.0], [0.0, -0.85 * p5a, 0.0]
-                wound_origin = (b_pos[0], 0.05, 1.38)
-                splash_strength = 0.85
-                cam_pos = (lerp(-1.45, -1.05, p5a), lerp(-3.35, -2.95, p5a), lerp(1.36, 1.58, p5a))
-                cam_look = (1.24, 0.24, 1.44)
-                fov = 44.0
+                b_hip_l, b_hip_r = [0.0, 0.95 * p5a, 0.0], [0.0, -0.95 * p5a, 0.0]
+                wound_origin = (b_pos[0], 0.15, 1.68)
+                splash_strength = 0.72
+                cam_pos = (lerp(-1.25, -0.85, p5a), lerp(-3.85, -3.55, p5a), lerp(1.52, 1.78, p5a))
+                cam_look = (1.35, 0.28, 1.56)
+                fov = 46.0
                 roll = 0.10
             elif f < 260.0:
                 # BEAT 3: HEADFIRST DUNK INTO BOILING STOCKPOT — massive broth splash & boil-over!
@@ -921,15 +921,16 @@ def eval_and_apply_frame(
                     _kf_tr(chef, frame, scale=(0.001, 0.001, 0.001))
                 if chef_surv:
                     sh = math.sin(f * 0.72) * 0.03
-                    _kf_tr(chef_surv, frame, loc=(3.08 + sh, 0.42, 0.08), rot=(0.0, sh * 2.2, -0.45), scale=(0.86, 0.86, 0.86))
+                    # Cleared cleanly RIGHT of the hearth flames & pot edge (ZERO clipping into hearth!)
+                    _kf_tr(chef_surv, frame, loc=(3.32 + sh, 0.18, 0.06), rot=(0.0, sh * 2.2, -0.45), scale=(0.86, 0.86, 0.86))
                 if pot_lid:
                     if f < 316.0:
                         dt = ease_in_cubic((f - 292.0) / 24.0)
-                        _kf_tr(pot_lid, frame, loc=(1.54, 0.78, lerp(1.88, 1.38, dt)), rot=(0.14, -0.62, 0.20), scale=(1.0, 1.0, 1.0))
+                        _kf_tr(pot_lid, frame, loc=(1.42, 0.74, lerp(1.78, 1.28, dt)), rot=(0.14, -0.58, 0.20), scale=(1.0, 1.0, 1.0))
                     else:
                         rat = abs(math.sin((f - 316.0) * 0.48))
-                        # Seated physically against the left-back brass pot rim (ZERO floating or top-edge clip!)
-                        _kf_tr(pot_lid, frame, loc=(1.54, 0.78, 1.38 + rat * 0.045), rot=(0.14 + rat * 0.06, -0.62 - rat * 0.08, 0.20), scale=(1.0, 1.0, 1.0))
+                        # Seated solidly lower-left clear of the 8 twine-tied legs & rising steam!
+                        _kf_tr(pot_lid, frame, loc=(1.42, 0.74, 1.28 + rat * 0.040), rot=(0.14 + rat * 0.05, -0.58 - rat * 0.07, 0.20), scale=(1.0, 1.0, 1.0))
                 if wflag:
                     if f >= 312.0:
                         ft = ease_out_cubic(min(1.0, (f - 312.0) / 14.0))
@@ -973,32 +974,33 @@ def eval_and_apply_frame(
                     _kf_tr(lone_feather, frame, scale=(0.001, 0.001, 0.001))
 
                 if f < 146.0:
-                    # 4A: TIGHT PUNCH-IN INSERT! Desi screaming with BEAK WIDE OPEN -> sharpened wire coat hanger goes STRAIGHT INTO BEAK (2-4f hitstop + white flash)!
+                    # 4A: TIGHT PUNCH-IN INSERT! Desi's arms thrown WIDE BACK so green sleeves NEVER block Sonny's glove driving the wire coat hanger STRAIGHT INTO Desi's wide-open yellow beak!
                     pt = ease_out_cubic(clamp01((f - 112.0) / 34.0))
                     s_pos = [lerp(-0.18, -0.02, pt), 0.14, 0.0]
-                    s_torso_rot = [0.16, 0.0, -0.22]
-                    s_arm_r, s_fore_r = [-2.18, 0.08, 0.0], [-0.06, 0.0, 0.0]
-                    s_arm_l, s_fore_l = [-0.95, 0.35, 0.20], [-0.95, 0.0, 0.0]
+                    s_torso_rot = [0.12, 0.0, -0.22]
+                    s_arm_r, s_fore_r = [-1.85, 0.12, 0.0], [-0.08, 0.0, 0.0]
+                    s_arm_l, s_fore_l = [-0.75, 0.35, 0.20], [-1.05, 0.0, 0.0]
                     stuck = f >= 112.0
                     weapon_scale = (0.001, 0.001, 0.001) if stuck else (1.18, 1.18, 1.18)
-                    b_pos = [lerp(1.06, 1.18, pt), 0.06, pt * 0.08]
+                    b_pos = [lerp(1.10, 1.22, pt), 0.06, pt * 0.06]
                     b_rot = [0.0, 0.0, -1.28]
                     b_terror = 1.0
                     b_torso_rot = [-0.14 * pt, 0.0, 0.10 * pt]
-                    b_head_rot = [-0.20 * pt, 0.0, 0.0]
-                    b_arm_l, b_fore_l = [-1.45, -0.78, 0.45], [-0.45, 0.0, 0.0]
-                    b_arm_r, b_fore_r = [-1.45, 0.78, -0.45], [-0.45, 0.0, 0.0]
+                    b_head_rot = [-0.18 * pt, 0.0, 0.0]
+                    # Thrown WIDE BACK so Desi's sleeves NEVER touch Sonny's nose or block the beak-shove!
+                    b_arm_l, b_fore_l = [-0.65, -1.35, 0.55], [-0.35, 0.0, 0.0]
+                    b_arm_r, b_fore_r = [-0.65, 1.35, -0.55], [-0.35, 0.0, 0.0]
                     if mouth_hanger:
                         if stuck:
-                            # Sharp triangular hanger driven squarely INTO Desi's wide-open yellow beak (z=1.60, NEVER hitting forehead/eyes!)
-                            _kf_tr(mouth_hanger, frame, loc=(b_pos[0] - 0.30, -0.02, 1.60 + pt * 0.04), rot=(0.15, 0.20, -0.35), scale=(1.22, 1.22, 1.22))
+                            # Sharp triangular hanger driven squarely INTO Desi's wide-open yellow beak right at Sonny's gripping fist!
+                            _kf_tr(mouth_hanger, frame, loc=(b_pos[0] - 0.34, -0.04, 1.56 + pt * 0.04), rot=(0.15, 0.20, -0.35), scale=(1.18, 1.18, 1.18))
                         else:
                             _kf_tr(mouth_hanger, frame, loc=(0, 0, -6.0), scale=(0.001, 0.001, 0.001))
-                    wound_origin = (b_pos[0] - 0.22, 0.02, 1.74)
-                    splash_strength = 0.62  # Keep beak & wire hanger 100% UNOBSCURED!
-                    cam_pos = (lerp(0.28, 0.52, pt), lerp(-2.55, -2.25, pt), lerp(1.76, 1.84, pt))
-                    cam_look = (0.78, 0.04, 1.76)
-                    fov = lerp(34.0, 30.0, pt)
+                    wound_origin = (b_pos[0] - 0.24, 0.02, 1.66)
+                    splash_strength = 0.55
+                    cam_pos = (lerp(0.24, 0.46, pt), lerp(-2.85, -2.55, pt), lerp(1.72, 1.80, pt))
+                    cam_look = (0.74, 0.04, 1.72)
+                    fov = lerp(38.0, 34.0, pt)
                     roll = -0.10
                 else:
                     # 4B (HARD CUT fr=73!): Hook CATCHES onto taut edge-to-edge overhead clothesline! Slippers kick off!
@@ -1080,53 +1082,53 @@ def eval_and_apply_frame(
                 if snap_r:
                     _kf_tr(snap_r, frame, rot=(0.0, -whip_w, 0.0), scale=(1.0, 1.0, 1.0))
 
-                if f < 268.0:
-                    # SNAP hitstop (256..262) + hilarious 3f Wile E. Coyote mid-air look-down hang beat (262..268)! Generous 2.39:1 top headroom (ZERO red comb crop!)
+                if f < 260.0:
+                    # Crisp 2-frame SNAP hitstop (256..260) before immediate ON-CAMERA plummet!
                     b_dead = False
                     b_terror = 1.0
                     b_pos = [1.85, 0.25, 0.22]
                     b_rot = [0.22, -0.15, -0.35]
-                    b_head_rot = [0.52, 0.0, 0.0]  # Looking straight DOWN in panic!
+                    b_head_rot = [0.52, 0.0, 0.0]
                     b_arm_l, b_arm_r = [-2.15, -1.05, 0.35], [-2.15, 1.05, -0.35]
                     if mouth_hanger:
                         _kf_tr(mouth_hanger, frame, loc=(1.78, 0.10, 1.72), rot=(0.15, 0.25, -0.35), scale=(1.22, 1.22, 1.22))
                     cam_pos = (0.65, -4.85, 1.68)
                     cam_look = (1.65, 0.25, 1.18)
-                elif f < 282.0:
-                    # HARD FAST PLUMMET straight down onto the tar rooftop (head stays 100% INSIDE frame!)
-                    ft = ease_in_cubic((f - 268.0) / 14.0)
-                    b_dead = ft > 0.7
-                    b_pos = [lerp(1.85, 1.58, ft), 0.28, lerp(0.46, 0.15, ft)]
-                    b_rot = [lerp(0.22, 1.52, ft), 0.0, lerp(-0.35, -1.15, ft)]
-                    b_pelvis_scale = (0.86, 0.86, 1.24)  # Vertical drop stretch!
+                elif f < 270.0:
+                    # ON-CAMERA HARD FAST PLUMMET (f130..f135 -> T12 f134 captures dramatic face-down crash tumble!)
+                    ft = ease_in_cubic((f - 260.0) / 10.0)
+                    b_dead = ft > 0.65
+                    b_pos = [lerp(1.85, 1.64, ft), 0.28, lerp(0.22, 0.15, ft)]
+                    b_rot = [lerp(0.22, 1.52, ft), 0.0, lerp(-0.35, -1.32, ft)]
+                    b_pelvis_scale = (0.86, 0.86, 1.26)
                     b_arm_l, b_arm_r = [-1.85, -1.15, 0.25], [-1.85, 1.15, -0.25]
                     if mouth_hanger:
-                        _kf_tr(mouth_hanger, frame, loc=(b_pos[0] - 0.12, 0.18, lerp(1.96, 0.24, ft)), rot=(1.35, 0.25, -0.28), scale=(1.22, 1.22, 1.22))
-                    cam_pos = (0.75, -4.45, lerp(1.62, 1.18, ft))
-                    cam_look = (1.58, 0.28, lerp(1.20, 0.38, ft))
+                        _kf_tr(mouth_hanger, frame, loc=(b_pos[0] - 0.12, 0.18, lerp(1.72, 0.24, ft)), rot=(1.35, 0.25, -0.28), scale=(1.22, 1.22, 1.22))
+                    cam_pos = (0.75, -4.25, lerp(1.62, 1.12, ft))
+                    cam_look = (1.58, 0.28, lerp(1.10, 0.38, ft))
                 else:
-                    # FLAT FACE-DOWN PANCAKE SQUASH SPLAT + tail & yellow legs 100% FLAT on tar roof + hanger protruding directly from open yellow beak!
+                    # ON-CAMERA FLAT FACE-DOWN PANCAKE SQUASH SPLAT + starburst (sf=270..292) + BOTH yellow legs 100% FLAT HORIZONTAL (ZERO vertical kickstand!)
                     b_dead = True
-                    bt = clamp01((f - 282.0) / 10.0)
-                    sq = math.exp(-(f - 282.0) * 0.30)
+                    bt = clamp01((f - 270.0) / 14.0)
+                    sq = math.exp(-(f - 270.0) * 0.24)
                     bnc = math.sin(bt * math.pi) * 0.12 * (1.0 - bt * 0.5)
                     b_pos = [1.72, 0.32, 0.15 + bnc]
                     b_rot = [1.52, 0.0, -1.42]
-                    b_pelvis_scale = (1.16 + 0.24 * sq, 1.14 + 0.20 * sq, 0.62 - 0.18 * sq)
+                    b_pelvis_scale = (1.16 + 0.26 * sq, 1.14 + 0.22 * sq, 0.62 - 0.18 * sq)
                     b_head_rot = [-0.35, 0.15, 1.15]
                     b_arm_l, b_arm_r = [-0.25, -1.25, 0.35], [-0.25, 1.25, -0.35]
-                    b_hip_l, b_hip_r = [-0.08, 0.25, 0.15], [-0.08, -0.25, -0.15]
-                    b_knee_l, b_knee_r = [0.12, 0, 0], [0.10, 0, 0]
+                    b_hip_l, b_hip_r = [0.0, 0.16, 0.0], [0.0, -0.16, 0.0]
+                    b_knee_l, b_knee_r = [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
                     if tail_root:
                         _kf_tr(tail_root, frame, rot=(-1.28, 0.0, 0.0))
                     if mouth_hanger:
                         _kf_tr(mouth_hanger, frame, loc=(0, 0, -6.0), scale=(0.001, 0.001, 0.001))
                     if beak_hanger:
-                        _kf_tr(beak_hanger, frame, scale=(1.18, 1.18, 1.18))
+                        _kf_tr(beak_hanger, frame, scale=(1.22, 1.22, 1.22))
                     cam_pos = (0.78, -3.35, 1.12)
                     cam_look = (1.18, 0.18, 0.36)
                 wound_origin = (1.42, 0.18, 0.32)
-                splash_strength = 0.85 if f >= 282.0 else 0.35
+                splash_strength = 0.85 if f >= 270.0 else 0.35
                 fov = 48.0
                 roll = -0.07
             else:
@@ -1147,28 +1149,29 @@ def eval_and_apply_frame(
                 if snap_r:
                     _kf_tr(snap_r, frame, rot=(0.0, -sw_w * 0.5, 0.0), scale=(1.0, 1.0, 1.0))
 
-                # FLAT FACE-DOWN SPLAT across rooftop (tail AND yellow legs 100% FLAT on tar roof, head turned cleanly toward camera showing HUGE BOLD X-EYES & broadside triangular coat hanger jutting straight out of yellow beak!)
+                # FLAT FACE-DOWN SPLAT across rooftop (tail AND BOTH yellow legs 100% HORIZONTALLY FLAT on tar roof — ZERO vertical kickstand leg!)
                 b_pos = [1.62, 0.30, 0.15]
                 b_rot = [1.52, 0.0, -1.42]
                 b_pelvis_scale = (1.16, 1.14, 0.62)
                 b_torso_rot = [0.06, 0.0, 0.0]
                 b_head_rot = [-0.35, 0.15, 1.15]
                 b_arm_l, b_arm_r = [-0.25, -1.25, 0.35], [-0.25, 1.25, -0.35]
-                b_hip_l, b_hip_r = [-0.08, 0.25, 0.15], [-0.08, -0.25, -0.15]
-                b_knee_l, b_knee_r = [0.12, 0, 0], [0.10, 0, 0]
+                # Twist both yellow feet sideways flat along tar roof (ZERO vertical foot/kickstand!)
+                b_hip_l, b_hip_r = [0.22, 0.16, 1.35], [0.22, -0.16, -1.35]
+                b_knee_l, b_knee_r = [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
                 if tail_root:
                     _kf_tr(tail_root, frame, rot=(-1.28, 0.0, 0.0))
                 if mouth_hanger:
                     _kf_tr(mouth_hanger, frame, loc=(0, 0, -6.0), scale=(0.001, 0.001, 0.001))
                 if beak_hanger:
-                    _kf_tr(beak_hanger, frame, scale=(1.28, 1.28, 1.28))
+                    _kf_tr(beak_hanger, frame, scale=(1.18, 1.18, 1.18))
                 if lone_feather:
                     ft = clamp01((f - 296.0) / 70.0)
                     seesaw = math.sin(ft * math.pi * 4.0) * (1.0 - ft * 0.72)
                     fx = 0.72 + seesaw * 0.34
                     fz = lerp(2.15, 0.42, ft)
-                    # Broadside to camera so the graceful golden rooster plume reads unmistakably!
-                    _kf_tr(lone_feather, frame, loc=(fx, 0.05, fz), rot=(0.22 + seesaw * 0.25, 0.45 + seesaw * 0.55, 0.20), scale=(0.82, 0.82, 0.82))
+                    # Broadside to camera so the graceful curved golden rooster quill plume reads unmistakably!
+                    _kf_tr(lone_feather, frame, loc=(fx, 0.05, fz), rot=(0.15 + seesaw * 0.25, 0.65 + seesaw * 0.45, 0.15), scale=(0.95, 0.95, 0.95))
                 pool_origin = (1.15, 0.20)
 
         # =================================================================
@@ -1277,67 +1280,67 @@ def eval_and_apply_frame(
                 fov = 50.0
                 roll = -0.12
             elif f < 292.0:
-                # BEAT 4 CLIMAX: GRAVITY SLIDE ALL THE WAY DOWN TO THE FLOOR! Tippi crumples LIMP AT POLE BASE with chrome pole visibly piercing beak-to-tailbone, BOLD BLACK X-EYES facing camera, & full raven wings draped on floorboards!
-                s_pos = [-2.65, 0.14, 0.0]
+                # BEAT 4 CLIMAX: ON-CAMERA GRAVITY SLIDE DOWN THE CHROME POLE (starts sf=254 so T12 f134 shows Tippi mid-slide with X-eyes & drooping wings, ZERO Sonny photobomb!)
+                s_pos = [-4.25, 0.14, 0.0]
                 weapon_scale = (0.001, 0.001, 0.001)
-                slide_t = ease_in_cubic(clamp01((f - 266.0) / 14.0))
-                sq = math.exp(-max(0.0, f - 280.0) * 0.28) if f >= 280.0 else 0.0
-                quiv = math.sin((f - 280.0) * 1.2) * 0.032 * sq
+                b_dead = True
+                slide_t = ease_in_cubic(clamp01((f - 254.0) / 24.0))
+                sq = math.exp(-max(0.0, f - 278.0) * 0.28) if f >= 278.0 else 0.0
+                quiv = math.sin((f - 278.0) * 1.2) * 0.032 * sq
                 if planted:
-                    _kf_tr(planted, frame, loc=(1.38, 0.28, 0.0), rot=(0.06, quiv, 0.0), scale=(1.0, 1.0, 1.0))
+                    _kf_tr(planted, frame, loc=(1.40, 0.28, 0.0), rot=(0.04, quiv, 0.0), scale=(1.0, 1.0, 1.0))
                 if impale_collar:
                     _kf_tr(impale_collar, frame, scale=(1.15, 1.15, 1.15))
-                b_pos = [1.38, 0.32, lerp(0.86, -0.52, slide_t)]
+                b_pos = [1.40, 0.28, lerp(0.86, -0.46, slide_t)]
                 b_pelvis_scale = (1.0 + 0.26 * sq, 1.0 + 0.26 * sq, 1.0 - 0.26 * sq)
-                b_rot = [0.22 * slide_t, 0.32 * slide_t + quiv, -0.32]
-                b_torso_rot = [0.32 * slide_t, 0.26 * slide_t, 0.0]
-                # Keep head angled clearly toward camera so HUGE BOLD BLACK X-EYES read 100% unmistakably!
-                b_head_rot = [-0.16 * slide_t, 0.34 * slide_t, -0.18 * slide_t]
-                # Both opera-gloved arms + silver claws draped forward cleanly onto the blood pool!
+                b_rot = [0.18 * slide_t, 0.10 * slide_t + quiv, -0.32]
+                b_torso_rot = [0.22 * slide_t, 0.08 * slide_t, 0.0]
+                # Keep head angled clearly toward camera so chrome pole pierces right behind/through open yellow beak!
+                b_head_rot = [-0.14 * slide_t, 0.20 * slide_t, -0.14 * slide_t]
                 b_arm_l, b_fore_l = [-1.05, -0.68, 0.35], [-0.28, 0.0, 0.0]
                 b_arm_r, b_fore_r = [-1.05, 0.68, -0.35], [-0.28, 0.0, 0.0]
                 b_hip_l, b_hip_r = [-1.52 * slide_t, 0.42 * slide_t, 0.26 * slide_t], [-1.45 * slide_t, -0.46 * slide_t, -0.26 * slide_t]
                 b_knee_l, b_knee_r = [0.35 * slide_t, 0, 0], [0.48 * slide_t, 0, 0]
                 for wi, w_obj in enumerate(wings):
                     sgn = -1.0 if wi == 0 else 1.0
-                    _kf_tr(w_obj, frame, rot=(0.45, sgn * lerp(0.55, 0.92 if wi == 0 else 0.72, slide_t), -sgn * 0.22))
+                    _kf_tr(w_obj, frame, rot=(0.75 * slide_t, sgn * lerp(0.55, 1.15, slide_t), -sgn * 0.20))
                 if top_hat:
                     _kf_tr(top_hat, frame, scale=(0.001, 0.001, 0.001))
                 if top_hat_floor:
-                    _kf_tr(top_hat_floor, frame, loc=(1.98, 0.16, 0.06), rot=(1.62, 0.35, 0.45), scale=(1.0, 1.0, 1.0))
-                wound_origin = (1.38, 0.28, lerp(1.88, 0.78, slide_t))
-                splash_strength = 0.90
+                    _kf_tr(top_hat_floor, frame, loc=(2.18, 0.06, 0.08), rot=(1.62, 0.35, 0.45), scale=(1.12, 1.12, 1.12))
+                wound_origin = (1.40, 0.28, lerp(1.78, 0.78, slide_t))
+                splash_strength = 0.85
                 cam_pos = (lerp(0.62, 0.55, p5c), lerp(-5.25, -4.45, p5c), lerp(1.92, 1.52, p5c))
-                cam_look = (1.38, 0.32, 1.32)
+                cam_look = (1.38, 0.32, 1.24)
                 fov = 52.0
                 roll = -0.10
             else:
-                # SHOT 6 FINALE: Tippi CRUMPLED ASYMMETRICALLY LIMP ON STAGE FLOOR skewered straight through her open yellow beak on chrome dance pole, BOTH opera-gloved arms draped forward visibly onto blood pool, asymmetric drooping wings!
+                # SHOT 6 FINALE: Tippi CRUMPLED LIMP DIRECTLY SKEWERED ON CHROME DANCE POLE (pole passes straight through beak/torso at 1.40, 0.28, BOTH wings drooped limp downward, mini top hat visible on floor!)
                 weapon_scale = (0.001, 0.001, 0.001)
                 quiv = math.sin((f - 292.0) * 0.35) * 0.014 * math.exp(-(f - 292.0) * 0.03)
                 if planted:
-                    _kf_tr(planted, frame, loc=(1.44, 0.24, 0.0), rot=(0.06, quiv, 0.0), scale=(1.0, 1.0, 1.0))
+                    _kf_tr(planted, frame, loc=(1.40, 0.28, 0.0), rot=(0.04, quiv, 0.0), scale=(1.0, 1.0, 1.0))
                 if impale_collar:
                     _kf_tr(impale_collar, frame, scale=(1.15, 1.15, 1.15))
                 for ci, c_obj in enumerate(curtains):
                     sgn = -1.0 if ci == 0 else 1.0
                     _kf_tr(c_obj, frame, rot=(0.0, sgn * math.sin(f * 0.09) * 0.05, 0.0))
-                b_pos = [1.44, 0.26, -0.48]
-                b_rot = [0.22, 0.32 + quiv, -0.32]
-                b_torso_rot = [0.32, 0.26, 0.0]
-                b_head_rot = [-0.16, 0.34, -0.18]
-                b_arm_l, b_fore_l = [-1.05, -0.68, 0.35], [-0.28, 0.0, 0.0]
-                b_arm_r, b_fore_r = [-1.05, 0.68, -0.35], [-0.28, 0.0, 0.0]
+                b_pos = [1.40, 0.28, -0.46]
+                b_rot = [0.18, 0.10 + quiv, -0.32]
+                b_torso_rot = [0.22, 0.08, 0.0]
+                b_head_rot = [-0.14, 0.20, -0.14]
+                b_arm_l, b_fore_l = [-0.72, -0.82, 0.32], [-0.42, 0.0, 0.0]
+                b_arm_r, b_fore_r = [-0.72, 0.82, -0.32], [-0.42, 0.0, 0.0]
                 b_hip_l, b_hip_r = [-1.52, 0.42, 0.26], [-1.45, -0.46, -0.26]
                 b_knee_l, b_knee_r = [0.35, 0, 0], [0.48, 0, 0]
+                # Droop BOTH wings cleanly downward toward floorboards (ZERO rigid 90-deg horizontal rear wing!)
                 for wi, w_obj in enumerate(wings):
                     sgn = -1.0 if wi == 0 else 1.0
-                    base_w = 0.92 if wi == 0 else 0.72
-                    _kf_tr(w_obj, frame, rot=(0.45, sgn * (base_w + math.sin(f * 0.12) * 0.03), -sgn * 0.22))
+                    _kf_tr(w_obj, frame, rot=(0.75, sgn * (1.15 + math.sin(f * 0.12) * 0.03), -sgn * 0.20))
                 if top_hat:
                     _kf_tr(top_hat, frame, scale=(0.001, 0.001, 0.001))
                 if top_hat_floor:
-                    _kf_tr(top_hat_floor, frame, loc=(2.02, 0.14, 0.06), rot=(1.62, 0.35, 0.45), scale=(1.0, 1.0, 1.0))
+                    _kf_tr(top_hat_floor, frame, loc=(2.18, 0.06, 0.08), rot=(1.62, 0.35, 0.45), scale=(1.12, 1.12, 1.12))
                 if lone_feather:
                     ft = clamp01((f - 296.0) / 72.0)
                     seesaw = math.sin(ft * math.pi * 4.0) * (1.0 - ft * 0.65)
@@ -1417,12 +1420,13 @@ def eval_and_apply_frame(
                         _kf_tr(key_glint, frame, scale=(0.001, 0.001, 0.001))
                     b_torso_rot = [-0.20 * st, 0.0, 0.12 * st]
                     b_head_rot = [-0.24 * st, 0.0, 0.0]
-                    b_arm_l, b_arm_r = [-1.75, -0.65, 0.25], [-1.75, 0.65, -0.25]
+                    # Arms thrown WIDE BACK so black arms NEVER clip the grooved 12" vinyl LP or create black-on-black soup!
+                    b_arm_l, b_arm_r = [-0.85, -1.25, 0.45], [-0.85, 1.25, -0.45]
                     wound_origin = (b_pos[0] - 0.18, -0.06, 1.66)
-                    splash_strength = 0.65  # Keep black LP + crimson Chelsea Smile 100% readable!
-                    cam_pos = (lerp(0.32, 0.56, st), lerp(-2.45, -2.15, st), lerp(1.66, 1.72, st))
+                    splash_strength = 0.55
+                    cam_pos = (lerp(0.32, 0.56, st), lerp(-2.55, -2.25, st), lerp(1.66, 1.72, st))
                     cam_look = (0.86, -0.04, 1.66)
-                    fov = lerp(34.0, 30.0, st)
+                    fov = lerp(36.0, 32.0, st)
                     roll = -0.08
                 else:
                     # 4B (HARD CUT fr=76!): DEDICATED KEY POP & CATCH BEAT! Brass key pops OUT of Bessie's mouth -> spins with bright ping glint -> Sonny snatches it!
@@ -1497,9 +1501,9 @@ def eval_and_apply_frame(
                 b_arm_l, b_arm_r = [-0.55, 0.65, 0.35], [-0.55, -0.65, -0.35]
                 wound_origin = (b_pos[0], b_pos[1], 0.65)
                 splash_strength = 0.45
-                cam_pos = (lerp(-0.45, -0.15, bt2), lerp(-3.25, -3.55, bt2), lerp(1.32, 1.48, bt2))
-                cam_look = (1.35, 0.85, 1.05)
-                fov = 44.0
+                cam_pos = (lerp(-0.45, -0.15, bt2), lerp(-3.85, -4.05, bt2), lerp(1.42, 1.56, bt2))
+                cam_look = (1.28, 0.35, 0.85)
+                fov = 48.0
                 roll = 0.09
             elif f < 264.0:
                 # BEAT 3 (HARD CUT fr=114!): BOWLING STRIKE ROLL ACROSS CHECKERBOARD -> SMASHES THROUGH SPLINTERING DJ BOOTH (white flash + hitstop fr=122)!
@@ -1536,10 +1540,10 @@ def eval_and_apply_frame(
                     _kf_tr(wobble_vinyl, frame, rot=(0.24 * math.sin(f * 0.6), 0.12, f * 1.4))
                 wound_origin = (1.55, roll_y, 0.65)
                 splash_strength = 0.0  # Keep bowling-ball silhouette 100% crisp (ZERO flat red chest spike fans!)
-                # Clean unobstructed follow camera tracking Bessie right down the bowling lane through the splintering booth!
-                cam_pos = (lerp(0.12, 0.65, rt), lerp(-2.65, -0.45, rt), lerp(1.24, 1.52, rt))
-                cam_look = (1.55, roll_y + 0.55, 0.98)
-                fov = 46.0
+                # Clean unobstructed follow camera pulled wider so tucked rolling Bessie NEVER crops off bottom!
+                cam_pos = (lerp(0.12, 0.65, rt), lerp(-3.15, -1.05, rt), lerp(1.42, 1.62, rt))
+                cam_look = (1.55, roll_y + 0.35, 0.78)
+                fov = 50.0
                 roll = -0.10
             elif f < 292.0:
                 # BEAT 4 CLIMAX (HARD CUT fr=132!): EXPLODING THROUGH THE REAL ART-DECO GLASS DOUBLE-DOORS!
@@ -1584,24 +1588,24 @@ def eval_and_apply_frame(
                     _kf_tr(v_proj, frame, loc=(0.82, 2.05, 0.03), rot=(math.pi / 2.0, 0.0, 0.55), scale=(1.02, 1.02, 1.02))
                 wound_origin = (1.55, 2.95, 0.95)
                 splash_strength = 1.15
-                cam_pos = (lerp(0.68, 0.52, st4), lerp(-0.55, 0.05, st4), lerp(1.58, 1.38, st4))
-                cam_look = (1.50, 2.65, 0.92)
-                fov = 44.0
+                cam_pos = (lerp(0.68, 0.52, st4), lerp(-1.25, -0.55, st4), lerp(1.62, 1.42, st4))
+                cam_look = (1.45, 2.35, 0.78)
+                fov = 50.0
                 roll = -0.10
             else:
-                # SHOT 6 FINALE: 100% UNOBSTRUCTED crumpled limp Bessie in front of the shattered Art Deco glass archway (dj_left far off-screen left, v_proj 100% FLAT HORIZONTAL on floor, ZERO leg/booth clipping!), HUGE BOLD X-EYES + contoured crimson Chelsea Smile + Sonny uncropped flipping brass key!
+                # SHOT 6 FINALE: 100% UNOBSTRUCTED flat limp Bessie in front of full-width shattered Art Deco glass archway (ZERO twin intact booths, ZERO floor spoon hp_floor, ZERO door firefly!), grooved LP cleanly beside her crimson Chelsea Smile + Sonny flipping smaller brass key!
                 weapon_scale = (0.001, 0.001, 0.001)
                 if headphones:
                     _kf_tr(headphones, frame, scale=(0.001, 0.001, 0.001))
                 if hp_floor:
-                    _kf_tr(hp_floor, frame, loc=(2.25, 2.65, 0.08), rot=(1.45, 0.3, 0.6), scale=(1.0, 1.0, 1.0))
+                    _kf_tr(hp_floor, frame, loc=(2.25, 2.65, -5.0), scale=(0.001, 0.001, 0.001))
                 if chelsea:
                     _kf_tr(chelsea, frame, scale=(1.08, 1.08, 1.08))
-                # Blasted DJ booth halves pushed far off-screen left (ZERO clip behind Sonny's legs!) & seated flat upright stage-right!
+                # Hide dj_left completely off-stage; tilt dj_right visibly smashed & splintered on stage-right (NEVER two intact symmetric booths!)
                 if dj_left:
-                    _kf_tr(dj_left, frame, loc=(-5.40, 3.20, 0.0), rot=(0.0, 0.0, 0.95))
+                    _kf_tr(dj_left, frame, loc=(-9.50, 4.20, -4.0), rot=(0.0, 0.0, 0.95), scale=(0.001, 0.001, 0.001))
                 if dj_right:
-                    _kf_tr(dj_right, frame, loc=(2.95, 1.85, 0.0), rot=(0.0, 0.0, -0.82))
+                    _kf_tr(dj_right, frame, loc=(3.05, 1.92, 0.16), rot=(0.24, 0.42, -0.92), scale=(1.0, 1.0, 1.0))
                 if pane_l:
                     _kf_tr(pane_l, frame, scale=(0.001, 0.001, 0.001))
                 if pane_r:
@@ -1618,28 +1622,28 @@ def eval_and_apply_frame(
                     w_ang = (f - 292.0) * 0.48 * (0.35 + 0.65 * slow)
                     _kf_tr(wobble_vinyl, frame, rot=(0.24 * math.sin(f * 0.35) * (0.25 + 0.75 * slow), 0.14 * math.cos(f * 0.28) * slow, w_ang))
 
-                # Bessie collapsed limp FLAT UNOBSTRUCTED foreground-right facing straight toward camera showing HUGE BOLD X-EYES & contoured crimson Chelsea Smile!
-                b_pos = [1.55, 1.88, 0.16]
-                b_pelvis_z = 0.68
-                b_rot = [0.64, -1.24, -0.22]
+                # Bessie collapsed limp FLAT UNOBSTRUCTED foreground-right (grounded boots, ZERO hovering rear boot!)
+                b_pos = [1.55, 1.88, 0.14]
+                b_pelvis_z = 0.64
+                b_rot = [0.42, -1.46, -0.22]
                 b_torso_rot = [-0.08, 0.0, 0.0]
-                b_head_rot = [-0.28, -0.14, -0.14]
+                b_head_rot = [-0.22, -0.14, -0.14]
                 b_arm_l, b_fore_l = [-0.65, -0.82, 0.35], [-0.35, 0.0, 0.0]
                 b_arm_r, b_fore_r = [-0.55, 0.82, -0.35], [-0.35, 0.0, 0.0]
-                b_hip_l, b_hip_r = [-0.10, 0.22, 0.12], [-0.10, -0.22, -0.12]
-                b_knee_l, b_knee_r = [0.22, 0, 0], [0.18, 0, 0]
+                b_hip_l, b_hip_r = [0.02, 0.18, 0.08], [0.02, -0.18, -0.08]
+                b_knee_l, b_knee_r = [0.14, 0, 0], [0.12, 0, 0]
                 if v_proj:
-                    # 100% FLAT HORIZONTAL vinyl LP resting on the checkerboard floor (ZERO vertical disc propping Bessie up!)
-                    _kf_tr(v_proj, frame, loc=(0.76, 1.62, 0.03), rot=(math.pi / 2.0, 0.0, 0.45), scale=(1.02, 1.02, 1.02))
+                    # 100% FLAT HORIZONTAL vinyl LP cleanly visible beside Bessie's crimson Chelsea Smile (zero belly overlap!)
+                    _kf_tr(v_proj, frame, loc=(0.86, 1.28, 0.03), rot=(math.pi / 2.0, 0.0, 0.45), scale=(1.02, 1.02, 1.02))
                 if door_key:
                     if f < 312.0:
-                        _kf_tr(door_key, frame, loc=(-0.74, 0.22, 1.12), rot=(0.3, 0.2, 0.5), scale=(1.45, 1.45, 1.45))
-                    elif f < 354.0:
-                        ft = (f - 312.0) / 42.0
-                        arc = math.sin(ft * math.pi) * 0.42
-                        _kf_tr(door_key, frame, loc=(-0.74, 0.22, 1.12 + arc), rot=(ft * math.tau * 3.0, 0.25, 0.5), scale=(1.50, 1.50, 1.50))
+                        _kf_tr(door_key, frame, loc=(-0.66, 0.06, 1.18), rot=(0.3, 0.2, 0.5), scale=(1.12, 1.12, 1.12))
+                    elif f < 358.0:
+                        ft = (f - 312.0) / 46.0
+                        arc = math.sin(ft * math.pi) * 0.44
+                        _kf_tr(door_key, frame, loc=(-0.66, 0.06, 1.18 + arc), rot=(ft * math.tau * 3.0, 0.25, 0.5), scale=(1.15, 1.15, 1.15))
                     else:
-                        _kf_tr(door_key, frame, loc=(-0.74, 0.22, 1.10), rot=(0.3, 0.2, 0.5), scale=(1.45, 1.45, 1.45))
+                        _kf_tr(door_key, frame, loc=(-0.66, 0.06, 1.16), rot=(0.3, 0.2, 0.5), scale=(1.12, 1.12, 1.12))
                 if key_glint:
                     gs = 1.45 if (324.0 <= f <= 338.0) else 0.001
                     _kf_tr(key_glint, frame, scale=(gs, gs, gs), rot=(0, f * 0.22, 0))
@@ -1694,7 +1698,8 @@ def eval_and_apply_frame(
                 b_torso_rot = [-0.24 * ht1, 0.0, 0.12 * ht1]
                 b_arm_l, b_arm_r = [-1.65, -1.05, 0.55], [-1.65, 1.05, -0.55]  # Arms thrown wide so chest hook is 100% UNOBSTRUCTED!
                 if hook_wound:
-                    _kf_tr(hook_wound, frame, scale=(1.0, 1.0, 1.0))
+                    # Hide flat red clown-button sticker so the gleaming steel tow-hook chest impale reads 100% cleanly!
+                    _kf_tr(hook_wound, frame, scale=(0.001, 0.001, 0.001))
                 if cap:
                     _kf_tr(cap, frame, loc=(0, 0.02, 0.30), rot=(0, 0, 0), scale=(1.0, 1.0, 1.0))
                 wound_origin = (b_pos[0] - 0.24, -0.14, 1.46)
@@ -1724,20 +1729,20 @@ def eval_and_apply_frame(
                     _kf_tr(back_exit_hook, frame, scale=(hs, hs, hs))
                 wound_origin = (1.02, -0.34, 1.46)
                 splash_strength = 1.25  # Dramatic arterial burst out the spine!
-                cam_pos = (lerp(0.62, 0.42, rt_b), lerp(-2.35, -2.02, rt_b), lerp(1.52, 1.46, rt_b))
-                cam_look = (1.18, -0.22, 1.44)
-                fov = lerp(36.0, 32.0, rt_b)
+                cam_pos = (lerp(0.68, 0.48, rt_b), lerp(-2.75, -2.42, rt_b), lerp(1.56, 1.52, rt_b))
+                cam_look = (1.18, -0.22, 1.46)
+                fov = lerp(42.0, 38.0, rt_b)
                 roll = 0.12
             elif f < 196.0:
-                # 4B-INSERT (HARD CUT fr=83!, sf=166..196): SEPARATE INSERT OF SONNY YANKING THE BIG RED WINCH LEVER DOWNWARD!
+                # 4B-INSERT (HARD CUT fr=83!, sf=166..196): SEPARATE INSERT OF SONNY YANKING THE BIG RED WINCH LEVER DOWNWARD (generous 2.39:1 eye headroom!)
                 lt = ease_out_cubic(clamp01((f - 170.0) / 22.0))
                 weapon_scale = (0.001, 0.001, 0.001)
                 if back_exit_hook:
                     _kf_tr(back_exit_hook, frame, scale=(0.001, 0.001, 0.001))
                 for wc in coil_list:
                     _kf_tr(wc, frame, scale=(0.001, 0.001, 0.001))
-                # Sonny stands right beside the industrial lever box (-1.78, 0.22, 1.02) and YANKS the red lever hard down!
-                s_pos = [-1.28, 0.18, 0.0]
+                # Sonny stands right beside the industrial lever box (-2.26, 0.24, 1.02) and YANKS the red lever hard down!
+                s_pos = [-1.72, 0.18, 0.0]
                 s_yaw = -1.45
                 s_torso_rot = [0.22 * lt, 0.0, 0.18 * lt]
                 s_arm_r, s_fore_r = [lerp(-2.25, -1.15, lt), 0.12, 0.0], [lerp(-0.25, -0.55, lt), 0.0, 0.0]
@@ -1748,21 +1753,21 @@ def eval_and_apply_frame(
                     _kf_tr(winch, frame, loc=(1.28, -0.10, lerp(4.95, 3.85, lt)), rot=(0.0, 0.0, 0.0))
                 b_pos = [1.28, 0.02, 0.0]
                 b_rot = [0.0, 0.0, -0.78]
-                wound_origin = (-1.62, 0.20, 1.35)
+                wound_origin = (-2.08, 0.20, 1.35)
                 splash_strength = 0.0
-                cam_pos = (lerp(-1.54, -1.40, lt), lerp(-1.82, -1.58, lt), lerp(1.48, 1.24, lt))
-                cam_look = (-1.62, 0.20, 1.24)
-                fov = 34.0
+                cam_pos = (lerp(-1.95, -1.80, lt), lerp(-2.35, -2.08, lt), lerp(1.56, 1.38, lt))
+                cam_look = (-2.04, 0.20, 1.32)
+                fov = 40.0
                 roll = -0.11
             elif f < 258.0:
-                # BEATS 2-3 (1.03 FULL SECONDS!, sf=196..258): WINCH LIFTS HARRY 0.68m OFF FLOOR & SPINS HIM LIKE A TOP (6.5 revs!) WHILE 9 STEEL CABLE COILS WRAP LOOP-BY-LOOP & CINCH TIGHTER!
+                # BEATS 2-3 (1.03 FULL SECONDS!, sf=196..258): WINCH LIFTS HARRY 0.68m OFF FLOOR & SPINS HIM LIKE A TOP (Sonny cleanly off-frame left -> ZERO T09 photobomb!)
                 st_spin = clamp01((f - 196.0) / 62.0)
                 weapon_scale = (0.001, 0.001, 0.001)
                 if back_exit_hook:
                     _kf_tr(back_exit_hook, frame, scale=(1.15, 1.15, 1.15))
                 if winch_lever:
                     _kf_tr(winch_lever, frame, rot=(0.0, 0.88, 0.0))
-                s_pos = [-1.45, 0.18, 0.0]
+                s_pos = [-3.65, 0.18, 0.0]
                 s_yaw = 1.32
                 s_arm_r, s_arm_l = [-1.45, 0.22, 0.0], [-0.85, -0.25, 0.25]
                 # Lift Harry 0.68m OFF the garage floor & SPIN violently like a top!
@@ -1810,12 +1815,12 @@ def eval_and_apply_frame(
                 if cap_floor:
                     _kf_tr(cap_floor, frame, loc=(2.22, -0.16, 0.10), rot=(2.85, 0.25, 0.40), scale=(1.0, 1.0, 1.0))
 
-                if f < 272.0:
-                    # Whip-yank cable snap (258..264) + 10-line laser-thin delayed-split suspense beat (264..272)!
+                if f < 264.0:
+                    # Crisp 3-frame delayed-split laser slice flash hold (sf=258..264) before immediate ON-CAMERA poker-chip cascade!
                     b_dead = False
                     b_terror = 1.0
                     for wc in coil_list:
-                        _kf_tr(wc, frame, scale=(0.72, 0.72, 1.0) if f < 264.0 else (0.001, 0.001, 0.001))
+                        _kf_tr(wc, frame, scale=(0.72, 0.72, 1.0) if f < 262.0 else (0.001, 0.001, 0.001))
                     if winch:
                         _kf_tr(winch, frame, loc=(1.28, -0.02, 4.32), rot=(0.0, 0.0, 0.0))
                     if slice_lines:
@@ -1831,8 +1836,8 @@ def eval_and_apply_frame(
                     cam_look = (1.28, 0.02, 1.46)
                     fov_override = 48.0
                 else:
-                    fov_override = 42.0
-                    # ALL 10 THIN BLOODY POKER-CHIP DISCS (dh=0.068m!) + X-EYED HEAD TOP CHIP cascade cleanly into neat staggered stack!
+                    fov_override = 46.0
+                    # ON-CAMERA HORIZONTAL SLICE SHIFT & POKER-CHIP CASCADE (starts sf=264 -> T12 f134 captures chips mid-tumble with generous head headroom!)
                     b_dead = True
                     if slice_lines:
                         _kf_tr(slice_lines, frame, scale=(0.001, 0.001, 0.001))
@@ -1841,13 +1846,13 @@ def eval_and_apply_frame(
                     if winch:
                         _kf_tr(winch, frame, loc=(1.32, -0.10, 4.28), rot=(0.0, math.sin(f * 0.18) * 0.12, 0.0))
                     b_pos = [1.28, 0.02, -8.0]
-                    sq = math.exp(-max(0.0, f - 284.0) * 0.28) if f >= 284.0 else 0.0
+                    sq = math.exp(-max(0.0, f - 280.0) * 0.28) if f >= 280.0 else 0.0
                     for di, sd in enumerate(slice_discs):
-                        dt_d = ease_in_cubic(clamp01((f - (272.0 + di * 0.9)) / 10.0))
+                        dt_d = ease_in_cubic(clamp01((f - (264.0 + di * 0.8)) / 10.0))
                         if di < 10:
                             z_st = 0.36 + di * 0.12
                             z_en = 0.02 + di * 0.070
-                            stag_x = 1.44 + math.sin(di * 1.9) * 0.045
+                            stag_x = 1.44 + math.sin(di * 1.9) * 0.045 + (0.28 * (1.0 - dt_d) * (1.0 if di % 2 == 0 else -1.0))
                             stag_y = 0.18 + math.cos(di * 2.3) * 0.035
                             _kf_tr(
                                 sd, frame,
@@ -1865,12 +1870,12 @@ def eval_and_apply_frame(
                             )
                     wound_origin = (1.44, 0.16, 0.62)
                     splash_strength = 0.95
-                    cam_pos = (0.58, -3.05, 1.24)
-                    cam_look = (1.42, 0.16, 0.62)
+                    cam_pos = (0.58, -3.85, 1.42)
+                    cam_look = (1.42, 0.16, 0.92)
                 fov = fov_override
                 roll = -0.08
             else:
-                # SHOT 6 FINALE: 10 THIN BLOODY POKER-CHIP STACK + X-EYED HEAD SLIDES OFF + 3 CHIPS SLIDE & ROLL ACROSS GARAGE FLOOR (winch cleanly overhead, cap cleanly separated on floor!)
+                # SHOT 6 FINALE: 10 THIN BLOODY POKER-CHIP STACK + X-EYED HEAD SLIDES OFF + EMPTY OVERHEAD HOOK SWINGING + CAP CLEANLY SEPARATED ON FLOOR + SONNY FLIPS GOLD TOOTH COIN!
                 weapon_scale = (0.001, 0.001, 0.001)
                 b_pos = [1.28, 0.02, -8.0]
                 if slice_lines:
@@ -1878,9 +1883,11 @@ def eval_and_apply_frame(
                 for wc in coil_list:
                     _kf_tr(wc, frame, scale=(0.001, 0.001, 0.001))
                 if winch:
-                    _kf_tr(winch, frame, loc=(1.32, -0.10, 5.65), rot=(0.0, math.sin(f * 0.12) * 0.12, 0.0))
+                    # Empty forged steel winch hook visibly swinging high over the stack!
+                    _kf_tr(winch, frame, loc=(1.42, -0.06, 4.38), rot=(0.0, math.sin(f * 0.14) * 0.16, 0.0))
                 if cap_floor:
-                    _kf_tr(cap_floor, frame, loc=(2.38, -0.35, 0.08), rot=(2.85, 0.25, 0.40), scale=(1.0, 1.0, 1.0))
+                    # Cleanly separated onto garage floor BEHIND-RIGHT of discs (ZERO cap-in-disc merge!)
+                    _kf_tr(cap_floor, frame, loc=(2.68, 0.64, 0.08), rot=(2.85, 0.25, 0.40), scale=(1.0, 1.0, 1.0))
 
                 # Bottom 7 thin chips stay stacked cleanly; top 3 chips (7,8,9) slide off & ROLL across floor!
                 for di in range(min(10, len(slice_discs))):
@@ -2083,24 +2090,22 @@ def eval_and_apply_frame(
                 if shade_mat:
                     _kf_emission_strength(shade_mat, frame, 2.4)
 
-                if f < 272.0:
-                    # Stiff teeter + knee buckle
-                    tt = clamp01((f - 260.0) / 12.0)
-                    b_pos = [lerp(1.22, 1.48, tt), lerp(0.05, 0.30, tt), lerp(0.0, 0.35, tt)]
-                    b_rot = [0.08 * tt, lerp(0.0, -0.45, tt), lerp(-0.55, 0.0, tt)]
-                    b_knee_l, b_knee_r = [0.65 * tt, 0, 0], [0.65 * tt, 0, 0]
-                elif f < 284.0:
-                    # Crash down SOLIDLY ONTO wide 1.92m IMPORTS crate lid (top z=0.74 -> body center z=0.88)!
-                    ft = ease_in_cubic((f - 272.0) / 12.0)
-                    b_pos = [lerp(1.48, 1.88, ft), lerp(0.30, 0.50, ft), lerp(0.35, 0.88, ft)]
-                    b_rot = [lerp(0.08, 0.24, ft), lerp(-0.45, -1.48, ft), lerp(0.0, 0.14, ft)]
+                # Animated ON-CAMERA collapse onto crate lid (sf=260..274 -> T12 f134 shows articulated knee-fold & crash!)
+                if f < 266.0:
+                    tt = clamp01((f - 260.0) / 6.0)
+                    b_pos = [lerp(1.22, 1.44, tt), lerp(0.05, 0.36, tt), lerp(0.0, 0.45, tt)]
+                    b_rot = [0.08 * tt, lerp(0.0, -0.65, tt), lerp(-0.55, 0.0, tt)]
+                    b_knee_l, b_knee_r = [0.75 * tt, 0, 0], [0.75 * tt, 0, 0]
+                elif f < 276.0:
+                    ft = ease_in_cubic((f - 266.0) / 10.0)
+                    b_pos = [lerp(1.44, 1.56, ft), lerp(0.36, 0.52, ft), lerp(0.45, 0.96, ft)]
+                    b_rot = [lerp(0.08, 0.22, ft), lerp(-0.65, -1.48, ft), lerp(0.0, 0.04, ft)]
                 else:
-                    # Heavy landing squash & bounce + crate jolt!
-                    bt = clamp01((f - 284.0) / 8.0)
-                    sq = math.exp(-(f - 284.0) * 0.32)
+                    bt = clamp01((f - 276.0) / 10.0)
+                    sq = math.exp(-(f - 276.0) * 0.28)
                     bnc = math.sin(bt * math.pi) * 0.10
-                    b_pos = [1.88, 0.50, 0.88 + bnc]
-                    b_rot = [0.24, -1.48, 0.14]
+                    b_pos = [1.56, 0.52, 0.96 + bnc]
+                    b_rot = [0.22, -1.48, 0.04]
                     b_pelvis_scale = (1.0 + 0.18 * sq, 1.0 + 0.18 * sq, 1.0 - 0.18 * sq)
                     if hero_crate:
                         _kf_tr(hero_crate, frame, loc=(1.42, 0.52, 0.0), rot=(0.0, 0.03 * sq, -0.05), scale=(1.0 + 0.04 * sq, 1.0 + 0.04 * sq, 1.0 - 0.04 * sq))
@@ -2122,7 +2127,7 @@ def eval_and_apply_frame(
                 fov = 44.0
                 roll = -0.09
             else:
-                # SHOT 6 FINALE: Charred soot-darkened X-eyed Ivy resting cleanly ON TOP OF 1.92m IMPORTS crate lid (ZERO gown-through-wood clip, arms uncrossed apart, visible drooping mottled wings, 3/4 Art Nouveau bell lampshade profile!)
+                # SHOT 6 FINALE: Charred soot-darkened X-eyed Ivy CENTERED SOLIDLY ON TOP OF 2.02m wooden IMPORTS crate lid (ZERO cantilevered head, ZERO gown-through-wood clip, ZERO outlet post chin stab, arms spread WIDE apart killing white dog-bone!)
                 weapon_scale = (0.001, 0.001, 0.001)
                 if power_cord:
                     _kf_tr(power_cord, frame, loc=(0.0, 0.0, 0.0), scale=(1.0, 1.0, 1.0))
@@ -2130,20 +2135,21 @@ def eval_and_apply_frame(
                     _kf_tr(hero_crate, frame, loc=(1.42, 0.52, 0.0), rot=(0.0, 0.0, -0.05), scale=(1.0, 1.0, 1.0))
                 if dropped_pearls:
                     _kf_tr(dropped_pearls, frame, scale=(1.0, 1.0, 1.0))
-                b_pos = [1.80, 0.48, 0.98]
-                b_rot = [0.36, -1.48, -0.18]
-                b_torso_rot = [0.22, 0.14, 0.0]
-                b_head_rot = [-0.24, -0.28, -0.24]
-                # Uncross arms cleanly apart (ZERO white dog-bone!)
-                b_arm_l, b_arm_r = [-0.88, -0.68, 0.28], [-0.88, 0.68, -0.28]
-                # Restore visible drooping mottled owl wings!
+                b_pos = [1.78, 0.52, 0.96]
+                b_rot = [0.22, -1.48, -0.04]
+                b_torso_rot = [0.14, 0.08, 0.0]
+                b_head_rot = [-0.18, -0.22, -0.18]
+                # Spread BOTH white opera-gloved arms WIDE apart limp (100% KILLS the white dog-bone X on chest!)
+                b_arm_l, b_fore_l = [-0.35, -1.18, 0.45], [-0.45, 0.0, 0.0]
+                b_arm_r, b_fore_r = [-0.35, 1.18, -0.45], [-0.45, 0.0, 0.0]
+                # Droop mottled wings gently resting on crate top
                 for wi, w_o in enumerate(ivy_wings):
                     sgn = -1.0 if wi == 0 else 1.0
-                    _kf_tr(w_o, frame, rot=(0.32, sgn * 0.92, -sgn * 0.15))
+                    _kf_tr(w_o, frame, rot=(0.42, sgn * 1.12, -sgn * 0.25))
                 if smashed_shade:
                     rock = math.sin((f - 292.0) * 0.24) * 0.06 * math.exp(-(f - 292.0) * 0.04)
-                    # Angled in iconic 3/4 Art Nouveau Tiffany bell profile on dock floor (ZERO sea-urchin top view!)
-                    _kf_tr(smashed_shade, frame, loc=(0.48, -0.24, 0.22), rot=(0.35 + rock, -0.28, 0.45), scale=(1.15, 1.15, 1.15))
+                    # Upright-tilted 3/4 flared Art Nouveau purple-wisteria bell profile (ZERO flat sea-urchin top view!)
+                    _kf_tr(smashed_shade, frame, loc=(0.56, -0.18, 0.24), rot=(0.45 + rock, -0.32, 0.35), scale=(1.15, 1.15, 1.15))
                 # BUTTON GAG: Tiffany bulb flickers twice (sf=308..336) and POPS OUT dead by f168 (ZERO white glow at f176!)
                 if shade_mat:
                     if f < 308.0:
@@ -2238,10 +2244,10 @@ def eval_and_apply_frame(
                     fov = 42.0
                     roll = 0.09
             elif f < 230.0:
-                # BEAT 2: Rapid-fire Balls #2 & #3 — belly inflates to 1.82x, arms/legs splay wide outward helplessly!
+                # BEAT 2: Rapid-fire Balls #2 & #3 — KEEP LAUNCHER AIMED STRAIGHT AT KEWPIE'S MOUTH (not belly!) while belly inflates to 1.84x!
                 recoil = math.exp(-max(0.0, f - 202.0) * 0.18) * 0.28
-                s_pos = [-1.22 - recoil, 0.14, 0.0]
-                s_arm_r, s_arm_l = [-1.45, 0.0, 0.0], [-1.38, -0.38, 0.35]
+                s_pos = [-0.95 - recoil, 0.14, 0.0]
+                s_arm_r, s_arm_l = [-1.98, 0.0, 0.0], [-1.90, -0.34, 0.32]
                 swell = lerp(1.62, 1.84, p5a)
                 if belly:
                     _kf_tr(belly, frame, scale=(swell, swell * 1.12, 1.22))
@@ -2249,17 +2255,17 @@ def eval_and_apply_frame(
                 b_torso_rot = [-0.22, 0.0, 0.0]
                 b_arm_l, b_arm_r = [-1.45, -1.05, 0.45], [-1.45, 1.05, -0.45]
                 b_hip_l, b_hip_r = [-0.22, 0.32, 0.25], [-0.22, -0.32, -0.25]
-                wound_origin = (1.18, 0.0, 1.24)
+                wound_origin = (1.12, 0.0, 1.62)
                 splash_strength = 0.90
                 puff_strength = 1.10
-                cam_pos = (lerp(-1.85, -1.45, p5a), lerp(-3.15, -2.85, p5a), lerp(1.28, 1.44, p5a))
-                cam_look = (0.95, 0.02, 1.44)
-                fov = 44.0
+                cam_pos = (lerp(-1.45, -1.15, p5a), lerp(-3.65, -3.35, p5a), lerp(1.38, 1.52, p5a))
+                cam_look = (0.72, 0.02, 1.48)
+                fov = 46.0
                 roll = 0.09
             elif f < 260.0:
-                # BEAT 3: EXTREME BALLOON OVER-INFLATION (2.14x!) wobbling violently before the KABOOM POP!
-                s_pos = [-1.35, 0.14, 0.0]
-                s_arm_r, s_arm_l = [-1.40, 0.0, 0.0], [-1.35, -0.35, 0.35]
+                # BEAT 3: EXTREME BALLOON OVER-INFLATION (2.14x!) with mouth-level cannon aim & generous top headroom!
+                s_pos = [-1.05, 0.14, 0.0]
+                s_arm_r, s_arm_l = [-1.95, 0.0, 0.0], [-1.88, -0.34, 0.32]
                 wob = math.sin(f * 1.1) * 0.10
                 sw3 = lerp(1.86, 2.14, p5b)
                 if belly:
@@ -2314,11 +2320,11 @@ def eval_and_apply_frame(
                 fov = 44.0
                 roll = -0.10
             else:
-                # SHOT 6 FINALE: Readable FLAT DEFLATED X-eyed Kewpie sprawl on low boiler grate (flattened deflated mustard shirt, legs 100% flat on deck, 7th "STRIKE!" pin topples cleanly LEFT CLEAR OF KEWPIE'S FACE!)
+                # SHOT 6 FINALE: FLAT DEFLATED PANCAKE X-eyed Kewpie sprawl on low boiler grate (flat shredded mustard shirt, BOTH pink legs & arms 100% FLAT on deck — ZERO levitating 45-deg limbs!)
                 if belly:
-                    _kf_tr(belly, frame, scale=(0.98, 0.34, 0.78))
+                    _kf_tr(belly, frame, scale=(1.12, 0.20, 0.72))
                 if rupture_cavity:
-                    _kf_tr(rupture_cavity, frame, scale=(1.05, 1.05, 1.05))
+                    _kf_tr(rupture_cavity, frame, scale=(1.08, 1.08, 1.08))
                 if bball:
                     roll_t = (f - 292.0) / 98.0
                     _kf_tr(bball, frame, loc=(2.42 + roll_t * 0.28, 0.42 + roll_t * 0.14, 0.28), rot=(0, 7.0 + roll_t * 3.0, 0), scale=(1.18, 1.18, 1.18))
@@ -2346,17 +2352,17 @@ def eval_and_apply_frame(
                         ft = ease_in_cubic(clamp01((f - 346.0) / 14.0))
                         bnc = math.sin(clamp01((f - 360.0) / 10.0) * math.pi) * 0.12 if f >= 360.0 else 0.0
                         _kf_tr(last_pin, frame, loc=(-0.28 - 0.16 * ft, -0.42, 0.06 * ft + bnc * 0.4), rot=(0.0, lerp(-0.32, -1.54 + bnc, ft), -0.15 * ft), scale=(1.05, 1.05, 1.05))
-                puff_origin = (1.58, 0.48, 0.62)
-                puff_strength = 0.62
+                puff_origin = (1.58, 0.48, 0.56)
+                puff_strength = 0.55
 
-                b_pos = [1.80, 0.56, 0.20]
-                b_rot = [0.22, -1.52, -0.18]
-                b_head_rot = [-0.22, -0.26, -0.20]
-                # Drop BOTH arms & legs 100% flat onto the boiler deck (ZERO stiff vertical arm/leg sticking up!)
-                b_arm_l, b_fore_l = [0.22, -0.78, 0.25], [-0.28, 0.0, 0.0]
-                b_arm_r, b_fore_r = [0.22, 0.78, -0.25], [-0.28, 0.0, 0.0]
-                b_hip_l, b_hip_r = [0.04, 0.26, 0.12], [0.04, -0.26, -0.12]
-                b_knee_l, b_knee_r = [0.18, 0.0, 0.0], [0.16, 0.0, 0.0]
+                b_pos = [1.82, 0.56, 0.15]
+                b_rot = [0.12, -1.56, -0.12]
+                b_head_rot = [-0.18, -0.22, -0.18]
+                # Drop BOTH arms & legs 100% FLAT HORIZONTAL onto the steel deck (ZERO 45-deg airborne limbs!)
+                b_arm_l, b_fore_l = [0.0, -0.88, 0.08], [-0.14, 0.0, 0.0]
+                b_arm_r, b_fore_r = [0.0, 0.88, -0.08], [-0.14, 0.0, 0.0]
+                b_hip_l, b_hip_r = [0.0, 0.16, 0.0], [0.0, -0.16, 0.0]
+                b_knee_l, b_knee_r = [0.05, 0.0, 0.0], [0.05, 0.0, 0.0]
                 pool_origin = (1.46, 0.46)
 
         # =================================================================
@@ -2366,99 +2372,100 @@ def eval_and_apply_frame(
         # - Medium two-shot keeps Sonny's head BIG & ALL 8 corpses unmistakably dead & clear of y=59..78% stamp!
         # =================================================================
         if f >= 292.0:
-            # 8 COMPLETELY BESPOKE SHOT 6 CAMERA COMPOSITIONS (breaks shared finale template + strict 2.39:1 headroom!)
+            # 8 COMPLETELY BESPOKE SHOT 6 CAMERA COMPOSITIONS (generous 2.39:1 feet/brow margin & live subtle dolly push!)
             # (sx, sy, syaw, cam_end, look_end, fov6, roll6)
             s6_marks = {
-                "bertie":  (-1.08, 0.36, 0.56, (-0.42, -4.75, 1.04), (0.36, 0.44, 1.12), 40.0, -0.05),
-                "charlie": (-0.98, 0.28, 0.66, (0.28, -4.55, 1.72),  (0.62, 0.48, 1.10), 40.0, 0.05),
-                "desi":    (-1.02, 0.28, 0.62, (-0.18, -3.98, 1.02), (0.42, 0.26, 0.78), 41.0, -0.06),
-                "tippi":   (-1.12, 0.36, 0.82, (-0.36, -4.65, 1.06), (0.34, 0.32, 1.24), 42.0, 0.04),
-                "bessie":  (-1.06, 0.24, 0.48, (-0.22, -3.55, 1.14), (0.38, 1.35, 0.96), 42.0, -0.04),
-                "harry":   (-0.88, 0.24, 0.64, (-0.08, -4.18, 1.04), (0.40, 0.14, 0.86), 42.0, -0.06),
-                "ivy":     (-1.26, 0.32, 0.56, (0.10, -4.25, 1.32),  (0.42, 0.42, 1.04), 41.0, 0.04),
-                "kewpie":  (-1.18, 0.26, 0.52, (-0.52, -4.55, 1.02), (0.36, 0.46, 0.92), 41.0, -0.05),
+                "bertie":  (-1.08, 0.36, 0.56, (-0.42, -5.05, 1.12), (0.36, 0.44, 1.04), 41.0, -0.05),
+                "charlie": (-0.98, 0.28, 0.66, (0.28, -4.85, 1.78),  (0.62, 0.48, 1.02), 41.0, 0.05),
+                "desi":    (-1.02, 0.28, 0.62, (-0.18, -4.35, 1.12), (0.42, 0.26, 0.78), 42.0, -0.06),
+                "tippi":   (-1.12, 0.36, 0.82, (-0.36, -4.95, 1.16), (0.34, 0.32, 1.18), 43.0, 0.04),
+                "bessie":  (-1.06, 0.24, 0.48, (-0.22, -3.95, 1.24), (0.38, 1.35, 0.96), 43.0, -0.04),
+                "harry":   (-0.82, 0.24, 0.64, (-0.08, -4.45, 1.12), (0.40, 0.14, 0.86), 42.0, -0.06),
+                "ivy":     (-1.26, 0.32, 0.56, (0.10, -4.45, 1.36),  (0.42, 0.42, 1.02), 41.0, 0.04),
+                "kewpie":  (-1.18, 0.26, 0.52, (-0.52, -4.85, 1.10), (0.36, 0.46, 0.88), 42.0, -0.05),
             }
             sx_t, sy_t, syaw_t, c6_end, lk6_end, fov6, rl6 = s6_marks[boss_id]
             s_pos = [lerp(sx_t + 0.32, sx_t, ease_out_cubic(min(1.0, p6 * 2.2))), sy_t, 0.0]
             s_yaw = syaw_t
             s_pelvis_z = 0.74
-            # Dynamic per-boss contrapposto leg stance (breaks identical rigid A-stance across all 8 bosses!)
+            # Dynamic per-boss contrapposto leg stance + gentle smug head nod (s_head_rot[0] >= 0.04 -> ZERO chin-up grey muzzle shadows!)
             s_hip_l, s_knee_l = [-0.34, 0.06, 0.08], [0.46, 0.0, 0.0]
             s_hip_r, s_knee_r = [0.22, -0.06, -0.06], [0.24, 0.0, 0.0]
-            s_torso_rot = [-0.06, 0.10, -0.08]
-            s_chest_rot = [0.02, -0.08, 0.06]
-            s_head_rot = [-0.05, 0.0, -0.14]
+            s_torso_rot = [0.02, 0.10, -0.08]
+            s_chest_rot = [0.04, -0.08, 0.06]
+            s_head_rot = [0.06, 0.0, -0.14]
             s_wipe = 0.0
 
-            # --- 8 BESPOKE KILL-SPECIFIC SONNY FINALE BUTTONS (expressive contrapposto acting, ZERO generic idle!) ---
+            # --- 8 BESPOKE LIVING KILL-SPECIFIC SONNY FINALE BUTTONS (live motion across T13->T15, ZERO frozen chin-up statues!) ---
             if boss_id == "ivy":
-                # Sonny leans hip-cocked blowing curling smoke off his raised scorched right gloved fingers!
-                blow = math.sin(max(0.0, (f - 306.0) * 0.16)) * 0.16
-                s_torso_rot = [-0.08, -0.12, 0.14]
-                s_head_rot = [-0.08, 0.08, -0.20]
+                # Sonny leans hip-cocked blowing curling inked smoke ribbons off his raised scorched right gloved fingers!
+                blow = math.sin(max(0.0, (f - 300.0) * 0.18)) * 0.22
+                s_torso_rot = [0.02, -0.12, 0.14]
+                s_head_rot = [0.06, 0.06, -0.18]
                 s_arm_r, s_fore_r = [-1.24 + blow, 0.36, 0.26], [-1.36, 0.0, 0.0]
                 s_arm_l, s_fore_l = [-0.18, 0.48, -0.32], [-1.18, 0.0, 0.0]
             elif boss_id == "bessie":
-                # Smooth bowler's follow-through (292..312) -> cocked-hip flip & catch gleaming brass front-door key!
+                # Smooth bowler's follow-through -> cocked-hip flip & catch gleaming brass front-door key!
                 if f < 312.0:
                     ft = (f - 292.0) / 20.0
-                    s_torso_rot = [lerp(0.28, -0.06, ft), 0.10, -0.10]
+                    s_torso_rot = [lerp(0.28, 0.02, ft), 0.10, -0.10]
                     s_arm_r, s_fore_r = [lerp(-1.95, -0.78, ft), 0.24, 0.08], [lerp(-0.18, -0.92, ft), 0.0, 0.0]
                     s_arm_l, s_fore_l = [-0.28, 0.46, -0.26], [-1.05, 0.0, 0.0]
                 else:
-                    toss = math.sin(clamp01((f - 312.0) / 42.0) * math.pi) * 0.42
-                    s_torso_rot = [-0.06, 0.12, -0.10]
+                    toss = math.sin(clamp01((f - 312.0) / 46.0) * math.pi) * 0.44
+                    s_torso_rot = [0.02, 0.12, -0.10]
                     s_arm_r, s_fore_r = [-0.78 - toss, 0.28, 0.12], [-0.92 + toss * 0.35, 0.0, 0.0]
                     s_arm_l, s_fore_l = [-0.22, 0.50, -0.28], [-1.18, 0.0, 0.0]
-                    s_head_rot = [-0.12 - toss * 0.22, 0.0, -0.16]
+                    s_head_rot = [0.04 - toss * 0.08, 0.0, -0.16]
             elif boss_id == "bertie":
-                # Sonny leans contrapposto tossing broken emerald bottle neck into can then briskly dusting palms off!
+                # Sonny tosses broken emerald bottle neck INTO can then briskly dusts palms off across T14-T15!
                 s_torso_rot = [0.06, -0.10, 0.12]
-                if f < 348.0:
-                    ft = clamp01((f - 312.0) / 36.0)
+                if f < 342.0:
+                    ft = clamp01((f - 312.0) / 30.0)
                     toss = math.sin(ft * math.pi) * 0.65
                     s_arm_r, s_fore_r = [-0.72 - toss, -0.22 + toss * 0.55, 0.12], [-0.45, 0.0, 0.0]
                     s_arm_l, s_fore_l = [-0.26, 0.44, -0.24], [-0.92, 0.0, 0.0]
                 else:
-                    dt = clamp01((f - 348.0) / 18.0)
-                    rub = math.sin(dt * math.pi * 3.0) * 0.26
+                    dt = clamp01((f - 342.0) / 32.0)
+                    rub = math.sin(dt * math.pi * 4.0) * 0.32
                     s_arm_r, s_fore_r = [-0.88, 0.28 + rub, 0.14], [-1.12, 0.0, 0.0]
                     s_arm_l, s_fore_l = [-0.88, -0.28 - rub, -0.14], [-1.12, 0.0, 0.0]
             elif boss_id == "charlie":
-                # Sonny leans smugly inspecting his gleaming butcher cleaver blade held up at chest height, left hand cockily on hip!
+                # Sonny leans smugly giving an animated chef's salt-sprinkle & cleaver-tilt nod across T13-T15!
                 s_torso_rot = [0.04, 0.10, -0.14]
-                insp = math.sin(clamp01((f - 308.0) / 48.0) * math.pi) * 0.22
-                s_arm_r, s_fore_r = [-1.05 - insp, 0.18, 0.12], [-0.62 + insp * 0.3, 0.0, 0.0]
-                s_arm_l, s_fore_l = [-0.22, 0.46, -0.26], [-1.14, 0.0, 0.0]
-                s_head_rot = [0.06, 0.0, -0.18]
+                insp = math.sin(clamp01((f - 302.0) / 62.0) * math.pi * 2.0) * 0.28
+                s_arm_r, s_fore_r = [-0.96 - insp * 0.5, 0.20, 0.12], [-0.68 + insp * 0.3, 0.0, 0.0]
+                s_arm_l, s_fore_l = [-1.12 + insp * 0.4, 0.36, -0.18], [-1.18, 0.0, 0.0]
+                s_head_rot = [0.08, 0.0, -0.18 + insp * 0.2]
             elif boss_id == "tippi":
-                # Sonny turned 3/4 glancing back toward the glowing Art Deco ELEVATOR doors with left hand cocked on hip!
-                gl = ease_out_cubic(clamp01((f - 318.0) / 32.0))
-                br = math.sin(clamp01((f - 300.0) / 28.0) * math.pi * 2.0) * 0.24
-                s_torso_rot = [-0.04, -0.08, lerp(-0.18, 0.26, gl)]
-                s_head_rot = [-0.06, 0.0, lerp(-0.24, 0.42, gl)]
+                # Sonny turns 3/4 glancing over shoulder toward the visible glowing ELEVATOR marquee while brushing lapel!
+                gl = ease_out_cubic(clamp01((f - 306.0) / 48.0))
+                br = math.sin(clamp01((f - 296.0) / 56.0) * math.pi * 3.0) * 0.26
+                s_torso_rot = [0.02, -0.08, lerp(-0.18, 0.32, gl)]
+                s_head_rot = [0.04, 0.0, lerp(-0.22, 0.52, gl)]
                 s_arm_r, s_fore_r = [-0.88, -0.28 + br, 0.28], [-1.18, 0.0, 0.0]
                 s_arm_l, s_fore_l = [-0.20, 0.46, -0.28], [-1.12, 0.0, 0.0]
             elif boss_id == "harry":
-                # Sonny leans cockily clear of the red winch lever box looking down smugly at Harry's sliced poker-chip stack (both hands tucked cleanly on hips -> ZERO hand poking into iris!)
+                # Sonny leans smugly clear of lever box, flipping Harry's gleaming gold tooth coin & nodding down at the sliding head disc!
                 s_torso_rot = [0.08, -0.14, 0.16]
-                s_arm_l, s_fore_l = [0.16, 0.46, -0.36], [-1.36, 0.0, 0.0]
+                fl_h = math.sin(clamp01((f - 308.0) / 52.0) * math.pi * 2.0) * 0.34
+                s_arm_l, s_fore_l = [-0.72 - fl_h, 0.32, -0.18], [-0.96, 0.0, 0.0]
                 s_arm_r, s_fore_r = [0.14, -0.46, 0.36], [-1.36, 0.0, 0.0]
-                s_head_rot = [0.14, 0.0, -0.22]
+                s_head_rot = [0.14, 0.0, -0.22 + fl_h * 0.2]
             elif boss_id == "kewpie":
-                # Sonny leans back heroically with smoking brass bowling-ball launcher SLUNG UP OVER RIGHT SHOULDER (ZERO horizontal noodle arm!) + left-fist strike pump!
-                s_torso_rot = [-0.10, 0.12, -0.14]
-                s_arm_r, s_fore_r = [-2.28, 0.32, 0.45], [-1.55, 0.0, 0.0]
-                pmp = math.sin(clamp01((f - 318.0) / 34.0) * math.pi) * 0.48
-                s_arm_l, s_fore_l = [-0.58 - pmp, 0.26, -0.18], [-0.92 - pmp * 0.2, 0.0, 0.0]
-                s_head_rot = [-0.06, 0.0, -0.16]
+                # Sonny leans contrapposto with smoking brass bowling-ball launcher SLUNG DIAGONALLY BACK OVER RIGHT SHOULDER (~45 deg back, 100% BELOW top 2.39:1 bar, ZERO vertical stovepipe!) + live left-fist strike pump!
+                s_torso_rot = [0.02, 0.12, -0.14]
+                s_arm_r, s_fore_r = [-1.32, 0.28, 0.25], [-0.95, 0.0, 0.0]
+                pmp = math.sin(clamp01((f - 306.0) / 52.0) * math.pi * 2.0) * 0.44
+                s_arm_l, s_fore_l = [-0.62 - pmp, 0.26, -0.18], [-0.92 - pmp * 0.2, 0.0, 0.0]
+                s_head_rot = [0.06, 0.0, -0.16]
             else:
-                # Desi: Asymmetric hip-cocked brow-wipe & rooftop smirk (gloved hand touches brow cleanly, ZERO salute/double-claw!)
-                flk = math.sin(clamp01((f - 308.0) / 44.0) * math.pi * 2.0) * 0.16
-                s_torso_rot = [-0.08, 0.12, -0.14]
-                s_arm_r, s_fore_r = [-1.62 + flk, 0.34 + flk, 0.28], [-1.46, 0.0, 0.0]
+                # Desi: Asymmetric hip-cocked lapel-flick & rooftop smirk (ZERO zombie raised empty fist!)
+                flk = math.sin(clamp01((f - 302.0) / 56.0) * math.pi * 3.0) * 0.24
+                s_torso_rot = [0.02, 0.12, -0.14]
+                s_arm_r, s_fore_r = [-0.92 + flk * 0.3, -0.26 + flk * 0.4, 0.22], [-1.24, 0.0, 0.0]
                 s_arm_l, s_fore_l = [-0.22, 0.48, -0.28], [-1.16, 0.0, 0.0]
-                s_head_rot = [0.10, 0.0, -0.20]
+                s_head_rot = [0.10, 0.0, -0.20 + flk * 0.15]
 
             splash_strength = 0.0
             key_e = lerp(1480.0, 1580.0, p6)

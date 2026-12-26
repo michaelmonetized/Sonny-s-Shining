@@ -83,17 +83,17 @@ def _make_droplet_mesh(name: str, mat: bpy.types.Material) -> bpy.types.Mesh:
 
 
 def _make_splash_petal_mesh(name: str, mat: bpy.types.Material) -> bpy.types.Mesh:
-    """Stylized 1930s Cuphead comic-ink splash fan blade (flat sculpted teardrop fan!)."""
+    """Organic rounded 1930s Cuphead inked splash droplet arc (replaces rigid spiky agave dagger fan!)."""
     mesh = bpy.data.meshes.new(name)
     bm = bmesh.new()
     rings = [
-        (0.00, 0.012, 0.012),
-        (0.14, 0.048, 0.022),
-        (0.32, 0.078, 0.026),
-        (0.48, 0.042, 0.016),
-        (0.58, 0.008, 0.006),
+        (0.00, 0.014, 0.014),
+        (0.09, 0.046, 0.036),
+        (0.20, 0.068, 0.046),
+        (0.29, 0.056, 0.040),
+        (0.35, 0.018, 0.016),
     ]
-    segs = 10
+    segs = 12
     rv = []
     for z, rx, ry in rings:
         ring = []
@@ -106,7 +106,7 @@ def _make_splash_petal_mesh(name: str, mat: bpy.types.Material) -> bpy.types.Mes
             sn = (s + 1) % segs
             bm.faces.new((rv[r][s], rv[r][sn], rv[r + 1][sn], rv[r + 1][s]))
     b_cap = bm.verts.new((0, 0, -0.01))
-    t_cap = bm.verts.new((0, 0, 0.61))
+    t_cap = bm.verts.new((0, 0, 0.37))
     for s in range(segs):
         sn = (s + 1) % segs
         bm.faces.new((b_cap, rv[0][sn], rv[0][s]))
@@ -363,25 +363,33 @@ class GoreSystem:
                 bolt.scale = (0.001, 0.001, 0.001)
                 self.voltage_bolts.append(bolt)
 
-        # 5b. BOLD INK-OUTLINED 1930s Cuphead scalloped cartoon smoke/steam clouds (thicker 0.015 ink border!)
+        # 5b. BOLD INK-OUTLINED 1930s Cuphead CURLING SMOKE / STEAM S-RIBBONS (replaces floating grey pebble spheres!)
         self.puffs: list[bpy.types.Object] = []
         if boss_id in ("charlie", "ivy", "kewpie", "harry"):
             is_steam = boss_id in ("charlie", "kewpie")
             mat_puff = make_toon_material(
                 f"Mat_CartoonCloud_{boss_id}",
-                "#f4ebd8" if is_steam else "#687686",
+                "#f6efe0" if is_steam else "#8c9aa8",
                 rim_tint=rim_rgb,
-                rim_strength=0.35,
-                shadow_tint=(0.64, 0.58, 0.54) if is_steam else (0.34, 0.38, 0.46),
+                rim_strength=0.28,
+                shadow_tint=(0.76, 0.72, 0.68) if is_steam else (0.48, 0.54, 0.62),
             )
-            for pi in range(6):
-                cloud_root = create_empty(f"VFX_CloudCluster_{pi}", loc=(1.1, 0.0, -5.0), parent=self.root)
-                for li, (lx, ly, lz, lr) in enumerate(((0.0, 0.0, 0.0, 0.12), (0.09, -0.03, 0.04, 0.088), (-0.08, 0.02, -0.02, 0.082))):
-                    lobe = create_sculpted_sphere(
-                        f"VFX_Cloud_{pi}_{li}", radius=lr, scale=(1.15, 0.92, 0.88), mat=mat_puff,
-                        subsurf=1, outline=0.016, loc=(lx, ly, lz), parent=cloud_root, ink_target=True
-                    )
-                    lobe.visible_shadow = False
+            for pi in range(5):
+                cloud_root = create_empty(f"VFX_SmokeRibbon_{pi}", loc=(1.1, 0.0, -5.0), parent=self.root)
+                sgn_p = 1.0 if pi % 2 == 0 else -1.0
+                rib = create_rubber_hose_tube(
+                    f"VFX_SmokeCurl_{pi}",
+                    [
+                        (0.0, 0.0, 0.0),
+                        (sgn_p * 0.08, -0.02, 0.14),
+                        (-sgn_p * 0.06, 0.02, 0.30),
+                        (sgn_p * 0.09, -0.02, 0.46),
+                        (sgn_p * 0.02, 0.0, 0.58),
+                    ],
+                    radii=[0.014, 0.036, 0.048, 0.038, 0.008],
+                    mat=mat_puff, outline=0.014, parent=cloud_root, ink_target=True
+                )
+                rib.visible_shadow = False
                 cloud_root.scale = (0.001, 0.001, 0.001)
                 self.puffs.append(cloud_root)
 
@@ -554,7 +562,7 @@ class GoreSystem:
             sp.keyframe_insert("scale", frame=frame)
             sp.keyframe_insert("rotation_euler", frame=frame)
 
-        # 2b. Crisp drawn comic starburst on beat contact (HUGE 2.45 KABOOM on Kewpie pop; skip on Ivy X-ray so skeleton shines unobstructed; fire on Desi ground splat sf=282!)
+        # 2b. Crisp drawn comic starburst on beat contact (HUGE 2.45 KABOOM on Kewpie pop; fires cleanly on f56 contact; skip on Ivy X-ray; fire on Desi ground splat sf=270!)
         if self.boss_id == "kewpie" and 262.0 <= sf <= 276.0:
             star_on = True
             star_sc = 2.45
@@ -562,11 +570,11 @@ class GoreSystem:
             star_on = False
             star_sc = 0.001
         elif self.boss_id == "desi":
-            star_on = any(0.0 <= (sf - bt) <= 4.0 for bt in (106.0, 202.0, 282.0))
-            star_sc = 0.92 if star_on else 0.001
+            star_on = any(0.0 <= (sf - bt) <= 6.0 for bt in (106.0, 202.0, 268.0))
+            star_sc = 0.96 if star_on else 0.001
         else:
-            star_on = any(0.0 <= (sf - bt) <= 4.0 for bt in (106.0, 202.0, 236.0, 266.0))
-            star_sc = 0.88 if star_on else 0.001
+            star_on = any(0.0 <= (sf - bt) <= 6.0 for bt in (106.0, 202.0, 236.0, 266.0))
+            star_sc = 0.86 if star_on else 0.001
         self.impact_star.location = (origin[0], origin[1] - 0.16, origin[2])
         self.impact_star.scale = (star_sc, star_sc, star_sc)
         self.impact_star.rotation_euler = (0.0, sf * 0.14, 0.0)
@@ -574,12 +582,12 @@ class GoreSystem:
         self.impact_star.keyframe_insert("scale", frame=frame)
         self.impact_star.keyframe_insert("rotation_euler", frame=frame)
 
-        # 2c. Vertical blood drip stream ONLY clinging to Tippi's impaled vertical chrome dance pole (NEVER floating under Desi/Harry!)
+        # 2c. Vertical blood drip stream hugging Tippi's exact chrome pole shaft (1.40, 0.28) — ZERO detached floating red rod!
         drip_active = self.boss_id == "tippi" and sf >= 242.0
         if drip_active:
-            self.drip_stream.location = (pool_origin[0] - 0.03, pool_origin[1] - 0.04, min(1.55, max(1.05, origin[2])))
-            drip_h = min(0.95, max(0.55, origin[2] / 1.65))
-            self.drip_stream.scale = (1.0, 1.0, drip_h)
+            self.drip_stream.location = (1.40, 0.255, min(1.48, max(0.88, origin[2])))
+            drip_h = min(0.88, max(0.48, origin[2] / 1.65))
+            self.drip_stream.scale = (0.85, 0.85, drip_h)
         else:
             self.drip_stream.location = (origin[0], origin[1], -5.0)
             self.drip_stream.scale = (0.001, 0.001, 0.001)
@@ -611,16 +619,24 @@ class GoreSystem:
             obj.keyframe_insert("rotation_euler", frame=frame)
             obj.keyframe_insert("scale", frame=frame)
 
-        # 4. Boss-specific shattering 3D debris (settles neatly as floor litter by sf=302!)
+        # 4. Boss-specific shattering 3D debris (STRICTLY beat-gated: ZERO turquoise glass on Bessie mouth slice, ZERO pin splinters before Kewpie KABOOM!)
+        debris_gate = (
+            (self.boss_id == "bessie" and sf < 244.0)
+            or (self.boss_id == "kewpie" and sf < 264.0)
+        )
         for i, obj in enumerate(self.debris):
-            active, pos, _, rot, sc = self._eval_particle("debris", i, warped_sec, origin)
-            if not active or (sf >= 302.0 and pos[2] > 0.04):
+            if debris_gate:
                 obj.location = (origin[0], origin[1], -5.0)
                 obj.scale = (0.001, 0.001, 0.001)
             else:
-                obj.location = pos
-                obj.rotation_euler = rot
-                obj.scale = (sc, sc, sc)
+                active, pos, _, rot, sc = self._eval_particle("debris", i, warped_sec, origin)
+                if not active or (sf >= 302.0 and pos[2] > 0.04):
+                    obj.location = (origin[0], origin[1], -5.0)
+                    obj.scale = (0.001, 0.001, 0.001)
+                else:
+                    obj.location = pos
+                    obj.rotation_euler = rot
+                    obj.scale = (sc, sc, sc)
             obj.keyframe_insert("location", frame=frame)
             obj.keyframe_insert("rotation_euler", frame=frame)
             obj.keyframe_insert("scale", frame=frame)

@@ -253,15 +253,15 @@ def make_toon_material(
     links.new(ramp.outputs["Color"], tint_cel.inputs["A"])
     links.new(comb_chroma.outputs["Color"], tint_cel.inputs["B"])
 
-    # Stepped graphic Ambient Occlusion crevice ink mask (crisp 1930s cel crevices, ZERO muddy soft gradients!)
+    # Stepped graphic Ambient Occlusion crevice ink mask (tight crevices, ZERO muddy grey lumps on Sonny's muzzle!)
     ao = nodes.new("ShaderNodeAmbientOcclusion")
     ao.samples = 4
-    ao.inputs["Distance"].default_value = 0.14
+    ao.inputs["Distance"].default_value = 0.075
     ao.location = (-40, 60)
     ao_ramp = nodes.new("ShaderNodeValToRGB")
     ao_ramp.location = (180, 60)
-    ao_ramp.color_ramp.elements[0].position = 0.26
-    ao_ramp.color_ramp.elements[0].color = (0.58, 0.50, 0.60, 1.0)
+    ao_ramp.color_ramp.elements[0].position = 0.24
+    ao_ramp.color_ramp.elements[0].color = (0.76, 0.72, 0.80, 1.0)
     ao_ramp.color_ramp.elements[1].position = 0.34
     ao_ramp.color_ramp.elements[1].color = (1.0, 1.0, 1.0, 1.0)
     links.new(ao.outputs["AO"], ao_ramp.inputs["Fac"])
@@ -383,28 +383,8 @@ def make_toon_material(
     toon_emit.inputs["Strength"].default_value = 1.0 + emission_strength
     links.new(final_col, toon_emit.inputs["Color"])
 
-    if cel_blend >= 0.90 and metallic < 0.5:
-        links.new(toon_emit.outputs["Emission"], out.inputs["Surface"])
-    else:
-        pbr = nodes.new("ShaderNodeBsdfPrincipled")
-        pbr.location = (640, -240)
-        pbr.inputs["Roughness"].default_value = roughness
-        pbr.inputs["Metallic"].default_value = metallic
-        pbr.inputs["Coat Weight"].default_value = min(0.40, coat_weight)
-        pbr.inputs["Coat Roughness"].default_value = 0.14
-        if emission_strength > 0.0:
-            pbr.inputs["Emission Strength"].default_value = emission_strength
-            links.new(base_out, pbr.inputs["Emission Color"])
-        links.new(base_out, pbr.inputs["Base Color"])
-        if bump_out:
-            links.new(bump_out, pbr.inputs["Normal"])
-
-        mix_s = nodes.new("ShaderNodeMixShader")
-        mix_s.location = (1120, 40)
-        mix_s.inputs["Fac"].default_value = cel_blend
-        links.new(pbr.outputs["BSDF"], mix_s.inputs[1])
-        links.new(toon_emit.outputs["Emission"], mix_s.inputs[2])
-        links.new(mix_s.outputs["Shader"], out.inputs["Surface"])
+    # Round 4F: ALWAYS output pure CONSTANT 3-band Cuphead gouache cel (NEVER mix raw PBR metallic gloss -> kills door-corner fireflies & smooth clay/metal CG shading!)
+    links.new(toon_emit.outputs["Emission"], out.inputs["Surface"])
 
     return mat
 
@@ -827,13 +807,13 @@ def make_horizon_fog_material(name: str, fog_hex: str, alpha: float = 0.24) -> b
     sep = nodes.new("ShaderNodeSeparateXYZ")
     links.new(tc.outputs["UV"], sep.inputs["Vector"])
 
-    # Soft bell-curve vertically: thick at base seam, 100% transparent well before top edge (ZERO mid-frame horizontal seam!)
+    # Low-lying ground mist ONLY near base seam (100% transparent by v=0.22 -> ZERO mid-frame translucent horizontal ribbon!)
     ramp = nodes.new("ShaderNodeValToRGB")
     ramp.color_ramp.elements[0].position = 0.0
     ramp.color_ramp.elements[0].color = (alpha, alpha, alpha, 1.0)
-    e1 = ramp.color_ramp.elements.new(0.28)
-    e1.color = (alpha * 0.45, alpha * 0.45, alpha * 0.45, 1.0)
-    ramp.color_ramp.elements[1].position = 0.72
+    e1 = ramp.color_ramp.elements.new(0.08)
+    e1.color = (alpha * 0.42, alpha * 0.42, alpha * 0.42, 1.0)
+    ramp.color_ramp.elements[1].position = 0.22
     ramp.color_ramp.elements[1].color = (0.0, 0.0, 0.0, 1.0)
     links.new(sep.outputs["Y"], ramp.inputs["Fac"])
 
@@ -944,10 +924,11 @@ def make_backdrop_material(
     sep = nodes.new("ShaderNodeSeparateXYZ")
     links.new(tc.outputs["UV"], sep.inputs["Vector"])
 
+    # Gentle soft ground-contact shade at very base ONLY (ZERO pitch-black trench ring between floor and backdrop!)
     fade = nodes.new("ShaderNodeValToRGB")
     fade.color_ramp.elements[0].position = 0.0
-    fade.color_ramp.elements[0].color = (0.14, 0.12, 0.14, 1.0)
-    fade.color_ramp.elements[1].position = 0.24
+    fade.color_ramp.elements[0].color = (0.76, 0.74, 0.78, 1.0)
+    fade.color_ramp.elements[1].position = 0.34
     fade.color_ramp.elements[1].color = (tint_rgb[0], tint_rgb[1], tint_rgb[2], 1.0)
     links.new(sep.outputs["Y"], fade.inputs["Fac"])
 
@@ -1011,8 +992,8 @@ def make_floor_material(
     vig.color_ramp.elements[0].position = 0.24
     vig.color_ramp.elements[0].color = (1.0, 1.0, 1.0, 1.0)
     vig.color_ramp.elements[1].position = 0.50
-    # Lifted gentle outer vignette so ZERO dark circular trench ring separates 3D floor from cyclorama!
-    vig.color_ramp.elements[1].color = (0.78, 0.76, 0.80, 1.0)
+    # Smooth un-crushed outer floor so ZERO black circular floor trench ever appears in wide shots!
+    vig.color_ramp.elements[1].color = (0.95, 0.94, 0.96, 1.0)
     links.new(rad.outputs["Value"], vig.inputs["Fac"])
 
     hsv = nodes.new("ShaderNodeHueSaturation")
@@ -1024,12 +1005,13 @@ def make_floor_material(
     mul.blend_type = "MULTIPLY"
     mul.inputs["Factor"].default_value = 1.0
 
-    # Pure matte 1930s painted gouache stage floor (ZERO blinding white/orange/cyan specular hotspot orbs!)
+    # Pure matte 1930s painted gouache stage floor with subtle ambient lift (ZERO specular orbs, ZERO pitch-black rear moat!)
     pbr = nodes.new("ShaderNodeBsdfPrincipled")
     pbr.inputs["Roughness"].default_value = 0.96
     pbr.inputs["Specular IOR Level"].default_value = 0.0
     pbr.inputs["Coat Weight"].default_value = 0.0
     pbr.inputs["Coat Roughness"].default_value = 1.0
+    pbr.inputs["Emission Strength"].default_value = 0.14
 
     links.new(tc.outputs["UV"], mapping.inputs["Vector"])
     links.new(mapping.outputs["Vector"], tex.inputs["Vector"])
@@ -1037,6 +1019,7 @@ def make_floor_material(
     links.new(hsv.outputs["Color"], mul.inputs["A"])
     links.new(vig.outputs["Color"], mul.inputs["B"])
     links.new(mul.outputs["Result"], pbr.inputs["Base Color"])
+    links.new(mul.outputs["Result"], pbr.inputs["Emission Color"])
     links.new(pbr.outputs["BSDF"], out.inputs["Surface"])
     return mat
 
@@ -1122,20 +1105,28 @@ def setup_compositor(scene: bpy.types.Scene, boss_id: str) -> None:
     vig_mix.inputs["Factor"].default_value = 0.26
     vig_mix.location = (280, 0)
 
-    # AUTHENTIC 1930s ANIMATED CELLULOID FILM GRAIN (on-2s vintage stock grain -> clearly legible on 1080p!)
+    # AUTHENTIC 1930s ANIMATED 35mm CELLULOID FILM GRAIN (contrast-expanded silver-halide grain -> unmistakably tactile at 1080p!)
     grain = ng.nodes.new("ShaderNodeTexNoise")
     grain.name = "FilmGrainNoise"
-    grain.location = (260, -260)
+    grain.location = (180, -260)
     grain.noise_dimensions = "4D"
-    grain.inputs["Scale"].default_value = 340.0
-    grain.inputs["Detail"].default_value = 1.8
-    grain.inputs["Roughness"].default_value = 0.62
+    grain.inputs["Scale"].default_value = 220.0
+    grain.inputs["Detail"].default_value = 2.0
+    grain.inputs["Roughness"].default_value = 0.74
     grain.inputs["W"].default_value = 0.0
+
+    grain_contrast = ng.nodes.new("ShaderNodeMapRange")
+    grain_contrast.location = (320, -260)
+    grain_contrast.clamp = True
+    grain_contrast.inputs["From Min"].default_value = 0.34
+    grain_contrast.inputs["From Max"].default_value = 0.66
+    grain_contrast.inputs["To Min"].default_value = 0.0
+    grain_contrast.inputs["To Max"].default_value = 1.0
 
     grain_mix = ng.nodes.new("ShaderNodeMix")
     grain_mix.data_type = "RGBA"
     grain_mix.blend_type = "SOFT_LIGHT"
-    grain_mix.inputs["Factor"].default_value = 0.21
+    grain_mix.inputs["Factor"].default_value = 0.28
     grain_mix.location = (440, 0)
 
     # CRISP 1-FRAME WHITE/CREAM GRAPHIC IMPACT FLASH (WCAG-safe: max 2 beats per 1s window!)
@@ -1167,7 +1158,8 @@ def setup_compositor(scene: bpy.types.Scene, boss_id: str) -> None:
     ng.links.new(cb.outputs["Image"], vig_mix.inputs["A"])
     ng.links.new(blur.outputs["Image"], vig_mix.inputs["B"])
     ng.links.new(vig_mix.outputs["Result"], grain_mix.inputs["A"])
-    ng.links.new(grain.outputs["Factor"], grain_mix.inputs["B"])
+    ng.links.new(grain.outputs["Factor"], grain_contrast.inputs["Value"])
+    ng.links.new(grain_contrast.outputs["Result"], grain_mix.inputs["B"])
     ng.links.new(grain_mix.outputs["Result"], flash_mix.inputs["A"])
     ng.links.new(flash_mix.outputs["Result"], iris_mix.inputs["A"])
     ng.links.new(iris.outputs["Mask"], iris_mix.inputs["B"])

@@ -242,16 +242,16 @@ def main() -> None:
             flash_mix_node.inputs["Factor"].default_value = 0.44 if (frame in boss_flash_frames) else 0.0
             flash_mix_node.inputs["Factor"].keyframe_insert("default_value", frame=frame)
 
-        # Classic 1930s Fleischer circular iris-out on final 10 frames (fr=186..195), TRACKED DIRECTLY ONTO EACH BOSS'S DEAD X-EYED PUNCHLINE (100% ZERO sliced Sonny limbs!)
+        # Classic 1930s Fleischer circular iris-out on final 10 frames (fr=186..195), DEAD-CENTERED ON EACH BOSS'S X-EYED PUNCHLINE WITH CLEAN BLACK MARGIN (ZERO edge clipping or Sonny limb slivers!)
         iris_centers = {
-            "harry":   (0.73, 0.34),
-            "desi":    (0.62, 0.32),
-            "bessie":  (0.69, 0.38),
-            "tippi":   (0.74, 0.42),
-            "bertie":  (0.74, 0.44),
-            "kewpie":  (0.64, 0.32),
-            "charlie": (0.76, 0.44),
-            "ivy":     (0.68, 0.44),
+            "harry":   (0.68, 0.36),
+            "desi":    (0.60, 0.36),
+            "bessie":  (0.64, 0.40),
+            "tippi":   (0.70, 0.42),
+            "bertie":  (0.70, 0.44),
+            "kewpie":  (0.62, 0.36),
+            "charlie": (0.72, 0.44),
+            "ivy":     (0.57, 0.44),
         }
         ix_t, iy_t = iris_centers.get(args.boss, (0.62, 0.40))
         if iris_node and iris_mix_node:
@@ -263,13 +263,13 @@ def main() -> None:
                 iris_mix_node.inputs["Factor"].default_value = 1.0
                 it = min(1.0, (frame - 186) / 9.0)
                 pos_t = min(1.0, (frame - 186) / 3.0)
-                rem = max(0.001, (1.0 - it) ** 1.18)
-                # Equal X,Y in Blender EllipseMask = 100% true pixel circle centered directly on dead boss!
+                rem = max(0.001, (1.0 - it) ** 1.32)
+                # Equal X,Y in Blender EllipseMask = 100% true pixel circle centered cleanly on dead boss with black border margin!
                 iris_node.inputs["Position"].default_value = (
                     0.50 + (ix_t - 0.50) * pos_t,
                     0.50 + (iy_t - 0.50) * pos_t,
                 )
-                iris_node.inputs["Size"].default_value = (1.24 * rem, 1.24 * rem)
+                iris_node.inputs["Size"].default_value = (1.08 * rem, 1.08 * rem)
             iris_mix_node.inputs["Factor"].keyframe_insert("default_value", frame=frame)
             iris_node.inputs["Position"].keyframe_insert("default_value", frame=frame)
             iris_node.inputs["Size"].keyframe_insert("default_value", frame=frame)
